@@ -80,6 +80,10 @@ test.describe.serial('Nightscout Companion', () => {
       await expect(p.getByTestId('current-value')).toHaveText('11.1', { timeout: 25_000 });
       await expect(p.getByTestId('status-badge')).toContainText('High');
       await expect(p).toHaveTitle('11.1 ↑ · Nightscout Companion');
+      await expect(p.locator('meta[name="application-title"]')).toHaveAttribute(
+        'content',
+        '11.1 ↑',
+      );
     }
     await a.close();
     await b.close();

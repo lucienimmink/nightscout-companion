@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { classify, describeTreatment, documentTitle, formatAge, isStale } from './glucose.ts';
+import {
+  classify,
+  describeTreatment,
+  documentTitle,
+  formatAge,
+  isStale,
+  windowSubtitle,
+} from './glucose.ts';
 
 const T = { urgentLow: 54, low: 70, high: 180, urgentHigh: 250 };
 
@@ -81,6 +88,13 @@ describe('documentTitle', () => {
   });
   it('falls back to the app title without data', () => {
     expect(documentTitle(null, 'mmol/L', now)).toBe('Nightscout Companion');
+  });
+  it('gives the same text without the app name for application-title', () => {
+    expect(windowSubtitle(snap(2, 'FortyFiveUp'), 'mmol/L', now)).toBe('6.7 ↗');
+    expect(windowSubtitle(snap(2, 'FortyFiveUp'), 'mg/dL', now, 'History')).toBe('120 ↗ · History');
+    expect(windowSubtitle(snap(30), 'mmol/L', now)).toBe('⚠ 6.7 (30 min ago)');
+    expect(windowSubtitle(null, 'mmol/L', now, 'Sign in')).toBe('Sign in');
+    expect(windowSubtitle(null, 'mmol/L', now)).toBe('');
   });
 });
 

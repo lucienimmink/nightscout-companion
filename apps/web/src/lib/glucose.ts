@@ -92,23 +92,39 @@ export function describeTreatment(t: Treatment): string {
 export const APP_TITLE = 'Nightscout Companion';
 
 /**
- * Window title with the current value and trend, e.g. "6.7 ↗ · Nightscout Companion".
- * Stale data is marked as such and never gets a trend arrow; without data the plain app
- * title is used.
+ * The title without the app name, e.g. "6.7 ↗" or "6.7 ↗ · History"; empty on the dashboard
+ * without data. Stale data is marked as such and never gets a trend arrow.
+ *
+ * Installed apps in Chromium show this through `<meta name="application-title">`: their
+ * window and taskbar title is the app name plus that text, and ignores `document.title`.
  */
+export function windowSubtitle(
+  snapshot: GlucoseSnapshot | null | undefined,
+  unit: GlucoseUnit,
+  now = Date.now(),
+  page?: string,
+): string {
+  const current = snapshot?.current;
+  let reading: string | undefined;
+  if (snapshot && current) {
+    const value = formatGlucose(current.valueMgDl, unit);
+    if (snapshot.stale || isStale(snapshot.latestReadingAt, snapshot.staleAfterSeconds, now)) {
+      reading = `⚠ ${value} (${formatAge(current.timestamp, now)})`;
+    } else {
+      const arrow = current.direction ? ` ${TREND[current.direction].arrow}` : '';
+      reading = `${value}${arrow}`;
+    }
+  }
+  return [reading, page].filter(Boolean).join(' · ');
+}
+
+/** Window title with the current value and trend, e.g. "6.7 ↗ · Nightscout Companion". */
 export function documentTitle(
   snapshot: GlucoseSnapshot | null | undefined,
   unit: GlucoseUnit,
   now = Date.now(),
   page?: string,
 ): string {
-  const app = page ? `${page} · ${APP_TITLE}` : APP_TITLE;
-  const current = snapshot?.current;
-  if (!snapshot || !current) return app;
-  const value = formatGlucose(current.valueMgDl, unit);
-  if (snapshot.stale || isStale(snapshot.latestReadingAt, snapshot.staleAfterSeconds, now)) {
-    return `⚠ ${value} (${formatAge(current.timestamp, now)}) · ${app}`;
-  }
-  const arrow = current.direction ? ` ${TREND[current.direction].arrow}` : '';
-  return `${value}${arrow} · ${app}`;
+  const subtitle = windowSubtitle(snapshot, unit, now, page);
+  return subtitle ? `${subtitle} · ${APP_TITLE}` : APP_TITLE;
 }

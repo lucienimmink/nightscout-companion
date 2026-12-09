@@ -12,6 +12,9 @@
     />
     <meta name="application-name" content="Nightscout Companion" />
     <meta name="apple-mobile-web-app-title" content="Companion" />
+    <!-- Installed apps in Chromium title their window "<app name> - <this>", not the
+         document title; app-shell fills it with the current value and trend. -->
+    <meta name="application-title" content="" />
     <!-- A self-hosted instance with personal health data: keep it out of search engines.
          The server also sends X-Robots-Tag on every response. -->
     <meta name="robots" content="noindex, nofollow" />

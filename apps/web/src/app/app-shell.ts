@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, svg, type SVGTemplateResult } from 'lit';
-import { documentTitle, formatAge, formatDateTime } from '../lib/glucose.ts';
+import { documentTitle, formatAge, formatDateTime, windowSubtitle } from '../lib/glucose.ts';
 import { PreferencesController, StoreController } from '../state/controllers.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
@@ -279,14 +279,23 @@ export class AppShell extends LitElement {
     return names[this.route];
   }
 
-  /** Current value and trend in the window/tab title, on every page. */
+  /**
+   * Current value and trend in the window/tab title, on every page. Installed apps in
+   * Chromium show `application-title` instead of `document.title`, so both are kept in step.
+   */
   override updated(): void {
     const s = this.store.value;
-    const title =
+    const unit = this.prefs.value.unit;
+    const page = this.pageName();
+    const [snapshot, now] =
       s.session?.authenticated || s.offlineCopy
-        ? documentTitle(s.dashboard?.snapshot, this.prefs.value.unit, s.now, this.pageName())
-        : documentTitle(null, this.prefs.value.unit, Date.now(), this.pageName());
+        ? [s.dashboard?.snapshot, s.now]
+        : [null, Date.now()];
+    const title = documentTitle(snapshot, unit, now, page);
     if (document.title !== title) document.title = title;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="application-title"]');
+    const subtitle = windowSubtitle(snapshot, unit, now, page);
+    if (meta && meta.content !== subtitle) meta.content = subtitle;
   }
 
   override render() {
