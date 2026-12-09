@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-latest (26.04) `playwright install --with-deps` fails
+    # because several font packages it requests are not in the 26.04 archive.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
