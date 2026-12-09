@@ -45,6 +45,11 @@ export class GlucoseDashboard extends LitElement {
           align-items: start;
         }
       }
+      .setup {
+        width: min(640px, 100%);
+        justify-self: center;
+        margin-top: 12px;
+      }
       .chart-head {
         display: flex;
         justify-content: space-between;
@@ -81,9 +86,10 @@ export class GlucoseDashboard extends LitElement {
         Ask an administrator to set one up.
       </div>`;
     }
-    return html`<section class="card stack" aria-labelledby="setup-h">
-      <div>
-        <h2 id="setup-h" class="title-2">Connect to Nightscout</h2>
+    return html`<section class="stack setup" aria-labelledby="setup-h">
+      <div class="status-page">
+        <img src="/favicon.svg" alt="" width="64" height="64" />
+        <h2 id="setup-h" class="title-1">Connect to Nightscout</h2>
         <p class="dim">
           Enter the address of your Nightscout site. The companion reads glucose data from it;
           nothing is ever written back.

@@ -1,17 +1,12 @@
 import type { GlucoseUnit } from '@nsc/contracts/client';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
-export const ACCENTS = [
-  'blue',
-  'teal',
-  'green',
-  'yellow',
-  'orange',
-  'red',
-  'pink',
-  'purple',
-  'slate',
-] as const;
+/**
+ * Accent colors. Green, yellow, orange, red and pink are left out on purpose: they are (or
+ * resemble) the glucose range colors, and an accent in those hues could be mistaken for a
+ * glucose status. A stored accent that is no longer offered falls back to blue.
+ */
+export const ACCENTS = ['blue', 'teal', 'purple', 'slate'] as const;
 export type Accent = (typeof ACCENTS)[number];
 export const PERIODS = [3, 6, 12, 24] as const;
 export type PeriodHours = (typeof PERIODS)[number];

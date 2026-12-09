@@ -87,71 +87,31 @@ export class SettingsPage extends LitElement {
           0 0 0 2px var(--view-bg-color),
           0 0 0 4px var(--c);
       }
-      .thresholds {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-        gap: 12px;
+      /* AdwSpinRow-like: title on the left, a compact number entry on the right. */
+      .spin-row input {
+        flex: none;
+        width: 96px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .spin-row .unit {
+        flex: none;
+        min-width: 52px;
+        color: var(--dim-fg-color);
+      }
+      /* Group header with a suffix button, like AdwPreferencesGroup's header-suffix. */
+      .group-header.with-suffix {
+        grid-template-columns: 1fr auto;
+        align-items: end;
+        column-gap: 12px;
+      }
+      .group-header.with-suffix > button {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
       }
       .row select {
         width: auto;
-      }
-      /* AdwPreferencesGroup header: title with a description below it. */
-      .group-header {
-        display: grid;
-        gap: 2px;
-      }
-      .group-header p {
-        margin: 0;
-      }
-      /* AdwPasswordEntryRow: the title sits in the row and moves up once there is text. */
-      .boxed-list > li.entry-row {
-        position: relative;
-        display: block;
-        padding: 0;
-      }
-      .entry-row input {
-        display: block;
-        width: 100%;
-        min-height: 58px;
-        padding: 26px 14px 8px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-      }
-      .entry-row input:focus-visible {
-        box-shadow: none;
-      }
-      .entry-row label {
-        position: absolute;
-        left: 14px;
-        top: 50%;
-        transform: translateY(-50%);
-        pointer-events: none;
-        transition:
-          top 0.15s ease,
-          font-size 0.15s ease;
-      }
-      .entry-row input:focus + label,
-      .entry-row input:not(:placeholder-shown) + label {
-        top: 17px;
-        font-size: 0.8rem;
-        color: var(--dim-fg-color);
-      }
-      .entry-row input:focus + label {
-        color: var(--accent-bg-color);
-      }
-      .boxed-list > li.entry-row:focus-within {
-        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-bg-color) 60%, transparent);
-      }
-      .boxed-list > li.entry-row:first-child:focus-within {
-        border-radius: var(--radius-card) var(--radius-card) 0 0;
-      }
-      .boxed-list > li.entry-row:last-child:focus-within {
-        border-radius: 0 0 var(--radius-card) var(--radius-card);
-      }
-      .group-actions {
-        display: flex;
-        justify-content: flex-end;
       }
     `,
   ];
@@ -241,18 +201,21 @@ export class SettingsPage extends LitElement {
   override render() {
     const p = this.prefs.value;
     const isAdmin = this.store.value.session?.user?.role === 'admin';
-    const thresholdField = (key: keyof Thresholds, label: string) =>
-      html`<div class="field">
-        <label for="t-${key}">${label}</label>
+    const thresholdRow = (key: keyof Thresholds, label: string) =>
+      html`<li class="spin-row">
+        <label class="row-title" for="t-${key}">${label}</label>
         <input
           id="t-${key}"
           type="number"
           inputmode="decimal"
           step=${p.unit === 'mg/dL' ? '1' : '0.1'}
+          aria-describedby="range-d"
+          aria-invalid=${this.thresholdError ? 'true' : 'false'}
           .value=${formatGlucose(p.thresholds[key], p.unit)}
           @change=${(e: Event) => this.setThreshold(key, (e.target as HTMLInputElement).value, p.unit)}
         />
-      </div>`;
+        <span class="unit" aria-hidden="true">${p.unit}</span>
+      </li>`;
 
     return html`
       <h1 class="title-2">Settings</h1>
@@ -316,21 +279,13 @@ export class SettingsPage extends LitElement {
             </div>
           </li>
         </ul>
-        <div class="card stack">
-          <div>
-            <h3 class="heading">Range limits (${p.unit})</h3>
-            <p class="caption dim">
+        <div class="stack-tight">
+          <div class="group-header with-suffix">
+            <h3 class="heading" id="range-h">Range limits</h3>
+            <p class="caption dim" id="range-d">
               Only used for colors and labels in this app. They do not change your Nightscout
               settings or alarms.
             </p>
-          </div>
-          <div class="thresholds">
-            ${thresholdField('urgentLow', 'Urgent low below')} ${thresholdField('low', 'Low below')}
-            ${thresholdField('high', 'High above')}
-            ${thresholdField('urgentHigh', 'Urgent high above')}
-          </div>
-          ${this.thresholdError ? html`<p class="error-text" role="alert">${this.thresholdError}</p>` : nothing}
-          <div>
             <button
               class="flat"
               @click=${() => {
@@ -341,6 +296,11 @@ export class SettingsPage extends LitElement {
               Reset to defaults
             </button>
           </div>
+          <ul class="boxed-list" aria-labelledby="range-h">
+            ${thresholdRow('urgentHigh', 'Urgent high above')} ${thresholdRow('high', 'High above')}
+            ${thresholdRow('low', 'Low below')} ${thresholdRow('urgentLow', 'Urgent low below')}
+          </ul>
+          ${this.thresholdError ? html`<p class="error-text caption" role="alert">${this.thresholdError}</p>` : nothing}
         </div>
       </section>
 

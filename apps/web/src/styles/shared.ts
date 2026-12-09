@@ -216,6 +216,140 @@ export const shared = css`
     left: 25px;
   }
 
+  /* AdwPreferencesGroup: title with an optional description, rows, actions at the end. */
+  .group-header {
+    display: grid;
+    gap: 2px;
+  }
+  .group-header > * {
+    margin: 0;
+  }
+  .group-description {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--dim-fg-color);
+  }
+  .group-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  /*
+   * AdwEntryRow / AdwPasswordEntryRow: the title sits in the row and moves up once the
+   * entry has focus or text. The input needs placeholder=" " and the label must follow it.
+   */
+  .boxed-list > li.entry-row {
+    position: relative;
+    display: block;
+    padding: 0;
+  }
+  .entry-row input {
+    display: block;
+    width: 100%;
+    min-height: 58px;
+    padding: 26px 14px 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .entry-row.has-suffix input {
+    padding-right: 76px;
+  }
+  .entry-row input:focus-visible {
+    box-shadow: none;
+  }
+  .entry-row label {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .entry-row label {
+      transition:
+        top 0.15s ease,
+        font-size 0.15s ease;
+    }
+  }
+  .entry-row input:focus + label,
+  .entry-row input:not(:placeholder-shown) + label {
+    top: 17px;
+    font-size: 0.8rem;
+    color: var(--dim-fg-color);
+  }
+  .entry-row input:focus + label {
+    color: var(--accent-bg-color);
+  }
+  .entry-row input[aria-invalid='true'] + label {
+    color: var(--error-color);
+  }
+  .entry-row .suffix {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .boxed-list > li.entry-row:focus-within {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-bg-color) 60%, transparent);
+  }
+  .boxed-list > li.entry-row:has(input[aria-invalid='true']) {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--error-bg-color) 70%, transparent);
+  }
+  .boxed-list > li:first-child {
+    border-top-left-radius: var(--radius-card);
+    border-top-right-radius: var(--radius-card);
+  }
+  .boxed-list > li:last-child {
+    border-bottom-left-radius: var(--radius-card);
+    border-bottom-right-radius: var(--radius-card);
+  }
+
+  /* AdwActionRow with a check button (radio) as prefix; the whole row is the label. */
+  .boxed-list > li.check-row {
+    padding: 0;
+  }
+  .check-row > label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 14px;
+    cursor: pointer;
+  }
+  .check-row > label:hover {
+    background: var(--hover-color);
+  }
+  .check-row input[type='radio'],
+  .check-row input[type='checkbox'] {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--accent-bg-color);
+  }
+
+  /* AdwStatusPage: icon, title and description, centered. */
+  .status-page {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .status-page img {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 6px;
+  }
+  .status-page > * {
+    margin: 0;
+  }
+
   .field {
     display: grid;
     gap: 4px;
@@ -264,9 +398,21 @@ export const shared = css`
   .error-text {
     color: var(--error-color);
   }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--input-bg-color);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
   .stack {
     display: grid;
     gap: 16px;
+  }
+  /* A boxed list with its description or errors right below it. */
+  .stack-tight {
+    display: grid;
+    gap: 6px;
   }
   .spinner {
     width: 18px;

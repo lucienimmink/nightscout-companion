@@ -47,9 +47,6 @@ export class ConnectionSettings extends LitElement {
         flex-wrap: wrap;
         justify-content: flex-end;
       }
-      li.editing {
-        display: block;
-      }
       @media (max-width: 640px) {
         .boxed-list > li {
           flex-wrap: wrap;
@@ -67,6 +64,35 @@ export class ConnectionSettings extends LitElement {
         box-shadow: var(--shadow-card);
         padding: 20px;
         max-width: min(420px, 92vw);
+      }
+      /* AdwDialog with the connection form: header with title, the form scrolls below. */
+      dialog.form-dialog {
+        width: min(600px, 94vw);
+        max-width: none;
+        max-height: min(860px, 92vh);
+        padding: 0;
+        background: var(--window-bg-color);
+      }
+      .dialog-header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        padding: 8px 10px;
+        background: var(--headerbar-bg-color);
+        box-shadow: inset 0 -1px var(--headerbar-shade-color);
+      }
+      .dialog-header h3 {
+        margin: 0;
+        grid-column: 2;
+      }
+      .dialog-header button {
+        justify-self: end;
+      }
+      .dialog-body {
+        padding: 18px 20px 20px;
       }
       dialog::backdrop {
         background: rgb(0 0 0 / 40%);
@@ -132,7 +158,7 @@ export class ConnectionSettings extends LitElement {
 
   private async deleteConnection(c: Connection) {
     this.confirmDelete = null;
-    this.renderRoot.querySelector('dialog')?.close();
+    this.renderRoot.querySelector<HTMLDialogElement>('dialog.confirm-dialog')?.close();
     await this.run(c.id, async () => {
       await api.deleteConnection(c.id);
       await this.load();
@@ -142,31 +168,63 @@ export class ConnectionSettings extends LitElement {
 
   private askDelete(c: Connection) {
     this.confirmDelete = c;
-    void this.updateComplete.then(() => this.renderRoot.querySelector('dialog')?.showModal());
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector<HTMLDialogElement>('dialog.confirm-dialog')?.showModal(),
+    );
   }
 
   private async saved() {
+    this.closeForm();
     this.editing = null;
     this.adding = false;
     await this.load();
     await store.reloadDashboard();
   }
 
-  private renderRow(c: Connection) {
-    if (this.editing === c.id) {
-      return html`<li class="editing">
-        <connection-form .connection=${c} submitLabel="Save changes" @saved=${this.saved}>
-          <button
-            slot="extra-actions"
-            type="button"
-            class="flat"
-            @click=${() => (this.editing = null)}
-          >
+  /** Open the connection form in a dialog: an id to edit, or 'new' to add one. */
+  private openForm(id: string) {
+    if (id === 'new') this.adding = true;
+    else this.editing = id;
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector<HTMLDialogElement>('dialog.form-dialog')?.showModal(),
+    );
+  }
+
+  private closeForm() {
+    this.renderRoot.querySelector<HTMLDialogElement>('dialog.form-dialog')?.close();
+  }
+
+  private renderFormDialog() {
+    const editing = this.connections?.find((c) => c.id === this.editing) ?? null;
+    if (!editing && !this.adding) return nothing;
+    const title = editing ? 'Edit Connection' : 'Add Connection';
+    return html`<dialog
+      class="form-dialog"
+      aria-labelledby="form-h"
+      @close=${() => {
+        this.editing = null;
+        this.adding = false;
+      }}
+    >
+      <div class="dialog-header">
+        <h3 id="form-h" class="heading">${title}</h3>
+        <button class="flat" type="button" @click=${this.closeForm} aria-label="Close">✕</button>
+      </div>
+      <div class="dialog-body">
+        <connection-form
+          .connection=${editing}
+          submitLabel=${editing ? 'Save changes' : 'Add and activate'}
+          @saved=${this.saved}
+        >
+          <button slot="extra-actions" type="button" class="flat" @click=${this.closeForm}>
             Cancel
           </button>
         </connection-form>
-      </li>`;
-    }
+      </div>
+    </dialog>`;
+  }
+
+  private renderRow(c: Connection) {
     const r = this.results[c.id];
     const busy = this.pending === c.id;
     return html`<li>
@@ -186,7 +244,7 @@ export class ConnectionSettings extends LitElement {
       <div class="row-actions">
         <button @click=${() => this.test(c)} ?disabled=${busy}>Test</button>
         ${c.active ? nothing : html`<button @click=${() => this.activate(c)} ?disabled=${busy}>Make active</button>`}
-        <button @click=${() => (this.editing = c.id)} ?disabled=${busy}>Edit</button>
+        <button @click=${() => this.openForm(c.id)} ?disabled=${busy}>Edit</button>
         <button
           class="flat error-text"
           @click=${() => this.askDelete(c)}
@@ -211,32 +269,24 @@ export class ConnectionSettings extends LitElement {
               ${list.length === 0 ? html`<li class="dim">No connections yet.</li>` : list.map((c) => this.renderRow(c))}
             </ul>`
       }
-      ${
-        this.adding
-          ? html`<div class="card">
-              <connection-form submitLabel="Add and activate" @saved=${this.saved}>
-                <button
-                  slot="extra-actions"
-                  type="button"
-                  class="flat"
-                  @click=${() => (this.adding = false)}
-                >
-                  Cancel
-                </button>
-              </connection-form>
-            </div>`
-          : html`<div><button @click=${() => (this.adding = true)}>Add connection…</button></div>`
-      }
+      <div><button @click=${() => this.openForm('new')}>Add connection…</button></div>
+      ${this.renderFormDialog()}
       ${
         this.confirmDelete
-          ? html`<dialog aria-labelledby="del-h" @close=${() => (this.confirmDelete = null)}>
+          ? html`<dialog
+              class="confirm-dialog"
+              aria-labelledby="del-h"
+              @close=${() => (this.confirmDelete = null)}
+            >
               <h3 id="del-h" class="title-4">Delete “${this.confirmDelete.name}”?</h3>
               <p>
                 The stored address and credentials are removed from this companion. Nightscout
                 itself is not changed.
               </p>
               <div class="dialog-actions">
-                <button @click=${() => this.renderRoot.querySelector('dialog')?.close()}>
+                <button
+                  @click=${() => this.renderRoot.querySelector<HTMLDialogElement>('dialog.confirm-dialog')?.close()}
+                >
                   Cancel
                 </button>
                 <button

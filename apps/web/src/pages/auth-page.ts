@@ -26,16 +26,12 @@ export class AuthPage extends LitElement {
         padding: 24px 12px;
       }
       form {
-        width: min(420px, 100%);
+        width: min(400px, 100%);
+        gap: 18px;
       }
-      .hint {
-        font-size: 0.85rem;
-      }
-      code {
-        font-family: var(--font-mono);
-        background: var(--input-bg-color);
-        padding: 1px 4px;
-        border-radius: 4px;
+      .submit {
+        justify-self: center;
+        min-width: 200px;
       }
     `,
   ];
@@ -81,51 +77,71 @@ export class AuthPage extends LitElement {
     }
   }
 
-  private field(name: string, label: string, type: string, autocomplete: string, hint?: string) {
+  /** An AdwEntryRow: the label floats inside the row. */
+  private row(name: string, label: string, type: string, autocomplete: string, describedBy = '') {
     const err = this.fieldErrors[name];
-    const describedBy = [hint ? `${name}-hint` : '', err ? `${name}-err` : '']
-      .filter(Boolean)
-      .join(' ');
-    return html`<div class="field">
-      <label for=${name}>${label}</label>
+    const ids = [describedBy, err ? `${name}-err` : ''].filter(Boolean).join(' ');
+    return html`<li class="entry-row">
       <input
         id=${name}
         name=${name}
         type=${type}
         autocomplete=${autocomplete}
+        placeholder=" "
         required
         aria-invalid=${err ? 'true' : 'false'}
-        aria-describedby=${describedBy || nothing}
+        aria-describedby=${ids || nothing}
       />
-      ${hint ? html`<span id="${name}-hint" class="hint dim">${hint}</span>` : nothing}
-      ${err ? html`<span id="${name}-err" class="error-text caption">${err}</span>` : nothing}
-    </div>`;
+      <label for=${name}>${label}</label>
+    </li>`;
   }
 
   override render() {
     const setup = this.mode === 'setup';
-    return html`<form class="card stack" @submit=${this.submit} novalidate>
-      <h1 class="title-2">${setup ? 'Welcome' : 'Sign in'}</h1>
+    const errors = Object.entries(this.fieldErrors);
+    return html`<form class="stack" @submit=${this.submit} novalidate>
+      <div class="status-page">
+        <img src="/favicon.svg" alt="" width="64" height="64" />
+        <h1 class="title-1">${setup ? 'Welcome' : 'Sign in'}</h1>
+        <p class="dim">
+          ${
+            setup
+              ? html`Create the administrator account. You need the one-time setup token from the
+                  server log (<code>docker logs</code>) or from <code>NSC_SETUP_TOKEN</code>.`
+              : 'Sign in to Nightscout Companion.'
+          }
+        </p>
+      </div>
+      ${this.error ? html`<div class="banner error" role="alert"><span class="icon" aria-hidden="true">!</span>${this.error}</div>` : nothing}
       ${
         setup
-          ? html`<p class="dim">
-              Create the administrator account. You need the one-time setup token from the server
-              log (<code>docker logs</code>) or from <code>NSC_SETUP_TOKEN</code>.
-            </p>`
+          ? html`<ul class="boxed-list" aria-label="Setup">
+              ${this.row('setupToken', 'Setup token', 'password', 'one-time-code')}
+            </ul>`
           : nothing
       }
-      ${this.error ? html`<div class="banner error" role="alert"><span class="icon" aria-hidden="true">!</span>${this.error}</div>` : nothing}
-      ${setup ? this.field('setupToken', 'Setup token', 'password', 'one-time-code') : nothing}
-      ${this.field('username', 'Username', 'text', 'username')}
-      ${this.field(
-        'password',
-        'Password',
-        'password',
-        setup ? 'new-password' : 'current-password',
-        setup ? 'At least 12 characters.' : undefined,
-      )}
-      ${setup ? this.field('confirm', 'Repeat password', 'password', 'new-password') : nothing}
-      <button class="suggested pill" type="submit" ?disabled=${this.busy}>
+      <div class="stack-tight">
+        <ul class="boxed-list" aria-label="Account">
+          ${this.row('username', 'Username', 'text', 'username')}
+          ${this.row(
+            'password',
+            'Password',
+            'password',
+            setup ? 'new-password' : 'current-password',
+            setup ? 'password-hint' : '',
+          )}
+          ${setup ? this.row('confirm', 'Repeat password', 'password', 'new-password') : nothing}
+        </ul>
+        ${
+          setup
+            ? html`<p class="group-description" id="password-hint">At least 12 characters.</p>`
+            : nothing
+        }
+        ${errors.map(
+          ([name, message]) => html`<p id="${name}-err" class="error-text caption">${message}</p>`,
+        )}
+      </div>
+      <button class="suggested pill submit" type="submit" ?disabled=${this.busy}>
         ${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}
         ${setup ? 'Create account' : 'Sign in'}
       </button>

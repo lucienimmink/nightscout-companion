@@ -51,41 +51,22 @@ export class ConnectionForm extends LitElement {
   static override styles = [
     shared,
     css`
+      form {
+        gap: 22px;
+      }
       fieldset {
         border: none;
         margin: 0;
         padding: 0;
-        display: grid;
-        gap: 8px;
+        min-width: 0;
       }
       legend {
         padding: 0;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
       }
-      .radio {
-        display: flex;
-        gap: 10px;
-        align-items: flex-start;
-        padding: 10px 12px;
-        border-radius: var(--radius-button);
-        background: var(--input-bg-color);
-        cursor: pointer;
-      }
-      .radio input {
-        width: auto;
-        min-height: 0;
-        margin-top: 4px;
-        accent-color: var(--accent-bg-color);
-      }
-      .secret-row {
-        display: flex;
-        gap: 6px;
-      }
-      .actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        justify-content: flex-end;
+      .check-row .row-title {
+        display: grid;
+        gap: 2px;
       }
       dl {
         display: grid;
@@ -222,106 +203,122 @@ export class ConnectionForm extends LitElement {
     const fe = this.fieldErrors;
     const needsSecret = this.authType !== 'none';
     const keepsSecret = !!c && c.hasSecret && c.authType === this.authType;
-    const err = (name: string) =>
-      fe[name]
-        ? html`<span id="${name}-err" class="error-text caption">${fe[name]}</span>`
-        : nothing;
+
+    const secretLabel = this.authType === 'api-secret' ? 'API secret' : 'Access token';
+    const errorFor = (...names: string[]) =>
+      names.map((n) =>
+        fe[n] ? html`<p id="${n}-err" class="error-text caption">${fe[n]}</p>` : nothing,
+      );
 
     return html`<form class="stack" @submit=${this.submit} novalidate>
       ${this.error ? html`<div class="banner error" role="alert"><span class="icon" aria-hidden="true">!</span>${this.error}</div>` : nothing}
-      <div class="field">
-        <label for="name">Name</label>
-        <input
-          id="name"
-          name="name"
-          required
-          maxlength="100"
-          .value=${c?.name ?? 'Nightscout'}
-          aria-invalid=${fe.name ? 'true' : 'false'}
-          aria-describedby=${fe.name ? 'name-err' : nothing}
-        />
-        ${err('name')}
+
+      <div class="stack-tight">
+        <ul class="boxed-list" aria-label="Nightscout site">
+          <li class="entry-row">
+            <input
+              id="name"
+              name="name"
+              required
+              maxlength="100"
+              placeholder=" "
+              .value=${c?.name ?? 'Nightscout'}
+              aria-invalid=${fe.name ? 'true' : 'false'}
+              aria-describedby=${fe.name ? 'name-err' : nothing}
+            />
+            <label for="name">Name</label>
+          </li>
+          <li class="entry-row">
+            <input
+              id="baseUrl"
+              name="baseUrl"
+              type="url"
+              inputmode="url"
+              autocomplete="url"
+              spellcheck="false"
+              required
+              placeholder=" "
+              .value=${c?.baseUrl ?? ''}
+              aria-invalid=${fe.baseUrl ? 'true' : 'false'}
+              aria-describedby="url-help ${fe.baseUrl ? 'baseUrl-err' : ''}"
+            />
+            <label for="baseUrl">Nightscout URL</label>
+          </li>
+        </ul>
+        <p class="group-description" id="url-help">
+          The address you open Nightscout with, e.g. <code>https://my-nightscout.example.com</code>.
+          Plain http and local addresses (such as a Docker container name) only work when the server
+          administrator has allowlisted them.
+        </p>
+        ${errorFor('name', 'baseUrl')}
       </div>
-      <div class="field">
-        <label for="baseUrl">Nightscout URL</label>
-        <input
-          id="baseUrl"
-          name="baseUrl"
-          type="url"
-          inputmode="url"
-          required
-          placeholder="https://my-nightscout.example.com"
-          .value=${c?.baseUrl ?? ''}
-          aria-invalid=${fe.baseUrl ? 'true' : 'false'}
-          aria-describedby="url-help ${fe.baseUrl ? 'baseUrl-err' : ''}"
-        />
-        <span id="url-help" class="caption dim">
-          The address you open Nightscout with. Plain http and local addresses (such as a Docker
-          container name) only work when the server administrator has allowlisted them.
-        </span>
-        ${err('baseUrl')}
-      </div>
+
       <fieldset>
         <legend class="heading">Authentication</legend>
-        ${AUTH_OPTIONS.map(
-          (o) =>
-            html`<div class="radio">
-              <input
-                id="auth-${o.value}"
-                type="radio"
-                name="authType"
-                aria-describedby="auth-${o.value}-help"
-                .value=${o.value}
-                .checked=${this.authType === o.value}
-                @change=${() => {
-                  this.authType = o.value;
-                  this.testResult = null;
-                }}
-              />
-              <span>
-                <label for="auth-${o.value}"><strong>${o.label}</strong></label
-                ><br />
-                <span id="auth-${o.value}-help" class="caption dim">${o.help}</span>
-              </span>
-            </div>`,
-        )}
+        <ul class="boxed-list">
+          ${AUTH_OPTIONS.map(
+            (o) =>
+              html`<li class="check-row">
+                <label>
+                  <input
+                    type="radio"
+                    name="authType"
+                    aria-labelledby="auth-${o.value}-title"
+                    aria-describedby="auth-${o.value}-help"
+                    .value=${o.value}
+                    .checked=${this.authType === o.value}
+                    @change=${() => {
+                      this.authType = o.value;
+                      this.testResult = null;
+                    }}
+                  />
+                  <span class="row-title">
+                    <span id="auth-${o.value}-title">${o.label}</span>
+                    <span class="subtitle" id="auth-${o.value}-help">${o.help}</span>
+                  </span>
+                </label>
+              </li>`,
+          )}
+        </ul>
       </fieldset>
+
       ${
         needsSecret
-          ? html`<div class="field">
-              <label for="secret"
-                >${this.authType === 'api-secret' ? 'API secret' : 'Access token'}</label
-              >
-              <span class="secret-row">
-                <input
-                  id="secret"
-                  name="secret"
-                  type=${this.revealSecret ? 'text' : 'password'}
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder=${keepsSecret ? 'Stored — leave empty to keep' : ''}
-                  aria-invalid=${fe.secret ? 'true' : 'false'}
-                  aria-describedby="secret-help ${fe.secret ? 'secret-err' : ''}"
-                />
-                <button
-                  type="button"
-                  class="flat"
-                  aria-pressed=${this.revealSecret}
-                  aria-label="Show secret"
-                  @click=${() => (this.revealSecret = !this.revealSecret)}
-                >
-                  ${this.revealSecret ? 'Hide' : 'Show'}
-                </button>
-              </span>
-              <span id="secret-help" class="caption dim"
-                >Stored encrypted on the server. It is never shown again.</span
-              >
-              ${err('secret')}
+          ? html`<div class="stack-tight">
+              <ul class="boxed-list" aria-label=${secretLabel}>
+                <li class="entry-row has-suffix">
+                  <input
+                    id="secret"
+                    name="secret"
+                    type=${this.revealSecret ? 'text' : 'password'}
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder=" "
+                    aria-invalid=${fe.secret ? 'true' : 'false'}
+                    aria-describedby="secret-help ${fe.secret ? 'secret-err' : ''}"
+                  />
+                  <label for="secret">${secretLabel}</label>
+                  <button
+                    type="button"
+                    class="flat suffix"
+                    aria-pressed=${this.revealSecret}
+                    aria-label="Show secret"
+                    @click=${() => (this.revealSecret = !this.revealSecret)}
+                  >
+                    ${this.revealSecret ? 'Hide' : 'Show'}
+                  </button>
+                </li>
+              </ul>
+              <p class="group-description" id="secret-help">
+                ${keepsSecret ? 'A secret is stored; leave this empty to keep it. ' : ''}Stored
+                encrypted on the server. It is never shown again.
+              </p>
+              ${errorFor('secret')}
             </div>`
           : nothing
       }
       ${this.renderTestResult()}
-      <div class="actions">
+      <div class="group-actions">
         <slot name="extra-actions"></slot>
         <button type="button" @click=${this.test} ?disabled=${this.testing || this.busy}>
           ${this.testing ? html`<span class="spinner" aria-hidden="true"></span>` : nothing} Test
