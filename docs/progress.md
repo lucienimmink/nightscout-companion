@@ -144,10 +144,10 @@ reproduce in later runs. If it recurs, inspect the Playwright trace.
 
 ## Known limitations and open risks
 
-1. **No test against a live Nightscout yet.** Two assumptions follow the source code but haven't
-   been confirmed on a running instance: the auth headers (an access token sent in the
-   `api-secret` header, and the API secret sent as a SHA-1 hash). Verify both against a real
-   15.x instance before relying on them; see [nightscout-api.md](nightscout-api.md).
+1. **Live Nightscout check is manual.** The auth headers (an access token sent in the
+   `api-secret` header, and the API secret sent as a SHA-1 hash) were confirmed by hand against
+   a running instance. No automated test runs against a real Nightscout; see
+   [nightscout-api.md](nightscout-api.md).
 2. **One user (admin).** There is no UI for extra or viewer accounts.
 3. **Display preferences are per browser** (`localStorage`). They are not synced between devices.
 4. **History is capped at 15 days per request and 10,000 readings.** When the cap is hit, the UI
@@ -164,8 +164,8 @@ reproduce in later runs. If it recurs, inspect the Playwright trace.
 
 ## Suggested next steps
 
-1. Run an integration test against a real Nightscout 15.x instance (e.g. the official Docker
-   image in CI) for `access-token` and `api-secret`.
+1. ~~Run an integration test against a real Nightscout 15.x instance for `access-token` and
+   `api-secret`~~ (done, checked by hand against a live instance).
 2. ~~Password change and admin reset~~ (done).
 3. ~~Read-only treatments overlay~~ (done).
 4. ~~Time in Range and simple statistics~~ (done).

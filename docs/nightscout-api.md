@@ -82,15 +82,17 @@ are shown in the tooltip and table. Other fields (profiles, `enteredBy`, …) ar
 Credentials are never put in the URL (`?token=` or `?secret=`), so they don't end up in proxy or
 Nightscout access logs.
 
-## Not yet verified against a live instance
+## Verification against a live instance
 
-The tests cover these paths against a mock that mirrors the source code. Before relying on them
-in production, verify them with an integration test against a real Nightscout 15.x instance:
+Both auth methods were checked by hand against a running Nightscout 15.x instance:
 
 1. An access token in the `api-secret` header (the code path exists in `lib/authorization`).
 2. `api-secret` with the SHA-1 hex digest (the long-standing, documented behaviour of
    `enclave.isApiKey`).
-3. The `find[created_at][$gte]` / `[$lte]` filter on treatments with ISO strings. The query
-   parsing lives in `lib/server/query.js`, which was not reviewed; we assume a string comparison
-   on the stored ISO value. Treatments are also filtered by time on our side, so a looser
-   upstream filter only costs bandwidth.
+
+Still not verified live (the tests cover it against a mock that mirrors the source code):
+
+- The `find[created_at][$gte]` / `[$lte]` filter on treatments with ISO strings. The query
+  parsing lives in `lib/server/query.js`, which was not reviewed; we assume a string comparison
+  on the stored ISO value. Treatments are also filtered by time on our side, so a looser
+  upstream filter only costs bandwidth.
