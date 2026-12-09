@@ -1,7 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+  type AuthenticationResponseJSON,
+} from '@simplewebauthn/server';
+import {
   ChangePasswordRequestSchema,
   LoginRequestSchema,
+  PasskeyLoginRequestSchema,
   SessionResponseSchema,
   SetupRequestSchema,
 } from '@nsc/contracts';
@@ -10,6 +16,10 @@ import { SESSION_COOKIE } from '../auth/sessions.ts';
 import { AppError } from '../errors.ts';
 import { noContent, parse, reply, requireCsrf, requireSession } from '../http-helpers.ts';
 import type { Services } from '../services.ts';
+import { relyingParty } from './passkeys.ts';
+
+/** Short-lived cookie that ties a passkey sign-in to the challenge it was given. */
+const PASSKEY_CHALLENGE_COOKIE = 'nsc_webauthn';
 
 export async function sessionRoutes(app: FastifyInstance, { s }: { s: Services }) {
   const authRateLimit = { rateLimit: { max: s.config.loginRateLimit, timeWindow: '1 minute' } };
@@ -68,6 +78,65 @@ export async function sessionRoutes(app: FastifyInstance, { s }: { s: Services }
       throw new AppError(401, 'invalid_credentials', 'Invalid username or password');
     }
     if (req.session) s.sessions.deleteByHash(req.session.idHash);
+    return startSession(req, res, user.id);
+  });
+
+  /** Step 1 of signing in with a passkey: options for navigator.credentials.get(). */
+  app.post('/api/v1/session/passkey/options', { config: authRateLimit }, async (req, res) => {
+    const options = await generateAuthenticationOptions({
+      rpID: relyingParty(req).rpID,
+      // No allowCredentials: the browser offers the passkeys it has for this site.
+      userVerification: 'required',
+    });
+    const key = s.challenges.put(options.challenge);
+    res.setCookie(PASSKEY_CHALLENGE_COOKIE, key, {
+      ...cookieOptions(req),
+      path: '/api/v1/session/passkey',
+      maxAge: 300,
+    });
+    return options; // Built by the WebAuthn library.
+  });
+
+  /** Step 2: verify the signed challenge and start a session for the passkey's user. */
+  app.post('/api/v1/session/passkey', { config: authRateLimit }, async (req, res) => {
+    const body = parse(PasskeyLoginRequestSchema, req.body);
+    const challenge = s.challenges.take(req.cookies[PASSKEY_CHALLENGE_COOKIE]);
+    res.clearCookie(PASSKEY_CHALLENGE_COOKIE, { path: '/api/v1/session/passkey' });
+    if (!challenge) {
+      throw new AppError(400, 'challenge_expired', 'The passkey request expired. Try again.');
+    }
+    const failed = () =>
+      new AppError(
+        401,
+        'invalid_passkey',
+        'This passkey is not registered or could not be verified',
+      );
+    const stored = s.passkeys.find(body.response.id);
+    const user = stored && s.users.findById(stored.userId);
+    if (!stored || !user) {
+      req.log.info('passkey sign-in with an unknown passkey');
+      throw failed();
+    }
+    const { rpID, origin } = relyingParty(req);
+    let result;
+    try {
+      result = await verifyAuthenticationResponse({
+        response: body.response as unknown as AuthenticationResponseJSON,
+        expectedChallenge: challenge,
+        expectedOrigin: origin,
+        expectedRPID: rpID,
+        credential: stored.credential,
+        requireUserVerification: true,
+      });
+    } catch (err) {
+      req.log.info({ reason: (err as Error).message }, 'passkey sign-in rejected');
+      throw failed();
+    }
+    if (!result.verified) throw failed();
+    const info = result.authenticationInfo;
+    s.passkeys.markUsed(stored.credential.id, info.newCounter, info.credentialBackedUp);
+    if (req.session) s.sessions.deleteByHash(req.session.idHash);
+    req.log.info({ username: user.username }, 'signed in with a passkey');
     return startSession(req, res, user.id);
   });
 

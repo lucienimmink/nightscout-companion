@@ -71,6 +71,25 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX device_tokens_user ON device_tokens(user_id);
     `,
   },
+  {
+    version: 3,
+    name: 'passkeys',
+    sql: `
+      -- WebAuthn credentials. Only public keys: nothing here signs a user in on its own.
+      CREATE TABLE passkeys (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        public_key BLOB NOT NULL,
+        counter INTEGER NOT NULL DEFAULT 0,
+        transports TEXT,
+        backed_up INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT
+      );
+      CREATE INDEX passkeys_user ON passkeys(user_id);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

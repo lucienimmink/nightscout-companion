@@ -15,7 +15,7 @@ async function signIn(page: Page) {
   await page.goto('/');
   await page.getByLabel('Username').fill(USER);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('img', { name: /readings from/ })).toBeVisible();
 }
 

@@ -45,7 +45,7 @@ All screenshots show synthetic demo data.
 - [Configuration reference](#configuration-reference)
 - [Reverse proxy and TLS](#reverse-proxy-and-tls)
 - [Synology NAS](#synology-nas)
-- [Accounts and password reset](#accounts-and-password-reset)
+- [Accounts, passkeys and password reset](#accounts-passkeys-and-password-reset)
 - [Installing as an app and offline use](#installing-as-an-app-and-offline-use)
 - [Widgets](#widgets)
 - [Backup, restore and updates](#backup-restore-and-updates)
@@ -238,10 +238,17 @@ services:
 - Anyone with a copy of this folder (or a backup of it) can decrypt the stored Nightscout
   credentials. Treat backups of it like the credentials themselves.
 
-## Accounts and password reset
+## Accounts, passkeys and password reset
 
 Change your password in _Settings → Account_. All your other sessions are signed out; the
 current one stays signed in.
+
+**Passkeys:** under _Settings → Passkeys_ you can add a passkey on this device (fingerprint,
+face, screen lock or a security key). On the sign-in page, _Sign in with a passkey_ then signs
+you in without a password. Your password keeps working; removing a passkey in Settings stops it
+from signing in. Passkeys need https (or `localhost`) and are tied to the address you use: if
+you move Companion to another domain, add them again. Behind a reverse proxy, set
+`NSC_TRUST_PROXY` so the app sees the real https address.
 
 **Forgot the password?** Reset it from the command line. This works while the server is running,
 needs no encryption key, and signs out every session of that user:
@@ -334,6 +341,7 @@ can't be decrypted. Re-enter them in _Settings → Edit_.
 | "Nightscout refused access (HTTP 401)"                                  | Wrong token or secret, or the subject lacks the `readable` role.                                                                                               |
 | "redirects are not followed"                                            | Use the final URL. Nightscout often redirects http → https or adds a trailing path.                                                                            |
 | Status stays "Reconnecting…"                                            | The proxy buffers SSE. Disable buffering and raise the idle timeout (see above).                                                                               |
+| Passkey: “could not be verified” behind a proxy                         | Set `NSC_TRUST_PROXY`: the app must see the same https address as your browser.                                                                                |
 | Logged out right after login on https                                   | Set `NSC_TRUST_PROXY` so the app sees https, or set `NSC_COOKIE_SECURE` explicitly.                                                                            |
 | "Too many requests"                                                     | Login is rate limited to 10 attempts per minute per IP.                                                                                                        |
 | Forgot the admin password                                               | `docker compose exec companion node server/dist/cli.js reset-password admin`; see [Accounts and password reset](#accounts-and-password-reset).                 |

@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { SetupTokenGuard } from './auth/bootstrap.ts';
 import { DeviceTokenStore } from './auth/device-tokens.ts';
+import { ChallengeStore, PasskeyStore } from './auth/passkeys.ts';
 import { SessionStore } from './auth/sessions.ts';
 import { UserRepository } from './auth/users.ts';
 import type { AppConfig } from './config.ts';
@@ -19,6 +20,8 @@ export interface Services {
   users: UserRepository;
   sessions: SessionStore;
   deviceTokens: DeviceTokenStore;
+  passkeys: PasskeyStore;
+  challenges: ChallengeStore;
   setupGuard: SetupTokenGuard;
   secrets: SecretStore;
   connections: ConnectionRepository;
@@ -91,6 +94,8 @@ export function createServices(config: AppConfig, logger: FastifyBaseLogger): Se
     users,
     sessions,
     deviceTokens: new DeviceTokenStore(db),
+    passkeys: new PasskeyStore(db),
+    challenges: new ChallengeStore(),
     setupGuard: new SetupTokenGuard(config.setupToken),
     secrets,
     connections,

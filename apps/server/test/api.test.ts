@@ -804,3 +804,87 @@ describe('device tokens and the widget endpoint', () => {
     expect(all).not.toContain(token);
   });
 });
+
+describe('passkeys', () => {
+  it('gives sign-in options with a one-time challenge cookie for this host', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/v1/session/passkey/options' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ rpId: 'localhost', userVerification: 'required' });
+    const cookie = res.cookies.find((c) => c.name === 'nsc_webauthn')!;
+    expect(cookie).toMatchObject({
+      httpOnly: true,
+      sameSite: 'Strict',
+      path: '/api/v1/session/passkey',
+    });
+  });
+
+  it('refuses a sign-in without a challenge, with an unknown passkey, and reuse of a challenge', async () => {
+    const response = { id: 'unknown-credential', type: 'public-key', rawId: 'x', response: {} };
+    const noChallenge = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/passkey',
+      payload: { response },
+    });
+    expect(noChallenge.statusCode).toBe(400);
+    expect(noChallenge.json().code).toBe('challenge_expired');
+
+    const opts = await app.inject({ method: 'POST', url: '/api/v1/session/passkey/options' });
+    const cookie = `nsc_webauthn=${opts.cookies.find((c) => c.name === 'nsc_webauthn')!.value}`;
+    const unknown = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/passkey',
+      headers: { cookie },
+      payload: { response },
+    });
+    expect(unknown.statusCode).toBe(401);
+    expect(unknown.json().code).toBe('invalid_passkey');
+    expect(unknown.cookies.some((c) => c.name === 'nsc_session')).toBe(false);
+
+    const again = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/passkey',
+      headers: { cookie },
+      payload: { response },
+    });
+    expect(again.json().code).toBe('challenge_expired');
+  });
+
+  it('requires a session and CSRF to register, and a valid response', async () => {
+    expect((await app.inject({ method: 'POST', url: '/api/v1/passkeys/options' })).statusCode).toBe(
+      401,
+    );
+    const auth = await setupAdmin();
+    const noCsrf = await app.inject({
+      method: 'POST',
+      url: '/api/v1/passkeys/options',
+      headers: { cookie: auth.cookie },
+    });
+    expect(noCsrf.statusCode).toBe(403);
+
+    const opts = await app.inject({
+      method: 'POST',
+      url: '/api/v1/passkeys/options',
+      headers: as(auth),
+    });
+    expect(opts.statusCode).toBe(200);
+    expect(opts.json()).toMatchObject({
+      rp: { id: 'localhost', name: 'Nightscout Companion' },
+      user: { name: 'admin' },
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    });
+
+    const bogus = await app.inject({
+      method: 'POST',
+      url: '/api/v1/passkeys',
+      headers: as(auth),
+      payload: {
+        name: 'Fake',
+        response: { id: 'abc', type: 'public-key', rawId: 'abc', response: {} },
+      },
+    });
+    expect(bogus.statusCode).toBe(400);
+    expect(bogus.json().code).toBe('invalid_passkey');
+    const list = await app.inject({ url: '/api/v1/passkeys', headers: { cookie: auth.cookie } });
+    expect(list.json().passkeys).toEqual([]);
+  });
+});

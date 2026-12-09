@@ -9,6 +9,8 @@ import {
   type DashboardResponse,
   type ErrorResponse,
   type HistoryResponse,
+  type Passkey,
+  type PasskeyListResponse,
   type SessionResponse,
   type TestDraftRequest,
   type UpdateConnectionRequest,
@@ -85,6 +87,15 @@ export const api = {
   logout: () => request<void>('POST', '/session/logout'),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     request<void>('POST', '/session/password', body),
+
+  passkeyLoginOptions: () => request<unknown>('POST', '/session/passkey/options'),
+  passkeyLogin: (response: unknown) =>
+    request<SessionResponse>('POST', '/session/passkey', { response }),
+  passkeys: () => request<PasskeyListResponse>('GET', '/passkeys'),
+  passkeyOptions: () => request<unknown>('POST', '/passkeys/options'),
+  addPasskey: (name: string, response: unknown) =>
+    request<Passkey>('POST', '/passkeys', { name, response }),
+  deletePasskey: (id: string) => request<void>('DELETE', `/passkeys/${encodeURIComponent(id)}`),
 
   connections: () => request<ConnectionListResponse>('GET', '/connections'),
   createConnection: (body: CreateConnectionRequest) =>

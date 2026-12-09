@@ -23,7 +23,7 @@ async function login(page: Page) {
   await page.goto('/');
   await page.getByLabel('Username').fill(USER);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Current glucose' })).toBeVisible();
 }
 
@@ -332,6 +332,47 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('heading', { name: 'Current glucose' })).toBeVisible();
     expect(await animatedDuringNav()).toEqual([]);
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('a passkey can be added, used to sign in, and removed', async ({ page }) => {
+    const errors = watchErrors(page);
+    // Chromium's virtual authenticator: a platform authenticator that always verifies the user.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+
+    await login(page);
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await page.getByLabel('Passkey name').fill('E2E key');
+    await page.getByRole('button', { name: 'Add passkey' }).click();
+    await expect(page.getByText('Passkey “E2E key” added.')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Passkeys' })).toContainText('never used');
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    // Signed in again, on the page we were on.
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Passkeys' })).toContainText('last used');
+    await page.getByRole('button', { name: 'Remove E2E key' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByText('No passkeys yet.')).toBeVisible();
+
+    // The passkey is still on the authenticator, but the server no longer accepts it.
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await expect(page.getByRole('alert')).toContainText('not registered');
     expect(errors).toEqual([]);
   });
 

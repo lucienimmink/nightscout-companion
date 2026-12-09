@@ -13,6 +13,7 @@ import {
 import { shared } from '../styles/shared.ts';
 import '../components/connection-settings.ts';
 import '../components/device-token-settings.ts';
+import '../components/passkey-settings.ts';
 
 export class SettingsPage extends LitElement {
   private store = new StoreController(this);
@@ -379,6 +380,8 @@ export class SettingsPage extends LitElement {
           </div>
         </form>
       </section>
+
+      <passkey-settings></passkey-settings>
 
       <device-token-settings></device-token-settings>
 

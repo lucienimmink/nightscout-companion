@@ -117,6 +117,14 @@ All test fixtures are synthetic.
 - **Cinnamon desklet** in [clients/cinnamon-desklet](../clients/cinnamon-desklet/README.md). Not
   tested on a real Linux Mint device yet.
 
+### Follow-up: passkeys
+
+- Sign in with a passkey (WebAuthn, via SimpleWebAuthn) next to the password, which keeps
+  working. Passkeys are added and removed under _Settings → Passkeys_; resident key and user
+  verification are required, challenges are single-use and expire after 5 minutes.
+- Tested end to end with Chromium's virtual authenticator; not yet with a real phone or
+  security key.
+
 ## Test results
 
 | Suite                                       | Result                                                                   |

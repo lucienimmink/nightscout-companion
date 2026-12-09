@@ -53,6 +53,28 @@ export function buildOpenApi() {
           ...body(c.LoginRequestSchema),
         }),
       },
+      '/api/v1/session/passkey/options': {
+        post: op('Passkey sign-in options (WebAuthn); sets a challenge cookie', null, {
+          security: [],
+        }),
+      },
+      '/api/v1/session/passkey': {
+        post: op('Sign in with a passkey', c.SessionResponseSchema, {
+          security: [],
+          ...body(c.PasskeyLoginRequestSchema),
+        }),
+      },
+      '/api/v1/passkeys': {
+        get: op('List own passkeys', c.PasskeyListResponseSchema),
+        post: op('Register a passkey', c.PasskeySchema, {
+          ...mutation,
+          ...body(c.RegisterPasskeyRequestSchema),
+        }),
+      },
+      '/api/v1/passkeys/options': {
+        post: op('Passkey registration options (WebAuthn)', null, mutation),
+      },
+      '/api/v1/passkeys/{id}': { delete: op('Remove a passkey', null, mutation) },
       '/api/v1/session/logout': { post: op('Log out', null, mutation) },
       '/api/v1/session/password': {
         post: op('Change own password; ends other sessions', null, {

@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from 'lit';
+import { passkeyErrorMessage, passkeysSupported, signInWithPasskey } from '../lib/passkeys.ts';
 import { api, ApiError } from '../services/api.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
@@ -29,9 +30,23 @@ export class AuthPage extends LitElement {
         width: min(400px, 100%);
         gap: 18px;
       }
-      .submit {
+      .submit,
+      .passkey {
         justify-self: center;
         min-width: 200px;
+      }
+      .or {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 12px;
+        color: var(--dim-fg-color);
+        font-size: 0.9rem;
+      }
+      .or::before,
+      .or::after {
+        content: '';
+        border-top: 1px solid var(--border-color);
       }
     `,
   ];
@@ -72,6 +87,19 @@ export class AuthPage extends LitElement {
       } else {
         this.error = 'Something went wrong';
       }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async passkey() {
+    this.error = null;
+    this.fieldErrors = {};
+    this.busy = true;
+    try {
+      store.applySession(await signInWithPasskey());
+    } catch (err) {
+      this.error = passkeyErrorMessage(err, 'sign in with a passkey');
     } finally {
       this.busy = false;
     }
@@ -145,6 +173,19 @@ export class AuthPage extends LitElement {
         ${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}
         ${setup ? 'Create account' : 'Sign in'}
       </button>
+      ${
+        !setup && passkeysSupported()
+          ? html`<div class="or" aria-hidden="true">or</div>
+              <button
+                class="pill passkey"
+                type="button"
+                @click=${this.passkey}
+                ?disabled=${this.busy}
+              >
+                Sign in with a passkey
+              </button>`
+          : nothing
+      }
     </form>`;
   }
 }

@@ -22,6 +22,8 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 | `GET /api/v1/session`                   | public         | `{ authenticated, setupRequired, user, csrfToken }`                            |
 | `POST /api/v1/session/setup`            | setup token    | Create the first admin `{ setupToken, username, password }`                    |
 | `POST /api/v1/session/login`            | public         | `{ username, password }`, rate limited                                         |
+| `POST /api/v1/session/passkey/options`  | public         | WebAuthn sign-in options; sets a 5-minute `nsc_webauthn` challenge cookie      |
+| `POST /api/v1/session/passkey`          | challenge      | `{ response }` (WebAuthn assertion) → `SessionResponse`, rate limited          |
 | `POST /api/v1/session/logout`           | session + CSRF | Ends the session and its event streams                                         |
 | `POST /api/v1/session/password`         | session + CSRF | `{ currentPassword, newPassword }` → 204. Ends all other sessions of the user  |
 | `GET /api/v1/connections`               | session        | `{ connections: Connection[] }`. Never includes secrets                        |
@@ -35,6 +37,10 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 | `GET /api/v1/glucose/current`           | session        | `{ current, latestReadingAt, stale, connectionStatus }`                        |
 | `GET /api/v1/glucose/history?from&to`   | session        | Up to 15 days. `{ readings, treatments, truncated, treatmentsError }`          |
 | `GET /api/v1/events`                    | session        | Server-Sent Events stream                                                      |
+| `GET /api/v1/passkeys`                  | session        | `{ passkeys: Passkey[] }` of the own user                                      |
+| `POST /api/v1/passkeys/options`         | session + CSRF | WebAuthn registration options (resident key and user verification required)    |
+| `POST /api/v1/passkeys`                 | session + CSRF | `{ name, response }` (WebAuthn attestation) → `Passkey`                        |
+| `DELETE /api/v1/passkeys/:id`           | session + CSRF | Removes the passkey → 204                                                      |
 | `GET /api/v1/device-tokens`             | session        | `{ tokens: DeviceToken[] }` of the own user. Never includes the token          |
 | `POST /api/v1/device-tokens`            | session + CSRF | `{ name }` → `DeviceToken & { token }`. The only time the token is returned    |
 | `DELETE /api/v1/device-tokens/:id`      | session + CSRF | Revokes the token → 204                                                        |

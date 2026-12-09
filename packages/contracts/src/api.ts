@@ -182,3 +182,33 @@ export type CreateDeviceTokenRequest = z.infer<typeof CreateDeviceTokenRequestSc
 
 export const CreateDeviceTokenResponseSchema = DeviceTokenSchema.extend({ token: z.string() });
 export type CreateDeviceTokenResponse = z.infer<typeof CreateDeviceTokenResponseSchema>;
+
+// --- Passkeys (WebAuthn) --------------------------------------------------
+
+export const PasskeySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Synced by a passkey provider (e.g. Google Password Manager, iCloud Keychain). */
+  backedUp: z.boolean(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export type Passkey = z.infer<typeof PasskeySchema>;
+
+export const PasskeyListResponseSchema = z.object({ passkeys: z.array(PasskeySchema) });
+export type PasskeyListResponse = z.infer<typeof PasskeyListResponseSchema>;
+
+/** The browser's WebAuthn response; its contents are verified by the server's WebAuthn library. */
+const WebAuthnResponseSchema = z.looseObject({
+  id: z.string().min(1).max(1024),
+  type: z.literal('public-key'),
+});
+
+export const RegisterPasskeyRequestSchema = z.object({
+  name: NameSchema,
+  response: WebAuthnResponseSchema,
+});
+export type RegisterPasskeyRequest = z.infer<typeof RegisterPasskeyRequestSchema>;
+
+export const PasskeyLoginRequestSchema = z.object({ response: WebAuthnResponseSchema });
+export type PasskeyLoginRequest = z.infer<typeof PasskeyLoginRequestSchema>;
