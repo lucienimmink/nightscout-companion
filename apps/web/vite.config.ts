@@ -14,7 +14,9 @@ export default defineConfig({
       injectRegister: 'script-defer',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Nightscout Companion',
+        // Short on purpose: an installed app's window and taskbar title is "<name> - <value>",
+        // and a long name pushes the glucose value out of the taskbar button.
+        name: 'Companion',
         short_name: 'Companion',
         description: 'Read-only view on Nightscout glucose data.',
         id: '/',
