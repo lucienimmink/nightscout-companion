@@ -55,6 +55,22 @@ const MIGRATIONS: Migration[] = [
       CREATE UNIQUE INDEX connections_single_active ON connections(active) WHERE active = 1;
     `,
   },
+  {
+    version: 2,
+    name: 'device_tokens',
+    sql: `
+      -- Read-only tokens for widgets. Only a SHA-256 of the token is stored.
+      CREATE TABLE device_tokens (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT
+      );
+      CREATE INDEX device_tokens_user ON device_tokens(user_id);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

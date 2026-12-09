@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-export { API_PREFIX, CSRF_HEADER, SSE_EVENTS } from './constants.ts';
+export {
+  API_PREFIX,
+  CSRF_HEADER,
+  DEVICE_TOKEN_PREFIX,
+  SSE_EVENTS,
+  TREND_ARROWS,
+} from './constants.ts';
 
 export const ErrorResponseSchema = z.object({
   code: z.string(),
@@ -153,3 +159,26 @@ export const TestDraftRequestSchema = z.object({
   connectionId: z.string().max(64).optional(),
 });
 export type TestDraftRequest = z.infer<typeof TestDraftRequestSchema>;
+
+// --- Device tokens (widgets) ---------------------------------------------
+
+/**
+ * A device token lets a widget (desklet, KWGT, …) read the current value, and nothing else.
+ * The token itself is only returned once, when it is created.
+ */
+export const DeviceTokenSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export type DeviceToken = z.infer<typeof DeviceTokenSchema>;
+
+export const DeviceTokenListResponseSchema = z.object({ tokens: z.array(DeviceTokenSchema) });
+export type DeviceTokenListResponse = z.infer<typeof DeviceTokenListResponseSchema>;
+
+export const CreateDeviceTokenRequestSchema = z.object({ name: NameSchema });
+export type CreateDeviceTokenRequest = z.infer<typeof CreateDeviceTokenRequestSchema>;
+
+export const CreateDeviceTokenResponseSchema = DeviceTokenSchema.extend({ token: z.string() });
+export type CreateDeviceTokenResponse = z.infer<typeof CreateDeviceTokenResponseSchema>;

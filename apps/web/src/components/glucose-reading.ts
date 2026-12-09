@@ -6,6 +6,7 @@ import {
   type GlucoseUnit,
 } from '@nsc/contracts/client';
 import { classify, formatAge, formatDateTime, isStale, RANGE_LABEL } from '../lib/glucose.ts';
+import { canPopOut, openPopOut } from '../lib/pop-out.ts';
 import type { Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
 import './glucose-trend.ts';
@@ -35,6 +36,17 @@ export class GlucoseReadingCard extends LitElement {
       .card {
         display: grid;
         gap: 6px;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .head button {
+        min-height: 0;
+        padding: 2px 10px;
+        font-size: 0.85rem;
       }
       .value-row {
         display: flex;
@@ -136,7 +148,20 @@ export class GlucoseReadingCard extends LitElement {
       aria-labelledby="h"
       aria-describedby="summary"
     >
-      <h2 id="h" class="heading">Current glucose</h2>
+      <div class="head">
+        <h2 id="h" class="heading">Current glucose</h2>
+        ${
+          canPopOut()
+            ? html`<button
+                class="flat"
+                @click=${() => void openPopOut()}
+                title="Open the current value in a small window that stays on top"
+              >
+                Pop out
+              </button>`
+            : nothing
+        }
+      </div>
       <p id="summary" class="visually-hidden" aria-live="polite">
         ${
           stale

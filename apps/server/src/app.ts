@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Writable } from 'node:stream';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -16,7 +16,11 @@ import { glucoseRoutes } from './routes/glucose.ts';
 import { healthRoutes } from './routes/health.ts';
 import { openApiRoutes } from './routes/openapi.ts';
 import { sessionRoutes } from './routes/session.ts';
+import { widgetRoutes } from './routes/widget.ts';
 import { createServices, type Services } from './services.ts';
+
+/** Device tokens may be sent as ?token= (widget apps without headers): never log them. */
+const redactUrl = (url: string) => url.replace(/([?&]token=)[^&#]*/gi, '$1[redacted]');
 
 /** Client-side routes of the web app (see apps/web/src/app/router.ts). */
 const APP_PAGES = new Set(['', 'history', 'settings']);
@@ -41,6 +45,16 @@ export async function buildApp(
         : {
             level: config.logLevel,
             ...(options.logStream ? { stream: options.logStream } : {}),
+            serializers: {
+              // Fastify's default request fields, with device tokens taken out of the URL.
+              req: (req: FastifyRequest) => ({
+                method: req.method,
+                url: redactUrl(req.url),
+                host: req.host,
+                remoteAddress: req.ip,
+                remotePort: req.socket?.remotePort,
+              }),
+            },
             // Never log credentials, cookies or CSRF tokens.
             redact: {
               paths: [
@@ -135,6 +149,7 @@ export async function buildApp(
   await app.register(connectionRoutes, { s });
   await app.register(glucoseRoutes, { s });
   await app.register(eventRoutes, { s });
+  await app.register(widgetRoutes, { s });
   await app.register(openApiRoutes);
 
   const webDir = config.webDir;

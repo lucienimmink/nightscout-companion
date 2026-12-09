@@ -35,6 +35,10 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 | `GET /api/v1/glucose/current`           | session        | `{ current, latestReadingAt, stale, connectionStatus }`                        |
 | `GET /api/v1/glucose/history?from&to`   | session        | Up to 15 days. `{ readings, treatments, truncated, treatmentsError }`          |
 | `GET /api/v1/events`                    | session        | Server-Sent Events stream                                                      |
+| `GET /api/v1/device-tokens`             | session        | `{ tokens: DeviceToken[] }` of the own user. Never includes the token          |
+| `POST /api/v1/device-tokens`            | session + CSRF | `{ name }` → `DeviceToken & { token }`. The only time the token is returned    |
+| `DELETE /api/v1/device-tokens/:id`      | session + CSRF | Revokes the token → 204                                                        |
+| `GET /api/v1/widget?unit`               | device token   | Current value for widgets, see below. A session does not open it               |
 
 `POST /session/password` answers 403 when the current password is wrong and 400 when the new
 password is the same or shorter than 12 characters. The history limit is 15 days so that 14
@@ -44,6 +48,33 @@ it covers the range, otherwise from Nightscout (cached 60 s).
 `GlucoseSnapshot.treatments` holds read-only treatments for the dashboard window:
 `{ id, timestamp, eventType?, carbsGrams?, insulinUnits?, notes? }`. If they can't be fetched,
 `SyncStatus.treatmentsError` is set; glucose data is never affected by treatment errors.
+
+### Widget endpoint
+
+`GET /api/v1/widget` is the only endpoint a device token opens. Send the token as
+`Authorization: Bearer nscd_…`; widget apps that cannot send headers may use `?token=nscd_…`
+(the server never logs it, but a reverse proxy may). `unit` is `mmol/L` (default) or `mg/dL`.
+Rate limit: 120 requests per minute.
+
+```json
+{
+  "status": "ok",
+  "text": "8.1 →",
+  "unit": "mmol/L",
+  "value": "8.1",
+  "valueMgDl": 146,
+  "direction": "Flat",
+  "arrow": "→",
+  "delta": "+0.2",
+  "timestamp": "2026-12-09T15:02:00.000Z",
+  "ageMinutes": 3,
+  "connectionStatus": "connected"
+}
+```
+
+`status` is `ok`, `stale` (`text` is `"⚠ 8.1"`; `arrow` and `delta` are null) or `no_data`
+(`text` is `"—"`). Range limits are display preferences of each browser, so the widget decides
+its own colours from `valueMgDl`.
 
 `ConnectionTestResult.status` is one of `ok | blocked | unreachable | timeout | unauthorized | invalid_response | upstream_error`.
 

@@ -1,0 +1,89 @@
+{
+  "head-server": {
+    "type": "header",
+    "description": "Server"
+  },
+  "server-url": {
+    "type": "entry",
+    "default": "https://",
+    "description": "Companion address",
+    "tooltip": "The address you open Nightscout Companion at, e.g. https://companion.example.org"
+  },
+  "token": {
+    "type": "entry",
+    "default": "",
+    "description": "Device token",
+    "tooltip": "Create one in Nightscout Companion under Settings → Widgets and devices. It starts with nscd_."
+  },
+  "interval": {
+    "type": "spinbutton",
+    "default": 60,
+    "min": 30,
+    "max": 600,
+    "step": 10,
+    "units": "seconds",
+    "description": "Refresh every"
+  },
+  "head-display": {
+    "type": "header",
+    "description": "Display"
+  },
+  "unit": {
+    "type": "combobox",
+    "default": "mmol/L",
+    "options": {
+      "mmol/L": "mmol/L",
+      "mg/dL": "mg/dL"
+    },
+    "description": "Unit"
+  },
+  "font-size": {
+    "type": "spinbutton",
+    "default": 40,
+    "min": 16,
+    "max": 120,
+    "step": 2,
+    "units": "px",
+    "description": "Value size"
+  },
+  "head-range": {
+    "type": "header",
+    "description": "Range limits (mg/dL, only for colours)"
+  },
+  "urgent-low": {
+    "type": "spinbutton",
+    "default": 54,
+    "min": 39,
+    "max": 400,
+    "step": 1,
+    "units": "mg/dL",
+    "description": "Urgent low below"
+  },
+  "low": {
+    "type": "spinbutton",
+    "default": 70,
+    "min": 39,
+    "max": 400,
+    "step": 1,
+    "units": "mg/dL",
+    "description": "Low below"
+  },
+  "high": {
+    "type": "spinbutton",
+    "default": 180,
+    "min": 39,
+    "max": 400,
+    "step": 1,
+    "units": "mg/dL",
+    "description": "High above"
+  },
+  "urgent-high": {
+    "type": "spinbutton",
+    "default": 250,
+    "min": 39,
+    "max": 400,
+    "step": 1,
+    "units": "mg/dL",
+    "description": "Urgent high above"
+  }
+}

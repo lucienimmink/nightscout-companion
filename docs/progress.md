@@ -107,6 +107,17 @@ All test fixtures are synthetic.
   app shell. When the server can't be reached, the last dashboard saved on the device is shown
   with its save time and age.
 
+### Follow-up: widgets
+
+- **Device tokens:** per device, created and revoked under _Settings → Widgets and devices_,
+  shown once, stored as a SHA-256 hash. They open only `GET /api/v1/widget` (current value,
+  ready-to-show text), by header or `?token=`; the token is redacted from server logs.
+- **Pop out:** a small always-on-top window with the current value (Document Picture-in-Picture,
+  desktop Chromium), using the normal session and live updates.
+- **Cinnamon desklet** in [clients/cinnamon-desklet](../clients/cinnamon-desklet/README.md) and
+  KWGT instructions for Android in [widgets.md](widgets.md). Neither has been tested on a real
+  Linux Mint or Android device yet.
+
 ## Test results
 
 | Suite                                       | Result                                                                   |

@@ -4,6 +4,8 @@ import {
   type ConnectionListResponse,
   type ConnectionTestResult,
   type CreateConnectionRequest,
+  type CreateDeviceTokenResponse,
+  type DeviceTokenListResponse,
   type DashboardResponse,
   type ErrorResponse,
   type HistoryResponse,
@@ -97,6 +99,12 @@ export const api = {
     request<ConnectionTestResult>('POST', `/connections/${encodeURIComponent(id)}/test`),
   testDraft: (body: TestDraftRequest) =>
     request<ConnectionTestResult>('POST', '/connections/test', body),
+
+  deviceTokens: () => request<DeviceTokenListResponse>('GET', '/device-tokens'),
+  createDeviceToken: (name: string) =>
+    request<CreateDeviceTokenResponse>('POST', '/device-tokens', { name }),
+  deleteDeviceToken: (id: string) =>
+    request<void>('DELETE', `/device-tokens/${encodeURIComponent(id)}`),
 
   dashboard: () => request<DashboardResponse>('GET', '/dashboard'),
   history: (from: Date, to: Date) =>

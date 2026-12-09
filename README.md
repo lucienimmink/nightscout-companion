@@ -47,6 +47,7 @@ All screenshots show synthetic demo data.
 - [Synology NAS](#synology-nas)
 - [Accounts and password reset](#accounts-and-password-reset)
 - [Installing as an app and offline use](#installing-as-an-app-and-offline-use)
+- [Widgets](#widgets)
 - [Backup, restore and updates](#backup-restore-and-updates)
 - [Encryption key and rotation](#encryption-key-and-rotation)
 - [Troubleshooting](#troubleshooting)
@@ -275,6 +276,22 @@ saved and how old it is; it is never updated or shown as live. The copy is delet
 sign out, when your session is no longer valid, or when you turn the setting off. On a shared
 device, turn it off or sign out.
 
+## Widgets
+
+The current value can also be shown outside the app:
+
+- **Floating window (Windows, Linux, macOS):** in the installed app on desktop Chromium
+  (Chrome, Edge), choose **Pop out** on the current glucose card. A small window opens that
+  stays on top of other windows. It uses your normal login and closes with the app window.
+- **Cinnamon desklet (Linux Mint):** a desktop widget that starts with your computer. See
+  [clients/cinnamon-desklet](clients/cinnamon-desklet/README.md).
+- **Android home screen:** web apps can't add home screen widgets, but a widget app such as
+  [KWGT](https://kustom.rocks/) can show the value. See [docs/widgets.md](docs/widgets.md).
+
+Desklets and widget apps sign in with a **device token**: create one per device under
+_Settings → Widgets and devices_. A token can only read the current value (`GET /api/v1/widget`),
+nothing else, and you can revoke it there at any time.
+
 ## Backup, restore and updates
 
 All state lives in the `companion-data` volume (`/data/companion.db`, a SQLite database in WAL
@@ -395,5 +412,6 @@ packages/contracts  Shared Zod schemas and DTO types (+ a zod-free browser entry
   `/api/v1/openapi.json` when logged in)
 - [docs/nightscout-api.md](docs/nightscout-api.md): supported Nightscout versions, endpoints and
   fields
+- [docs/widgets.md](docs/widgets.md): widgets, device tokens and the widget endpoint
 - [docs/decisions.md](docs/decisions.md): design decisions and their rationale
 - [docs/progress.md](docs/progress.md): work package status, test results, known limitations

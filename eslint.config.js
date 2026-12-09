@@ -30,4 +30,13 @@ export default tseslint.config(
     ...lit.configs['flat/recommended'],
     languageOptions: { globals: { ...globals.browser } },
   },
+  {
+    // Cinnamon desklet: GJS script, loaded by Cinnamon (which calls main()).
+    files: ['clients/cinnamon-desklet/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { imports: 'readonly', global: 'readonly', log: 'readonly', logError: 'readonly' },
+    },
+    rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^main$' }] },
+  },
 );

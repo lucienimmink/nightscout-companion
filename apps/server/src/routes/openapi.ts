@@ -31,6 +31,8 @@ export function buildOpenApi() {
       securitySchemes: {
         session: { type: 'apiKey', in: 'cookie', name: 'nsc_session' },
         csrf: { type: 'apiKey', in: 'header', name: c.CSRF_HEADER },
+        deviceToken: { type: 'http', scheme: 'bearer' },
+        deviceTokenQuery: { type: 'apiKey', in: 'query', name: 'token' },
       },
     },
     security: [{ session: [] }],
@@ -100,6 +102,31 @@ export function buildOpenApi() {
               in: 'query',
               required: true,
               schema: { type: 'string', format: 'date-time' },
+            },
+          ],
+        }),
+      },
+      '/api/v1/device-tokens': {
+        get: op('List own device tokens (tokens never included)', c.DeviceTokenListResponseSchema),
+        post: op(
+          'Create a device token; the token is only returned here',
+          c.CreateDeviceTokenResponseSchema,
+          {
+            ...mutation,
+            ...body(c.CreateDeviceTokenRequestSchema),
+          },
+        ),
+      },
+      '/api/v1/device-tokens/{id}': { delete: op('Revoke a device token', null, mutation) },
+      '/api/v1/widget': {
+        get: op('Current value for widgets (device token only)', c.WidgetResponseSchema, {
+          security: [{ deviceToken: [] }, { deviceTokenQuery: [] }],
+          parameters: [
+            {
+              name: 'unit',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['mmol/L', 'mg/dL'], default: 'mmol/L' },
             },
           ],
         }),

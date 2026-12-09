@@ -246,6 +246,32 @@ test.describe.serial('Nightscout Companion', () => {
     await other.close();
   });
 
+  test('a device token reads the widget value until it is revoked', async ({ page }) => {
+    const errors = watchErrors(page);
+    await login(page);
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await page.getByLabel('Device name').fill('E2E desklet');
+    await page.getByRole('button', { name: 'Create token' }).click();
+    const token = (await page.getByTestId('token-value').textContent())!.trim();
+    expect(token).toMatch(/^nscd_/);
+    await expect(page.getByTestId('url-token-value')).toContainText(`?token=${token}`);
+
+    const widget = new URL('/api/v1/widget', page.url()).href;
+    const read = () => fetch(widget, { headers: { authorization: `Bearer ${token}` } });
+    const res = await read();
+    expect(res.status).toBe(200);
+    // Earlier tests may have left stale data behind; either way a value is served.
+    expect((await res.json()).valueMgDl).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByTestId('token-value')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Revoke E2E desklet' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click();
+    await expect(page.getByText('No device tokens yet.')).toBeVisible();
+    expect((await read()).status).toBe(401);
+    expect(errors).toEqual([]);
+  });
+
   test('unknown pages are a real 404, titles name the page, nothing is indexed', async ({
     page,
   }) => {

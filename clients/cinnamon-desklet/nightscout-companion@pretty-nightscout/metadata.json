@@ -1,0 +1,8 @@
+{
+  "uuid": "nightscout-companion@pretty-nightscout",
+  "name": "Nightscout Companion",
+  "description": "Current glucose value and trend from your Nightscout Companion server. Read-only; not a medical device and no alarms.",
+  "version": "1.0.0",
+  "max-instances": "4",
+  "prevent-decorations": false
+}

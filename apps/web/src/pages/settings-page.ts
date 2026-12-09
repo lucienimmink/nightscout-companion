@@ -12,6 +12,7 @@ import {
 } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
 import '../components/connection-settings.ts';
+import '../components/device-token-settings.ts';
 
 export class SettingsPage extends LitElement {
   private store = new StoreController(this);
@@ -378,6 +379,8 @@ export class SettingsPage extends LitElement {
           </div>
         </form>
       </section>
+
+      <device-token-settings></device-token-settings>
 
       <section class="stack" aria-labelledby="about-h">
         <h2 id="about-h" class="title-4">About</h2>

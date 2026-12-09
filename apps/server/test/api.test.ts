@@ -662,3 +662,145 @@ describe('server-sent events', () => {
     s.close();
   });
 });
+
+describe('device tokens and the widget endpoint', () => {
+  async function withData() {
+    const auth = await setupAdmin();
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/connections',
+      headers: as(auth),
+      payload: { name: 'Mock', baseUrl: mock.url, authType: 'none' },
+    });
+    await services.sync.pollNow();
+    return auth;
+  }
+  async function createToken(auth: Auth, name = 'Desklet') {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/device-tokens',
+      headers: as(auth),
+      payload: { name },
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json() as { id: string; token: string; name: string };
+  }
+
+  it('creates a token shown once, lists it without the secret, and stores only a hash', async () => {
+    const auth = await withData();
+    const created = await createToken(auth);
+    expect(created.token).toMatch(/^nscd_[A-Za-z0-9_-]{40,}$/);
+    const list = await app.inject({
+      url: '/api/v1/device-tokens',
+      headers: { cookie: auth.cookie },
+    });
+    expect(list.json().tokens).toEqual([
+      expect.objectContaining({ id: created.id, name: 'Desklet', lastUsedAt: null }),
+    ]);
+    expect(list.body).not.toContain(created.token);
+    const rows = services.db.prepare('SELECT * FROM device_tokens').all();
+    expect(JSON.stringify(rows)).not.toContain(created.token);
+  });
+
+  it('requires a session and CSRF to manage tokens', async () => {
+    const auth = await withData();
+    const noCsrf = await app.inject({
+      method: 'POST',
+      url: '/api/v1/device-tokens',
+      headers: { cookie: auth.cookie },
+      payload: { name: 'x' },
+    });
+    expect(noCsrf.statusCode).toBe(403);
+    const anon = await app.inject({ url: '/api/v1/device-tokens' });
+    expect(anon.statusCode).toBe(401);
+  });
+
+  it('serves the current value with a bearer token or ?token=, in the requested unit', async () => {
+    const auth = await withData();
+    const { token } = await createToken(auth);
+    const res = await app.inject({
+      url: '/api/v1/widget',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body).toMatchObject({ status: 'ok', unit: 'mmol/L', direction: 'Flat', arrow: '→' });
+    expect(body.text).toBe(`${body.value} →`);
+    expect(body.value).toMatch(/^\d+\.\d$/);
+
+    const mg = await app.inject({ url: `/api/v1/widget?unit=mg/dL&token=${token}` });
+    expect(mg.statusCode).toBe(200);
+    expect(mg.json().value).toBe(String(mg.json().valueMgDl));
+
+    const list = await app.inject({
+      url: '/api/v1/device-tokens',
+      headers: { cookie: auth.cookie },
+    });
+    expect(list.json().tokens[0].lastUsedAt).not.toBeNull();
+  });
+
+  it('marks stale data and drops the trend', async () => {
+    mock.entries = syntheticEntries(10, Date.now() - 60 * 60_000);
+    const auth = await withData();
+    const { token } = await createToken(auth);
+    const body = (
+      await app.inject({ url: '/api/v1/widget', headers: { authorization: `Bearer ${token}` } })
+    ).json();
+    expect(body.status).toBe('stale');
+    expect(body.arrow).toBeNull();
+    expect(body.delta).toBeNull();
+    expect(body.text).toBe(`⚠ ${body.value}`);
+    expect(body.ageMinutes).toBeGreaterThanOrEqual(60);
+  });
+
+  it('refuses sessions, unknown and revoked tokens', async () => {
+    const auth = await withData();
+    const { id, token } = await createToken(auth);
+    expect(
+      (await app.inject({ url: '/api/v1/widget', headers: { cookie: auth.cookie } })).statusCode,
+    ).toBe(401);
+    expect(
+      (await app.inject({ url: '/api/v1/widget', headers: { authorization: 'Bearer nscd_nope' } }))
+        .statusCode,
+    ).toBe(401);
+    const del = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/device-tokens/${id}`,
+      headers: as(auth),
+    });
+    expect(del.statusCode).toBe(204);
+    expect(
+      (await app.inject({ url: '/api/v1/widget', headers: { authorization: `Bearer ${token}` } }))
+        .statusCode,
+    ).toBe(401);
+  });
+
+  it('does not open the rest of the API to a device token', async () => {
+    const auth = await withData();
+    const { token } = await createToken(auth);
+    for (const url of ['/api/v1/dashboard', '/api/v1/device-tokens', '/api/v1/connections']) {
+      const res = await app.inject({ url, headers: { authorization: `Bearer ${token}` } });
+      expect(res.statusCode).toBe(401);
+    }
+  });
+
+  it('never logs the token, also not from ?token=', async () => {
+    await app.close();
+    const lines: string[] = [];
+    const stream = new Writable({
+      write(chunk, _enc, cb) {
+        lines.push(String(chunk));
+        cb();
+      },
+    });
+    ({ app, services } = await buildApp({ ...config, logLevel: 'trace' }, { logStream: stream }));
+    services.start();
+    const auth = await withData();
+    const { token } = await createToken(auth);
+    await app.inject({ url: `/api/v1/widget?unit=mg/dL&token=${token}` });
+    await app.inject({ url: '/api/v1/widget', headers: { authorization: `Bearer ${token}` } });
+    const all = lines.join('\n');
+    expect(all).toContain('token=[redacted]');
+    expect(all).not.toContain(token);
+  });
+});

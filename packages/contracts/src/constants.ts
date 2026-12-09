@@ -21,3 +21,17 @@ export const TREND_DIRECTIONS = [
   'SingleDown',
   'DoubleDown',
 ] as const;
+
+/** Arrow per trend direction: the web app, the window title and widgets all use these. */
+export const TREND_ARROWS = {
+  DoubleUp: '⇈',
+  SingleUp: '↑',
+  FortyFiveUp: '↗',
+  Flat: '→',
+  FortyFiveDown: '↘',
+  SingleDown: '↓',
+  DoubleDown: '⇊',
+} as const satisfies Record<(typeof TREND_DIRECTIONS)[number], string>;
+
+/** Prefix of device tokens, so a leaked one is recognisable (e.g. by secret scanners). */
+export const DEVICE_TOKEN_PREFIX = 'nscd_';

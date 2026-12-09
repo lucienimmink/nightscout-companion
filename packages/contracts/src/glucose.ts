@@ -116,3 +116,33 @@ export const GlucoseUpdatedEventSchema = z.object({
   dashboard: DashboardResponseSchema,
 });
 export type GlucoseUpdatedEvent = z.infer<typeof GlucoseUpdatedEventSchema>;
+
+export const GlucoseUnitSchema = z.enum(['mmol/L', 'mg/dL']);
+
+export const WidgetQuerySchema = z.object({
+  unit: GlucoseUnitSchema.default('mmol/L'),
+  /** For widget apps that cannot send headers (e.g. KWGT); prefer the Authorization header. */
+  token: z.string().max(128).optional(),
+});
+export type WidgetQuery = z.infer<typeof WidgetQuerySchema>;
+
+/**
+ * The current value for widgets, ready to show. `text` is what a small widget displays:
+ * "8.1 →", "⚠ 8.1" when stale (never with a trend) or "—" without data.
+ */
+export const WidgetResponseSchema = z.object({
+  status: z.enum(['ok', 'stale', 'no_data']),
+  text: z.string(),
+  unit: GlucoseUnitSchema,
+  /** In the requested unit, as shown in `text`. */
+  value: z.string().nullable(),
+  valueMgDl: z.number().nullable(),
+  direction: TrendDirectionSchema.nullable(),
+  arrow: z.string().nullable(),
+  /** Change over the last 5 minutes in the requested unit, e.g. "+0.3"; null when unknown or stale. */
+  delta: z.string().nullable(),
+  timestamp: z.iso.datetime().nullable(),
+  ageMinutes: z.number().int().nullable(),
+  connectionStatus: ConnectionStateSchema,
+});
+export type WidgetResponse = z.infer<typeof WidgetResponseSchema>;

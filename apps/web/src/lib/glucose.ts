@@ -1,5 +1,6 @@
 import {
   formatGlucose,
+  TREND_ARROWS,
   type GlucoseReading,
   type GlucoseSnapshot,
   type GlucoseUnit,
@@ -28,13 +29,13 @@ export const RANGE_LABEL: Record<RangeClass, { text: string; symbol: string }> =
 };
 
 export const TREND: Record<TrendDirection, { arrow: string; label: string }> = {
-  DoubleUp: { arrow: '⇈', label: 'rising quickly' },
-  SingleUp: { arrow: '↑', label: 'rising' },
-  FortyFiveUp: { arrow: '↗', label: 'rising slowly' },
-  Flat: { arrow: '→', label: 'steady' },
-  FortyFiveDown: { arrow: '↘', label: 'falling slowly' },
-  SingleDown: { arrow: '↓', label: 'falling' },
-  DoubleDown: { arrow: '⇊', label: 'falling quickly' },
+  DoubleUp: { arrow: TREND_ARROWS.DoubleUp, label: 'rising quickly' },
+  SingleUp: { arrow: TREND_ARROWS.SingleUp, label: 'rising' },
+  FortyFiveUp: { arrow: TREND_ARROWS.FortyFiveUp, label: 'rising slowly' },
+  Flat: { arrow: TREND_ARROWS.Flat, label: 'steady' },
+  FortyFiveDown: { arrow: TREND_ARROWS.FortyFiveDown, label: 'falling slowly' },
+  SingleDown: { arrow: TREND_ARROWS.SingleDown, label: 'falling' },
+  DoubleDown: { arrow: TREND_ARROWS.DoubleDown, label: 'falling quickly' },
 };
 
 export function isStale(

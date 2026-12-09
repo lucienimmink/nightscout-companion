@@ -1,0 +1,36 @@
+.nsc-box {
+  padding: 10px 16px;
+  border-radius: 12px;
+  background-color: rgba(30, 30, 34, 0.72);
+  spacing: 2px;
+}
+
+.nsc-value {
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.nsc-meta {
+  font-size: 10pt;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Range colours: the dark-theme palette of the web app. */
+.nsc-urgent-low {
+  color: #ff7b7b;
+}
+.nsc-low {
+  color: #ffa348;
+}
+.nsc-in-range {
+  color: #57e389;
+}
+.nsc-high {
+  color: #f8e45c;
+}
+.nsc-urgent-high {
+  color: #ff7b9c;
+}
+.nsc-stale {
+  color: rgba(255, 255, 255, 0.5);
+}
