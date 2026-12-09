@@ -138,6 +138,17 @@ export class TirDonut extends LitElement {
       .note {
         margin: 12px 0 0;
       }
+      .average {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 12px 0 0;
+        font-size: 0.9rem;
+      }
+      .average strong {
+        font-size: 1.1rem;
+        font-variant-numeric: tabular-nums;
+      }
       @media (max-width: 360px) {
         .body {
           flex-direction: column;
@@ -201,6 +212,7 @@ export class TirDonut extends LitElement {
     const label = `Time in range, last ${this.periodHours} hours: ${RANGE_ORDER.map(
       (c) => `${RANGE_LABEL[c].text} ${pct[c]}%`,
     ).join(', ')}.`;
+    const average = formatGlucose(stats.meanMgDl, this.unit);
 
     return html`
       ${heading}
@@ -229,6 +241,11 @@ export class TirDonut extends LitElement {
           )}
         </ul>
       </div>
+      <p class="average" data-testid="tir-average">
+        <span class="dim">Average glucose</span>
+        <strong>${average}</strong>
+        <span class="caption dim">${this.unit}</span>
+      </p>
       ${
         stats.sufficient
           ? nothing
