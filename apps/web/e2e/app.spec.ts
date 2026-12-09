@@ -242,6 +242,25 @@ test.describe.serial('Nightscout Companion', () => {
     await other.close();
   });
 
+  test('unknown pages are a real 404, titles name the page, nothing is indexed', async ({
+    page,
+  }) => {
+    await login(page);
+    const res = await page.request.get('/no-such-page');
+    expect(res.status()).toBe(404);
+    expect(res.headers()['x-robots-tag']).toBe('noindex, nofollow');
+    await page.goto('/no-such-page');
+    await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle(/Page not found · Nightscout Companion$/);
+    await page.getByRole('link', { name: 'History' }).first().click();
+    await expect(page).toHaveTitle(/ · History · Nightscout Companion$/);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Nightscout/);
+  });
+
   test('mobile layout uses a bottom view switcher', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();

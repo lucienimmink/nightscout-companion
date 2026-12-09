@@ -102,7 +102,8 @@ All test fixtures are synthetic.
   period, below the current value. On the history page, a Time in Range card (stacked bar plus a list), with
   average, SD, CV, min/max, count and data coverage. A warning appears below 70 % coverage, and
   the formulas are shown in the UI.
-- **PWA (6):** manifest, icons (including maskable), and a service worker that caches only the
+- **PWA (6):** manifest, icons (including maskable), and a service worker (vite-plugin-pwa /
+  Workbox) that caches only the
   app shell. When the server can't be reached, the last dashboard saved on the device is shown
   with its save time and age.
 

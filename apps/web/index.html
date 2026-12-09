@@ -6,15 +6,26 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
     <title>Nightscout Companion</title>
+    <meta
+      name="description"
+      content="Nightscout Companion: a modern, read-only view on your Nightscout glucose data, with live updates, history and time in range."
+    />
+    <meta name="application-name" content="Nightscout Companion" />
+    <meta name="apple-mobile-web-app-title" content="Companion" />
+    <!-- A self-hosted instance with personal health data: keep it out of search engines.
+         The server also sends X-Robots-Tag on every response. -->
+    <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e2e32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
     <app-shell></app-shell>
-    <noscript>Nightscout Companion requires JavaScript.</noscript>
+    <noscript
+      >Nightscout Companion needs JavaScript to show your glucose data. Please enable it and
+      reload.</noscript
+    >
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

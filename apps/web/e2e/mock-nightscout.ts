@@ -2,6 +2,9 @@
  * Stand-alone fake Nightscout for browser tests. Synthetic data only.
  * Control endpoints (test-only): POST /__control/reading?sgv=N, /__control/mode?m=ok|500,
  * /__control/stale (moves all data 40 minutes into the past).
+ *
+ * MOCK_SCENARIO=demo serves three days of plausible-looking synthetic data (meals, a high and a
+ * low, carbs and insulin) for the README screenshots.
  */
 import http from 'node:http';
 
@@ -32,7 +35,7 @@ function seed(endMs: number) {
 seed(Date.now() - 60_000);
 
 const started = Date.now();
-const treatments = [
+let treatments: Record<string, unknown>[] = [
   {
     _id: 'e2e-t1',
     eventType: 'Meal Bolus',
@@ -48,6 +51,65 @@ const treatments = [
     insulin: 1.5,
   },
 ];
+
+/** A made-up but realistic-looking day: flat night, three meal rises, a low in the evening. */
+function demoValue(ms: number): number {
+  const d = new Date(ms);
+  const h = d.getHours() + d.getMinutes() / 60;
+  const bump = (c: number, w: number, a: number) => a * Math.exp(-(((h - c) / w) ** 2));
+  const v =
+    112 +
+    8 * Math.sin((2 * Math.PI * h) / 24) +
+    bump(8.1, 0.9, 95) +
+    bump(13.1, 1.0, 70) +
+    bump(19.1, 1.1, 125) -
+    bump(21.7, 0.7, 52) -
+    bump(3.5, 1.2, 22) +
+    5 * Math.sin(ms / (17 * 60_000));
+  return Math.round(Math.min(400, Math.max(45, v)));
+}
+
+function seedDemo(endMs: number) {
+  const n = 3 * 288;
+  const values = Array.from({ length: n }, (_, i) => demoValue(endMs - i * 5 * 60_000));
+  entries = values.map((sgv, i) => {
+    const date = endMs - i * 5 * 60_000;
+    const delta = i + 1 < n ? sgv - values[i + 1]! : 0;
+    const direction =
+      delta > 10
+        ? 'SingleUp'
+        : delta > 5
+          ? 'FortyFiveUp'
+          : delta < -10
+            ? 'SingleDown'
+            : delta < -5
+              ? 'FortyFiveDown'
+              : 'Flat';
+    return { _id: `demo${date}`, type: 'sgv', sgv, date, direction, device: 'demo-fixture' };
+  });
+  treatments = [];
+  for (let day = 0; day < 3; day++) {
+    const base = new Date(endMs - day * 86_400_000);
+    for (const [h, m, eventType, carbs, insulin] of [
+      [7, 40, 'Meal Bolus', 45, 4.5],
+      [12, 40, 'Meal Bolus', 60, 5],
+      [18, 40, 'Meal Bolus', 70, 6.5],
+      [21, 45, 'Carb Correction', 15, undefined],
+    ] as const) {
+      const at = new Date(base);
+      at.setHours(h, m, 0, 0);
+      if (at.getTime() > endMs) continue;
+      treatments.push({
+        _id: `demo-t${at.getTime()}`,
+        eventType,
+        created_at: at.toISOString(),
+        carbs,
+        ...(insulin ? { insulin } : {}),
+      });
+    }
+  }
+}
+if (process.env.MOCK_SCENARIO === 'demo') seedDemo(Date.now() - 60_000);
 
 http
   .createServer((req, res) => {
@@ -100,7 +162,7 @@ http
       return json(
         200,
         treatments.filter((t) => {
-          const ms = Date.parse(t.created_at);
+          const ms = Date.parse(String(t.created_at));
           return ms >= gte && ms <= lte;
         }),
       );

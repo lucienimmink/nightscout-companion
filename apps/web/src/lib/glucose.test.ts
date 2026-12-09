@@ -73,6 +73,12 @@ describe('documentTitle', () => {
       '⚠ 6.7 (30 min ago) · Nightscout Companion',
     );
   });
+  it('names the page after the value', () => {
+    expect(documentTitle(snap(2, 'FortyFiveUp'), 'mg/dL', now, 'History')).toBe(
+      '120 ↗ · History · Nightscout Companion',
+    );
+    expect(documentTitle(null, 'mg/dL', now, 'Sign in')).toBe('Sign in · Nightscout Companion');
+  });
   it('falls back to the app title without data', () => {
     expect(documentTitle(null, 'mmol/L', now)).toBe('Nightscout Companion');
   });

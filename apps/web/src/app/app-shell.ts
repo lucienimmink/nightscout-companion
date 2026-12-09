@@ -1,25 +1,38 @@
-import { LitElement, css, html, nothing } from 'lit';
+import { LitElement, css, html, nothing, svg, type SVGTemplateResult } from 'lit';
 import { documentTitle, formatAge, formatDateTime } from '../lib/glucose.ts';
 import { PreferencesController, StoreController } from '../state/controllers.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
-import { currentRoute, hrefFor, navigate, type Route } from './router.ts';
+import { currentRoute, hrefFor, navigate, type Page, type Route } from './router.ts';
 import '../pages/auth-page.ts';
 import '../pages/glucose-dashboard.ts';
 import '../pages/history-view.ts';
 import '../pages/settings-page.ts';
 
-const NAV: { route: Route; label: string; icon: string }[] = [
-  { route: 'dashboard', label: 'Dashboard', icon: '◉' },
-  { route: 'history', label: 'History', icon: '◷' },
-  { route: 'settings', label: 'Settings', icon: '⚙' },
+/**
+ * Symbolic icons on a 16×16 grid, drawn with currentColor like GNOME's symbolic icons, so
+ * they share one size and baseline (Unicode glyphs come from different fonts and don't).
+ */
+const ICONS = {
+  // Gauge
+  dashboard: svg`<path d="M2.5 12a5.5 5.5 0 1 1 11 0" /><path d="M8 12l2.75-4.25" /><circle cx="8" cy="12" r="1.25" class="fill" />`,
+  // Clock
+  history: svg`<circle cx="8" cy="8" r="6" /><path d="M8 4.75V8l2.25 1.5" />`,
+  // Sliders
+  settings: svg`<path d="M2 4h12M2 8h12M2 12h12" /><circle cx="5" cy="4" r="1.75" class="fill" /><circle cx="10.5" cy="8" r="1.75" class="fill" /><circle cx="6.5" cy="12" r="1.75" class="fill" />`,
+} satisfies Record<Route, SVGTemplateResult>;
+
+const NAV: { route: Route; label: string }[] = [
+  { route: 'dashboard', label: 'Dashboard' },
+  { route: 'history', label: 'History' },
+  { route: 'settings', label: 'Settings' },
 ];
 
 export class AppShell extends LitElement {
   private store = new StoreController(this);
   private prefs = new PreferencesController(this);
   static override properties = { route: { state: true } };
-  declare route: Route;
+  declare route: Page;
 
   static override styles = [
     shared,
@@ -63,6 +76,15 @@ export class AppShell extends LitElement {
         min-width: 0;
         font-weight: 800;
       }
+      /*
+       * Installed app (PWA): the window's title bar already shows the icon and name. Keep the
+       * space so the navigation stays centered, but don't repeat them.
+       */
+      @media (display-mode: standalone) {
+        .brand {
+          visibility: hidden;
+        }
+      }
       .brand img {
         flex: none;
         width: 24px;
@@ -89,6 +111,20 @@ export class AppShell extends LitElement {
         font-weight: 700;
         color: inherit;
         text-decoration: none;
+      }
+      .nav-icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .nav-icon .fill {
+        fill: currentColor;
+        stroke: none;
       }
       nav a:hover {
         background: var(--hover-color);
@@ -150,8 +186,9 @@ export class AppShell extends LitElement {
           font-size: 0.8rem;
           padding: 6px 4px;
         }
-        .bottom-bar .icon {
-          font-size: 1.2rem;
+        .bottom-bar .nav-icon {
+          width: 20px;
+          height: 20px;
         }
         main {
           padding: 12px 10px 18px;
@@ -195,7 +232,8 @@ export class AppShell extends LitElement {
           e.preventDefault();
           navigate(item.route);
         }}
-        ><span class="icon" aria-hidden="true">${item.icon}</span> ${item.label}</a
+        ><svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[item.route]}</svg>
+        ${item.label}</a
       >
     </li>`;
   }
@@ -206,9 +244,29 @@ export class AppShell extends LitElement {
         return html`<history-view></history-view>`;
       case 'settings':
         return html`<settings-page></settings-page>`;
+      case 'not-found':
+        return html`<section class="stack">
+          <h1 class="title-2">Page not found</h1>
+          <p class="dim">This address is not part of Nightscout Companion.</p>
+          <p><a class="button" href="/">Go to the dashboard</a></p>
+        </section>`;
       default:
         return html`<glucose-dashboard></glucose-dashboard>`;
     }
+  }
+
+  /** Name of the visible page for the window title; none on the dashboard itself. */
+  private pageName(): string | undefined {
+    const session = this.store.value.session;
+    if (session && !session.authenticated) return session.setupRequired ? 'Set up' : 'Sign in';
+    if (!session) return undefined;
+    const names: Record<Page, string | undefined> = {
+      dashboard: undefined,
+      history: 'History',
+      settings: 'Settings',
+      'not-found': 'Page not found',
+    };
+    return names[this.route];
   }
 
   /** Current value and trend in the window/tab title, on every page. */
@@ -216,8 +274,8 @@ export class AppShell extends LitElement {
     const s = this.store.value;
     const title =
       s.session?.authenticated || s.offlineCopy
-        ? documentTitle(s.dashboard?.snapshot, this.prefs.value.unit, s.now)
-        : documentTitle(null, this.prefs.value.unit);
+        ? documentTitle(s.dashboard?.snapshot, this.prefs.value.unit, s.now, this.pageName())
+        : documentTitle(null, this.prefs.value.unit, Date.now(), this.pageName());
     if (document.title !== title) document.title = title;
   }
 

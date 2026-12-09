@@ -30,8 +30,4 @@ export default tseslint.config(
     ...lit.configs['flat/recommended'],
     languageOptions: { globals: { ...globals.browser } },
   },
-  {
-    files: ['apps/web/public/sw.js'],
-    languageOptions: { globals: { ...globals.serviceworker } },
-  },
 );

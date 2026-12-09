@@ -18,6 +18,9 @@ import { openApiRoutes } from './routes/openapi.ts';
 import { sessionRoutes } from './routes/session.ts';
 import { createServices, type Services } from './services.ts';
 
+/** Client-side routes of the web app (see apps/web/src/app/router.ts). */
+const APP_PAGES = new Set(['', 'history', 'settings']);
+
 export interface BuildOptions {
   /** Pass false to silence logs (tests). */
   logger?: boolean;
@@ -82,6 +85,12 @@ export async function buildApp(
 
   // Resolve the session (if any) for every API request.
   app.decorateRequest('session', undefined);
+  // Self-hosted instance with personal health data: keep every response out of search
+  // engines. (robots.txt allows crawling, so crawlers can actually see this.)
+  app.addHook('onSend', async (_req, res, payload) => {
+    res.header('x-robots-tag', 'noindex, nofollow');
+    return payload;
+  });
   app.decorateRequest('user', undefined);
   app.addHook('onRequest', async (req, res) => {
     if (!req.url.startsWith('/api/')) return;
@@ -146,7 +155,12 @@ export async function buildApp(
     app.get('/*', async (req, res) => {
       const p = (req.params as { '*': string })['*'];
       if (p && /\.[a-z0-9]+$/i.test(p) && existsSync(path.join(webDir, p))) return res.sendFile(p);
-      return res.header('cache-control', 'no-cache').sendFile('index.html');
+      // The app's own pages get 200; anything else is a real 404 (the app shows "not found").
+      const page = (p ?? '').replace(/\/+$/, '');
+      return res
+        .code(APP_PAGES.has(page) ? 200 : 404)
+        .header('cache-control', 'no-cache')
+        .sendFile('index.html');
     });
   }
 

@@ -8,6 +8,8 @@ const dataDir = path.join(os.tmpdir(), `nsc-e2e-${Date.now()}`);
 /** Runs against the production build: `pnpm build` first. */
 export default defineConfig({
   testDir: './e2e',
+  // README screenshots have their own config: pnpm screenshots
+  testIgnore: ['screenshots.spec.ts'],
   fullyParallel: false,
   workers: 1,
   retries: 0,

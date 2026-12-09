@@ -1,0 +1,5 @@
+# Nightscout Companion is a self-hosted app with personal health data.
+# Crawling is allowed on purpose: every page and response carries "noindex", and a crawler
+# that is blocked here could never see that and might still list the bare URL.
+User-agent: *
+Allow: /

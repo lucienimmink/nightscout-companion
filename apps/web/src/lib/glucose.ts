@@ -100,13 +100,15 @@ export function documentTitle(
   snapshot: GlucoseSnapshot | null | undefined,
   unit: GlucoseUnit,
   now = Date.now(),
+  page?: string,
 ): string {
+  const app = page ? `${page} · ${APP_TITLE}` : APP_TITLE;
   const current = snapshot?.current;
-  if (!snapshot || !current) return APP_TITLE;
+  if (!snapshot || !current) return app;
   const value = formatGlucose(current.valueMgDl, unit);
   if (snapshot.stale || isStale(snapshot.latestReadingAt, snapshot.staleAfterSeconds, now)) {
-    return `⚠ ${value} (${formatAge(current.timestamp, now)}) · ${APP_TITLE}`;
+    return `⚠ ${value} (${formatAge(current.timestamp, now)}) · ${app}`;
   }
   const arrow = current.direction ? ` ${TREND[current.direction].arrow}` : '';
-  return `${value}${arrow} · ${APP_TITLE}`;
+  return `${value}${arrow} · ${app}`;
 }

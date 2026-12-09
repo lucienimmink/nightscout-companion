@@ -97,6 +97,13 @@ export class GlucoseDashboard extends LitElement {
   }
 
   override render() {
+    // Every page has one h1; here the cards speak for themselves, so it is for screen
+    // readers and the document outline only.
+    return html`<h1 class="visually-hidden">Dashboard</h1>
+      ${this.renderBody()}`;
+  }
+
+  private renderBody() {
     const s = this.store.value;
     const p = this.prefs.value;
     const d = s.dashboard;

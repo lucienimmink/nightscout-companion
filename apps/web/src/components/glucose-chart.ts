@@ -531,6 +531,9 @@ export class GlucoseChart extends LitElement {
       { key: 'urgentHigh', v: t.urgentHigh, cls: 't-urgent' },
     ].filter((l) => l.v > min && l.v < max);
 
+    // Labels near the edges are anchored inwards so they are never cut off.
+    const tickAnchor = (px: number) =>
+      px > this.width - PAD.right - 24 ? 'end' : px < PAD.left + 24 ? 'start' : 'middle';
     return html`
       <div class="plot">
         <svg
@@ -560,7 +563,7 @@ export class GlucoseChart extends LitElement {
               (
                 tick,
               ) => svg`<g class="tick move" transform="translate(${x(tick)} 0)"><line class="grid" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
-                <text x="0" y=${totalH - 8} text-anchor="middle">${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
+                <text x="0" y=${totalH - 8} text-anchor=${tickAnchor(x(tick))}>${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
             )}
             ${repeat(
               thresholdLines,
