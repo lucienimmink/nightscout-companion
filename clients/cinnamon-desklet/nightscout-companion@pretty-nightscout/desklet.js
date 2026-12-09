@@ -11,6 +11,7 @@ const Soup = imports.gi.Soup;
 
 const UUID = 'nightscout-companion@pretty-nightscout';
 const RANGE_CLASSES = ['urgent-low', 'low', 'in-range', 'high', 'urgent-high', 'stale'];
+const MGDL_PER_MMOL = 18; // the factor Nightscout itself uses
 
 /** GET with a bearer token, for libsoup 3 (Mint 21.2+) and libsoup 2. Calls back (status, text). */
 function httpGet(session, url, token, callback) {
@@ -75,6 +76,10 @@ CompanionDesklet.prototype = {
       ['low', 'low'],
       ['high', 'high'],
       ['urgent-high', 'urgentHigh'],
+      ['urgent-low-mmol', 'urgentLowMmol'],
+      ['low-mmol', 'lowMmol'],
+      ['high-mmol', 'highMmol'],
+      ['urgent-high-mmol', 'urgentHighMmol'],
     ]) {
       this.settings.bind(key, prop, () => this._draw());
     }
@@ -148,11 +153,31 @@ CompanionDesklet.prototype = {
     });
   },
 
+  /** The range limits in mg/dL, from the set that belongs to the chosen unit. */
+  _limits() {
+    if (this.unit === 'mg/dL') {
+      return {
+        urgentLow: this.urgentLow,
+        low: this.low,
+        high: this.high,
+        urgentHigh: this.urgentHigh,
+      };
+    }
+    const mgdl = (mmol) => Math.round(Number(mmol) * MGDL_PER_MMOL);
+    return {
+      urgentLow: mgdl(this.urgentLowMmol),
+      low: mgdl(this.lowMmol),
+      high: mgdl(this.highMmol),
+      urgentHigh: mgdl(this.urgentHighMmol),
+    };
+  },
+
   _range(mgdl) {
-    if (mgdl < this.urgentLow) return 'urgent-low';
-    if (mgdl < this.low) return 'low';
-    if (mgdl > this.urgentHigh) return 'urgent-high';
-    if (mgdl > this.high) return 'high';
+    const l = this._limits();
+    if (mgdl < l.urgentLow) return 'urgent-low';
+    if (mgdl < l.low) return 'low';
+    if (mgdl > l.urgentHigh) return 'urgent-high';
+    if (mgdl > l.high) return 'high';
     return 'in-range';
   },
 
