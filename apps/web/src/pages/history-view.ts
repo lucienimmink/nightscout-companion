@@ -5,18 +5,26 @@ import { PreferencesController } from '../state/controllers.ts';
 import { shared } from '../styles/shared.ts';
 import '../components/glucose-chart.ts';
 import '../components/glucose-stats.ts';
+import { LOCALES } from '../lib/locale.ts';
 
 const SPANS = [1, 3, 7, 14] as const;
 type Span = (typeof SPANS)[number];
 
+/**
+ * The user's preferred locale (see LOCALES): a medium date with the weekday, e.g. "Fri, Dec 4,
+ * 12:00 AM – Sat, Dec 5, 12:00 AM" in en-US or "vr 4 dec, 00:00 – za 5 dec, 00:00" in nl-NL.
+ * (`dateStyle: 'medium'` itself has no weekday, so the parts are spelled out.)
+ */
+const RANGE_FORMAT = new Intl.DateTimeFormat(LOCALES, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
 function formatRange(from: Date, to: Date): string {
-  const opts: Intl.DateTimeFormatOptions = {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  };
-  return `${from.toLocaleString([], opts)} – ${to.toLocaleString([], opts)}`;
+  return RANGE_FORMAT.formatRange(from, to);
 }
 
 function toDateInput(d: Date): string {

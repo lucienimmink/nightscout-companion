@@ -17,6 +17,7 @@ import {
 } from '../lib/glucose.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
+import { LOCALES } from '../lib/locale.ts';
 
 const PAD = { top: 12, right: 12, bottom: 28, left: 44 };
 const HEIGHT = 280;
@@ -444,7 +445,7 @@ export class GlucoseChart extends LitElement {
     const bottom = HEIGHT - PAD.bottom - 8;
     const clampY = (v: number) => Math.min(bottom, Math.max(top, v));
     const labelled = treatments.length <= MAX_LABELLED_TREATMENTS;
-    const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+    const fmt = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 1 });
     // Markers are drawn around (0, 0) and placed with a transform, so they can glide.
     const tri = (cx: number, cy: number, up: boolean) =>
       up
@@ -563,7 +564,7 @@ export class GlucoseChart extends LitElement {
               (
                 tick,
               ) => svg`<g class="tick move" transform="translate(${x(tick)} 0)"><line class="grid" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
-                <text x="0" y=${totalH - 8} text-anchor=${tickAnchor(x(tick))}>${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
+                <text x="0" y=${totalH - 8} text-anchor=${tickAnchor(x(tick))}>${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString(LOCALES, { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
             )}
             ${repeat(
               thresholdLines,

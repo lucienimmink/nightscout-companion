@@ -27,6 +27,17 @@ async function login(page: Page) {
   await expect(page.getByRole('heading', { name: 'Current glucose' })).toBeVisible();
 }
 
+/** Opens Settings, then one of its categories (sidebar on desktop). */
+async function openSettings(page: Page, category?: string) {
+  await page.getByRole('link', { name: 'Settings' }).first().click();
+  if (category) {
+    await page
+      .getByRole('navigation', { name: 'Settings categories' })
+      .getByRole('link', { name: category })
+      .click();
+  }
+}
+
 test.describe.serial('Nightscout Companion', () => {
   test('first-run setup is protected by the setup token, then connects to Nightscout', async ({
     page,
@@ -61,7 +72,7 @@ test.describe.serial('Nightscout Companion', () => {
 
   test('blocked URLs give a clear error and nothing is saved', async ({ page }) => {
     await login(page);
-    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await openSettings(page, 'Connection');
     await page.getByRole('button', { name: 'Add connection…' }).click();
     await page.getByLabel('Nightscout URL').fill('https://169.254.169.254');
     await page.getByLabel('No authentication').check();
@@ -93,6 +104,8 @@ test.describe.serial('Nightscout Companion', () => {
     await login(page);
     await page.getByRole('link', { name: 'Settings' }).first().click();
     await page.getByRole('button', { name: 'mg/dL' }).click();
+    await openSettings(page, 'Appearance');
+    await expect(page).toHaveURL(/\/settings#appearance$/);
     await page.getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('link', { name: 'Dashboard' }).first().click();
@@ -178,7 +191,7 @@ test.describe.serial('Nightscout Companion', () => {
     await login(page);
     await control('stale');
     // Re-activating the connection clears the cache and reloads from Nightscout.
-    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await openSettings(page, 'Connection');
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByRole('link', { name: 'Dashboard' }).first().click();
@@ -223,7 +236,7 @@ test.describe.serial('Nightscout Companion', () => {
     const otherPage = await other.newPage();
     await login(otherPage);
     await login(page);
-    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await openSettings(page, 'Security');
     const change = async (from: string, to: string) => {
       await page.getByLabel('Current password').fill(from);
       await page.getByLabel('New password', { exact: true }).fill(to);
@@ -249,7 +262,7 @@ test.describe.serial('Nightscout Companion', () => {
   test('a device token reads the widget value until it is revoked', async ({ page }) => {
     const errors = watchErrors(page);
     await login(page);
-    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await openSettings(page, 'Connected apps');
     await page.getByLabel('Device name').fill('E2E desklet');
     await page.getByRole('button', { name: 'Create token' }).click();
     const token = (await page.getByTestId('token-value').textContent())!.trim();
@@ -289,6 +302,27 @@ test.describe.serial('Nightscout Companion', () => {
       'noindex, nofollow',
     );
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Nightscout/);
+  });
+
+  test('settings: categories in a sidebar, a list with a back button on phones', async ({
+    browser,
+  }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await login(page);
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Show treatments' })).toBeHidden();
+    await page.getByRole('link', { name: /^Security/ }).click();
+    await expect(page.getByRole('heading', { name: 'Security', level: 1 })).toBeVisible();
+    await expect(page.getByLabel('Current password')).toBeVisible();
+    await page.getByRole('button', { name: '‹ Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('link', { name: /^Glucose & data/ })).toBeVisible();
+    // A category can be opened directly.
+    await page.goto('/settings#apps');
+    await expect(page.getByRole('heading', { name: 'Connected apps', level: 1 })).toBeVisible();
+    await ctx.close();
   });
 
   test('mobile layout uses a bottom view switcher', async ({ browser }) => {
@@ -352,7 +386,7 @@ test.describe.serial('Nightscout Companion', () => {
     });
 
     await login(page);
-    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await openSettings(page, 'Security');
     await page.getByLabel('Passkey name').fill('E2E key');
     await page.getByRole('button', { name: 'Add passkey' }).click();
     await expect(page.getByText('Passkey “E2E key” added.')).toBeVisible();

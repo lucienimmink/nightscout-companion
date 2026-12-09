@@ -8,6 +8,7 @@ import {
   type TrendDirection,
 } from '@nsc/contracts/client';
 import type { Thresholds } from '../state/preferences.ts';
+import { LOCALES } from './locale.ts';
 
 export type RangeClass = 'urgent-low' | 'low' | 'in-range' | 'high' | 'urgent-high';
 
@@ -60,11 +61,11 @@ export function formatAge(iso: string | null, now = Date.now()): string {
 }
 
 export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(LOCALES, { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString([], {
+  return new Date(iso).toLocaleString(LOCALES, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -78,7 +79,7 @@ export function describeReading(r: GlucoseReading, unit: GlucoseUnit, t: Thresho
   return `${formatGlucose(r.valueMgDl, unit)} ${unit} at ${formatDateTime(r.timestamp)}, ${range.toLowerCase()}${trend}`;
 }
 
-const AMOUNT = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const AMOUNT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 2 });
 
 /** "Meal Bolus: 45 g carbs, 4.5 U insulin (note)", for tooltips, tables and SVG titles. */
 export function describeTreatment(t: Treatment): string {

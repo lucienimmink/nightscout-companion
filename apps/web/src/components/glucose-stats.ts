@@ -11,8 +11,9 @@ import {
 } from '../lib/stats.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
+import { LOCALES } from '../lib/locale.ts';
 
-const PCT = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+const PCT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
 
 /**
  * Time in range and simple statistics for a period, with the formulas spelled out. Purely

@@ -4,13 +4,14 @@ import { RANGE_LABEL, type RangeClass } from '../lib/glucose.ts';
 import { computeStats, MIN_COVERAGE, RANGE_ORDER, roundedPercentages } from '../lib/stats.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
+import { LOCALES } from '../lib/locale.ts';
 
 const R = 40;
 const STROKE = 14;
 const CIRCUMFERENCE = 2 * Math.PI * R;
 /** Gap between segments, in the same units as the circumference. */
 const GAP = 2;
-const PCT = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+const PCT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
 
 /**
  * Time in range for the selected dashboard period as a donut, with the same formulas as the
