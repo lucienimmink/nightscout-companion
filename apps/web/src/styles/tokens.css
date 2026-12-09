@@ -61,21 +61,6 @@
 :root[data-accent='teal'] {
   --accent-bg-color: #2190a4;
 }
-:root[data-accent='green'] {
-  --accent-bg-color: #3a944a;
-}
-:root[data-accent='yellow'] {
-  --accent-bg-color: #c88800;
-}
-:root[data-accent='orange'] {
-  --accent-bg-color: #ed5b00;
-}
-:root[data-accent='red'] {
-  --accent-bg-color: #e62d42;
-}
-:root[data-accent='pink'] {
-  --accent-bg-color: #d56199;
-}
 :root[data-accent='purple'] {
   --accent-bg-color: #9141ac;
 }

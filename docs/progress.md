@@ -55,7 +55,7 @@ The dashboard is responsive: two columns on desktop, and on mobile a single colu
 view switcher. Styling is libadwaita-like:
 
 - light, dark or system theme
-- 9 accent colours
+- 4 accent colours (blue, teal, purple, slate); none resemble the glucose range colours
 - a choice of unit
 - configurable range limits
 

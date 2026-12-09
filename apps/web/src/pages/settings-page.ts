@@ -57,21 +57,6 @@ export class SettingsPage extends LitElement {
       .swatch-teal {
         --c: #2190a4;
       }
-      .swatch-green {
-        --c: #3a944a;
-      }
-      .swatch-yellow {
-        --c: #c88800;
-      }
-      .swatch-orange {
-        --c: #ed5b00;
-      }
-      .swatch-red {
-        --c: #e62d42;
-      }
-      .swatch-pink {
-        --c: #d56199;
-      }
       .swatch-purple {
         --c: #9141ac;
       }
