@@ -78,10 +78,11 @@ export class AppShell extends LitElement {
         font-weight: 800;
       }
       /*
-       * Installed app (PWA): the window's title bar already shows the icon and name. Keep the
-       * space so the navigation stays centered, but don't repeat them.
+       * Installed app (PWA) on a desktop: the window's title bar already shows the icon and
+       * name. Keep the space so the navigation stays centered, but don't repeat them. Phones
+       * and tablets (touch as the primary pointer) have no title bar, so they keep the brand.
        */
-      @media (display-mode: standalone) {
+      @media (display-mode: standalone) and (pointer: fine) {
         .brand {
           visibility: hidden;
         }
