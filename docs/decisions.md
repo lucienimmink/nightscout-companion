@@ -144,6 +144,12 @@ statistics charts are needed in a later phase.
   animation library and nothing that conflicts with the strict CSP.
 - Only inside `@media (prefers-reduced-motion: no-preference)`: with reduced motion, changes
   are instant. Above 1,500 readings in view the chart does not animate, to stay smooth.
+- Switching pages uses the View Transitions API (`app/view-transition.ts`): only the page
+  content (`<main part="page">`) slides, in the order of the navigation tabs; the header and
+  bottom bar stay put. The transition name is set from the document stylesheet through
+  `app-shell::part(page)`, because a name declared inside a shadow tree is not captured by
+  `document.startViewTransition`. With reduced motion, or in a browser without the API, the page
+  just switches.
 
 ## Search engines
 

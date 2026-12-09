@@ -270,6 +270,41 @@ test.describe.serial('Nightscout Companion', () => {
     await ctx.close();
   });
 
+  test('switching pages runs a view transition of the page content only, unless motion is reduced', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await login(page);
+    const animatedDuringNav = () =>
+      page.evaluate(async () => {
+        document
+          .querySelector('app-shell')!
+          .shadowRoot!.querySelector<HTMLElement>('nav a[href="/history"]')!
+          .click();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return document
+          .getAnimations()
+          .map((a) => (a.effect as KeyframeEffect | null)?.pseudoElement)
+          .filter((p): p is string => !!p);
+      });
+
+    const pseudo = await animatedDuringNav();
+    expect(pseudo).toContain('::view-transition-new(page)');
+    expect(pseudo).toContain('::view-transition-old(page)');
+    // The rest of the window is not cross-faded (the root group itself always exists).
+    expect(pseudo).not.toContain('::view-transition-old(root)');
+    expect(pseudo).not.toContain('::view-transition-new(root)');
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-nav-direction', /.*/);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Current glucose' })).toBeVisible();
+    expect(await animatedDuringNav()).toEqual([]);
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('signing out ends access', async ({ page }) => {
     await login(page);
     await page.getByRole('button', { name: 'Sign out' }).click();

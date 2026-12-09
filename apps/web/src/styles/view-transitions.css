@@ -1,0 +1,71 @@
+/*
+ * Page changes run in a View Transition (app/view-transition.ts). The header and bottom bar stay
+ * put; only the page content (<main part="page"> in app-shell) moves:
+ * a short slide in the direction of the navigation, the way AdwViewStack/AdwNavigationView
+ * switch pages. Without a direction it is a plain cross-fade. Reduced motion: no transition at
+ * all (the script does not start one), and this stylesheet animates nothing.
+ */
+/*
+ * Named here, through ::part, rather than in the shell's shadow styles: a view-transition-name
+ * declared inside a shadow tree is scoped to it and not captured by document.startViewTransition.
+ */
+app-shell::part(page) {
+  view-transition-name: page;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(page) {
+    animation-duration: 200ms;
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  ::view-transition-old(page),
+  ::view-transition-new(page) {
+    animation-duration: 200ms;
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  html[data-nav-direction='forward']::view-transition-old(page) {
+    animation-name: nsc-page-out-start;
+  }
+  html[data-nav-direction='forward']::view-transition-new(page) {
+    animation-name: nsc-page-in-end;
+  }
+  html[data-nav-direction='back']::view-transition-old(page) {
+    animation-name: nsc-page-out-end;
+  }
+  html[data-nav-direction='back']::view-transition-new(page) {
+    animation-name: nsc-page-in-start;
+  }
+}
+
+/* The rest of the window (header, bottom bar) is identical before and after: no cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@keyframes nsc-page-out-start {
+  to {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+@keyframes nsc-page-out-end {
+  to {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes nsc-page-in-end {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes nsc-page-in-start {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}

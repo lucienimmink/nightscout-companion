@@ -4,6 +4,7 @@ import { PreferencesController, StoreController } from '../state/controllers.ts'
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
 import { currentRoute, hrefFor, navigate, type Page, type Route } from './router.ts';
+import { withViewTransition } from './view-transition.ts';
 import '../pages/auth-page.ts';
 import '../pages/glucose-dashboard.ts';
 import '../pages/history-view.ts';
@@ -203,8 +204,17 @@ export class AppShell extends LitElement {
   }
 
   private onNav = () => {
-    this.route = currentRoute();
-    window.scrollTo({ top: 0 });
+    const next = currentRoute();
+    if (next === this.route) return;
+    // Slide in the order of the navigation tabs: to a tab further right moves forward.
+    const from = NAV.findIndex((n) => n.route === this.route);
+    const to = NAV.findIndex((n) => n.route === next);
+    const direction = from < 0 || to < 0 ? 'none' : to > from ? 'forward' : 'back';
+    withViewTransition(async () => {
+      this.route = next;
+      window.scrollTo({ top: 0 });
+      await this.updateComplete;
+    }, direction);
     void this.updateComplete.then(() =>
       this.renderRoot.querySelector<HTMLElement>('main')?.focus({ preventScroll: true }),
     );
@@ -340,7 +350,7 @@ export class AppShell extends LitElement {
           }
         </div>
       </header>
-      <main id="main" tabindex="-1">${content}</main>
+      <main id="main" part="page" tabindex="-1">${content}</main>
       <footer class="caption dim">
         Read-only view on Nightscout. Not a medical device; do not use for treatment decisions.
       </footer>
