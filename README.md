@@ -294,13 +294,31 @@ cp .env.example .env    # set NSC_ENCRYPTION_KEY, and for a local Nightscout:
 pnpm dev                # API on :8080 (Node runs the TypeScript directly), Vite on :5173
 ```
 
-| Command          | What it does                                                               |
-| ---------------- | -------------------------------------------------------------------------- |
-| `pnpm lint`      | ESLint and a Prettier check                                                |
-| `pnpm typecheck` | TypeScript strict, all packages                                            |
-| `pnpm test`      | Vitest: unit and integration tests (Fastify, SQLite, mock Nightscout, SSE) |
-| `pnpm build`     | Builds contracts, server and web                                           |
-| `pnpm test:e2e`  | Playwright against the production build (run `pnpm build` first)           |
+| Command                                          | What it does                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `pnpm lint`                                      | ESLint and a Prettier check                                                                                  |
+| `pnpm typecheck`                                 | TypeScript strict, all packages                                                                              |
+| `pnpm test`                                      | Vitest: unit and integration tests (Fastify, SQLite, mock Nightscout, SSE)                                   |
+| `pnpm build`                                     | Builds contracts, server and web                                                                             |
+| `pnpm test:e2e`                                  | Playwright against the production build (run `pnpm build` first)                                             |
+| `pnpm docker:up` / `docker:down` / `docker:logs` | `docker compose up -d --build` / `down` / `logs -f`                                                          |
+| `pnpm docker:build`                              | Build the image locally, tagged `nightscout-companion:latest` plus the Docker Hub `:latest` and `:<version>` |
+| `pnpm docker:push`                               | Build for `linux/amd64` and `linux/arm64` and push `:<version>` and `:latest` to Docker Hub                  |
+
+### Publishing the image
+
+`pnpm docker:push` pushes `docker.io/lucienimmink/nightscout-companion` with two tags: the
+`version` from the root `package.json` and `latest`. To publish a release:
+
+1. Bump `version` in `package.json` and commit. Pushing is refused with uncommitted changes, so
+   the image always matches a commit (override with `--allow-dirty`).
+2. `docker login` once.
+3. `pnpm docker:push`. Add `--dry-run` to see the commands first.
+
+The first push creates a buildx builder named `nsc-multiplatform` (`docker-container` driver),
+because Docker's default builder can't build for several platforms at once. Set
+`NSC_DOCKER_REPO` to push elsewhere, and `NSC_DOCKER_PLATFORMS` to change the platforms. The
+image gets OCI labels with the version, the git revision and the source repository.
 
 Layout:
 
