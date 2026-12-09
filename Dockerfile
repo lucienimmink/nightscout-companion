@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 # Nightscout Companion: one image, the BFF also serves the built frontend.
 
+# renovate: datasource=node-version depName=node
 ARG NODE_VERSION=26.14.0
+# renovate: datasource=npm depName=pnpm
 ARG PNPM_VERSION=12.16.1
 
 # --- build ------------------------------------------------------------------
