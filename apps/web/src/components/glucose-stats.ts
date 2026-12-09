@@ -49,6 +49,11 @@ export class GlucoseStatsCard extends LitElement {
       .bar span {
         height: 100%;
       }
+      @media (prefers-reduced-motion: no-preference) {
+        .bar span {
+          transition: width 0.5s ease;
+        }
+      }
       .r-urgent-low {
         --c: var(--range-urgent-low);
       }
@@ -146,7 +151,7 @@ export class GlucoseStatsCard extends LitElement {
 
   private renderBar(stats: GlucoseStats) {
     return html`<div class="bar" aria-hidden="true">
-      ${RANGE_ORDER.filter((c) => stats.ranges[c] > 0).map(
+      ${RANGE_ORDER.map(
         (c) =>
           html`<span
             class="r-${c}"

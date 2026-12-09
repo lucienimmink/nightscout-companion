@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, svg } from 'lit';
 import { ref } from 'lit/directives/ref.js';
+import { repeat } from 'lit/directives/repeat.js';
 import {
   formatGlucose,
   type GlucoseReading,
@@ -23,6 +24,8 @@ const HEIGHT = 280;
 const MARKER_SNAP_MS = 15 * 60_000;
 /** Above this many visible treatments the amount labels are left out to avoid clutter. */
 const MAX_LABELLED_TREATMENTS = 40;
+/** Above this many readings, changes are not animated (too many elements to move smoothly). */
+const MAX_ANIMATED_POINTS = 1500;
 /** A treatment belongs to a reading in the tooltip when within half a sensor interval or so. */
 const TOOLTIP_TREATMENT_WINDOW_MS = 7.5 * 60_000;
 
@@ -260,6 +263,37 @@ export class GlucoseChart extends LitElement {
         padding: 6px 8px;
         border-bottom: 1px solid var(--border-color);
       }
+      /*
+       * Changing the period (or new data sliding the window) moves every element to its new
+       * place instead of jumping. Elements are keyed (repeat), so a reading keeps its dot.
+       * Only when the user has not asked for reduced motion.
+       */
+      @media (prefers-reduced-motion: no-preference) {
+        svg.animate circle {
+          transition:
+            cx 0.45s ease,
+            cy 0.45s ease,
+            r 0.15s ease;
+          animation: fade-in 0.45s ease;
+        }
+        svg.animate .move {
+          transition: transform 0.45s ease;
+        }
+        svg.animate .tick,
+        svg.animate .tr-mark {
+          animation: fade-in 0.45s ease;
+        }
+        svg.animate .band {
+          transition:
+            y 0.45s ease,
+            height 0.45s ease;
+        }
+      }
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+        }
+      }
       th {
         position: sticky;
         top: 0;
@@ -411,36 +445,41 @@ export class GlucoseChart extends LitElement {
     const clampY = (v: number) => Math.min(bottom, Math.max(top, v));
     const labelled = treatments.length <= MAX_LABELLED_TREATMENTS;
     const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+    // Markers are drawn around (0, 0) and placed with a transform, so they can glide.
     const tri = (cx: number, cy: number, up: boolean) =>
       up
         ? `M${cx - 6},${cy + 5} L${cx + 6},${cy + 5} L${cx},${cy - 6} Z`
         : `M${cx - 6},${cy - 5} L${cx + 6},${cy - 5} L${cx},${cy + 6} Z`;
     return svg`<g class="treatments">
-      ${treatments.map((tr) => {
-        const ms = Date.parse(tr.timestamp);
-        const cx = x(ms);
-        const level = this.levelAt(ms, points);
-        // Without nearby readings, place the marker in the middle of the target range.
-        const cy = y(level ?? (this.thresholds.low + this.thresholds.high) / 2);
-        const marks = [];
-        if (tr.carbsGrams !== undefined) {
-          const my = clampY(cy + 16);
-          marks.push(svg`<path class="tr-carbs" d=${tri(cx, my, true)}></path>`);
-          if (labelled)
-            marks.push(
-              svg`<text class="tr-label tr-carbs" x=${cx} y=${Math.min(my + 19, HEIGHT - PAD.bottom - 2)} text-anchor="middle">${fmt.format(tr.carbsGrams)} g</text>`,
-            );
-        }
-        if (tr.insulinUnits !== undefined) {
-          const my = clampY(cy - 16);
-          marks.push(svg`<path class="tr-insulin" d=${tri(cx, my, false)}></path>`);
-          if (labelled)
-            marks.push(
-              svg`<text class="tr-label tr-insulin" x=${cx} y=${Math.max(my - 10, PAD.top + 9)} text-anchor="middle">${fmt.format(tr.insulinUnits)} U</text>`,
-            );
-        }
-        return svg`<g class="tr-mark"><title>${formatDateTime(tr.timestamp)}: ${describeTreatment(tr)}</title><line class="tr-guide" x1=${cx} x2=${cx} y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>${marks}</g>`;
-      })}
+      ${repeat(
+        treatments,
+        (tr) => tr.id,
+        (tr) => {
+          const ms = Date.parse(tr.timestamp);
+          const cx = x(ms);
+          const level = this.levelAt(ms, points);
+          // Without nearby readings, place the marker in the middle of the target range.
+          const cy = y(level ?? (this.thresholds.low + this.thresholds.high) / 2);
+          const marks = [];
+          if (tr.carbsGrams !== undefined) {
+            const my = clampY(cy + 16) - cy;
+            marks.push(svg`<path class="tr-carbs" d=${tri(0, my, true)}></path>`);
+            if (labelled)
+              marks.push(
+                svg`<text class="tr-label tr-carbs" x="0" y=${Math.min(my + 19, HEIGHT - PAD.bottom - 2 - cy)} text-anchor="middle">${fmt.format(tr.carbsGrams)} g</text>`,
+              );
+          }
+          if (tr.insulinUnits !== undefined) {
+            const my = clampY(cy - 16) - cy;
+            marks.push(svg`<path class="tr-insulin" d=${tri(0, my, false)}></path>`);
+            if (labelled)
+              marks.push(
+                svg`<text class="tr-label tr-insulin" x="0" y=${Math.max(my - 10, PAD.top + 9 - cy)} text-anchor="middle">${fmt.format(tr.insulinUnits)} U</text>`,
+              );
+          }
+          return svg`<g class="tr-mark move" transform="translate(${cx} ${cy})"><title>${formatDateTime(tr.timestamp)}: ${describeTreatment(tr)}</title><line class="tr-guide" x1="0" x2="0" y1=${PAD.top - cy} y2=${HEIGHT - PAD.bottom - cy}></line>${marks}</g>`;
+        },
+      )}
     </g>`;
   }
 
@@ -486,10 +525,10 @@ export class GlucoseChart extends LitElement {
         )
       : [];
     const thresholdLines = [
-      { v: t.urgentLow, cls: 't-urgent' },
-      { v: t.low, cls: 't-target' },
-      { v: t.high, cls: 't-target' },
-      { v: t.urgentHigh, cls: 't-urgent' },
+      { key: 'urgentLow', v: t.urgentLow, cls: 't-urgent' },
+      { key: 'low', v: t.low, cls: 't-target' },
+      { key: 'high', v: t.high, cls: 't-target' },
+      { key: 'urgentHigh', v: t.urgentHigh, cls: 't-urgent' },
     ].filter((l) => l.v > min && l.v < max);
 
     return html`
@@ -497,6 +536,7 @@ export class GlucoseChart extends LitElement {
         <svg
           viewBox="0 0 ${this.width} ${totalH}"
           preserveAspectRatio="none"
+          class=${points.length <= MAX_ANIMATED_POINTS ? 'animate' : ''}
           role="img"
           tabindex="0"
           aria-label=${summary}
@@ -514,22 +554,26 @@ export class GlucoseChart extends LitElement {
             height=${Math.max(0, y(t.low) - y(t.high))}
           ></rect>
           <g class="axis">
-            ${this.timeTicks().map(
+            ${repeat(
+              this.timeTicks(),
+              (tick) => tick,
               (
                 tick,
-              ) => svg`<line class="grid" x1=${x(tick)} x2=${x(tick)} y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
-                <text x=${x(tick)} y=${totalH - 8} text-anchor="middle">${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text>`,
+              ) => svg`<g class="tick move" transform="translate(${x(tick)} 0)"><line class="grid" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
+                <text x="0" y=${totalH - 8} text-anchor="middle">${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
             )}
-            ${thresholdLines.map(
+            ${repeat(
+              thresholdLines,
+              (l) => l.key,
               (
                 l,
-              ) => svg`<line class="threshold ${l.cls}" x1=${PAD.left} x2=${this.width - PAD.right} y1=${y(l.v)} y2=${y(l.v)}></line>
-                <text x=${PAD.left - 6} y=${y(l.v) + 4} text-anchor="end">${formatGlucose(l.v, this.unit)}</text>`,
+              ) => svg`<g class="move" transform="translate(0 ${y(l.v)})"><line class="threshold ${l.cls}" x1=${PAD.left} x2=${this.width - PAD.right} y1="0" y2="0"></line>
+                <text x=${PAD.left - 6} y="4" text-anchor="end">${formatGlucose(l.v, this.unit)}</text></g>`,
             )}
           </g>
           ${
             this.showNow && Date.now() <= this.toMs
-              ? svg`<line class="now" x1=${x(Date.now())} x2=${x(Date.now())} y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>`
+              ? svg`<g class="move" transform="translate(${x(Date.now())} 0)"><line class="now" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line></g>`
               : nothing
           }
           ${
@@ -538,7 +582,9 @@ export class GlucoseChart extends LitElement {
               : nothing
           }
           <g>
-            ${points.map(
+            ${repeat(
+              points,
+              (p) => p.id,
               (p, i) =>
                 svg`<circle class="${classify(p.valueMgDl, t)} ${i === this.selected ? 'selected' : ''}" cx=${x(Date.parse(p.timestamp))} cy=${y(p.valueMgDl)} r=${i === this.selected ? 5.5 : points.length > 600 ? 2.2 : 3.5}></circle>`,
             )}

@@ -133,6 +133,16 @@ statistics charts are needed in a later phase.
   put a password in the container configuration. The CLI prints a random password once and needs
   no encryption key.
 
+## Motion
+
+- Changing the period, and new data sliding the window, animate the chart (dots glide via
+  `cx`/`cy` transitions, gridlines, thresholds, the target band and treatment markers via
+  `transform`), the dashboard donut (`stroke-dasharray`) and the history bar (`width`).
+- Plain CSS transitions on keyed elements (Lit `repeat`), so a reading keeps its dot; no
+  animation library and nothing that conflicts with the strict CSP.
+- Only inside `@media (prefers-reduced-motion: no-preference)`: with reduced motion, changes
+  are instant. Above 1,500 readings in view the chart does not animate, to stay smooth.
+
 ## Other choices
 
 - **Node.js 26 LTS** with built-in `node:sqlite`: no native module to compile on Alpine or ARM

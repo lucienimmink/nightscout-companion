@@ -66,6 +66,13 @@ export class TirDonut extends LitElement {
         fill: none;
         stroke-width: ${STROKE};
       }
+      @media (prefers-reduced-motion: no-preference) {
+        .seg {
+          transition:
+            stroke-dasharray 0.5s ease,
+            stroke-dashoffset 0.5s ease;
+        }
+      }
       .urgent-low {
         stroke: var(--range-urgent-low);
         --c: var(--range-urgent-low);
@@ -181,7 +188,9 @@ export class TirDonut extends LitElement {
     const present = RANGE_ORDER.filter((c) => stats.ranges[c] > 0);
     const gap = present.length > 1 ? GAP : 0;
     let offset = 0;
-    const segments = present.map((c) => {
+    // All five segments always exist (empty ones have zero length), so a change of period
+    // animates each range from its old size to its new one.
+    const segments = RANGE_ORDER.map((c) => {
       const len = stats.ranges[c] * CIRCUMFERENCE;
       const seg = svg`<circle class="seg ${c}" cx="50" cy="50" r=${R}
         stroke-dasharray="${Math.max(0, len - gap)} ${CIRCUMFERENCE}"
