@@ -114,9 +114,8 @@ All test fixtures are synthetic.
   ready-to-show text), by header or `?token=`; the token is redacted from server logs.
 - **Pop out:** a small always-on-top window with the current value (Document Picture-in-Picture,
   desktop Chromium), using the normal session and live updates.
-- **Cinnamon desklet** in [clients/cinnamon-desklet](../clients/cinnamon-desklet/README.md) and
-  KWGT instructions for Android in [widgets.md](widgets.md). Neither has been tested on a real
-  Linux Mint or Android device yet.
+- **Cinnamon desklet** in [clients/cinnamon-desklet](../clients/cinnamon-desklet/README.md). Not
+  tested on a real Linux Mint device yet.
 
 ## Test results
 

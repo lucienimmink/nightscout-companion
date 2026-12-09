@@ -285,10 +285,10 @@ The current value can also be shown outside the app:
   stays on top of other windows. It uses your normal login and closes with the app window.
 - **Cinnamon desklet (Linux Mint):** a desktop widget that starts with your computer. See
   [clients/cinnamon-desklet](clients/cinnamon-desklet/README.md).
-- **Android home screen:** web apps can't add home screen widgets, but a widget app such as
-  [KWGT](https://kustom.rocks/) can show the value. See [docs/widgets.md](docs/widgets.md).
+- **Anything else:** the widget endpoint gives the current value as JSON, for your own widget or
+  tool. See [docs/widgets.md](docs/widgets.md).
 
-Desklets and widget apps sign in with a **device token**: create one per device under
+Desklets and other widgets sign in with a **device token**: create one per device under
 _Settings → Widgets and devices_. A token can only read the current value (`GET /api/v1/widget`),
 nothing else, and you can revoke it there at any time.
 

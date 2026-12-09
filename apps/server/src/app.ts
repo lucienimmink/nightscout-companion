@@ -19,7 +19,7 @@ import { sessionRoutes } from './routes/session.ts';
 import { widgetRoutes } from './routes/widget.ts';
 import { createServices, type Services } from './services.ts';
 
-/** Device tokens may be sent as ?token= (widget apps without headers): never log them. */
+/** Device tokens may be sent as ?token= (tools without headers): never log them. */
 const redactUrl = (url: string) => url.replace(/([?&]token=)[^&#]*/gi, '$1[redacted]');
 
 /** Client-side routes of the web app (see apps/web/src/app/router.ts). */

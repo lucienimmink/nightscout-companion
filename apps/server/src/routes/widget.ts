@@ -47,7 +47,7 @@ export async function widgetRoutes(app: FastifyInstance, { s }: { s: Services })
 
   /**
    * The current value for widgets. Only a device token opens it (header, or `?token=` for
-   * widget apps that cannot send headers); a browser session does not.
+   * tools that cannot send headers); a browser session does not.
    */
   app.get(
     '/api/v1/widget',

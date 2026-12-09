@@ -52,7 +52,7 @@ it covers the range, otherwise from Nightscout (cached 60 s).
 ### Widget endpoint
 
 `GET /api/v1/widget` is the only endpoint a device token opens. Send the token as
-`Authorization: Bearer nscd_…`; widget apps that cannot send headers may use `?token=nscd_…`
+`Authorization: Bearer nscd_…`; tools that cannot send headers may use `?token=nscd_…`
 (the server never logs it, but a reverse proxy may). `unit` is `mmol/L` (default) or `mg/dL`.
 Rate limit: 120 requests per minute.
 

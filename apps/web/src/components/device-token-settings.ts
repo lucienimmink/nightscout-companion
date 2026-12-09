@@ -5,7 +5,7 @@ import { api, ApiError } from '../services/api.ts';
 import { shared } from '../styles/shared.ts';
 
 /**
- * Device tokens for widgets (Cinnamon desklet, KWGT on Android, …). A token only reads the
+ * Device tokens for widgets (Cinnamon desklet, your own tools, …). A token only reads the
  * current value; it is shown once, after creation, and can be revoked here.
  */
 export class DeviceTokenSettings extends LitElement {
@@ -173,8 +173,8 @@ export class DeviceTokenSettings extends LitElement {
       <div>Address for the widget:</div>
       ${this.copyRow('url', 'Widget address', url)}
       <div>
-        For widget apps that cannot send an Authorization header, such as KWGT, use this address
-        instead. Keep it private: it contains the token.
+        For tools that cannot send an Authorization header, use this address instead. Keep it
+        private: it contains the token.
       </div>
       ${this.copyRow('url-token', 'Widget address with token', `${url}?token=${c.token}`)}
       <div>
@@ -189,7 +189,7 @@ export class DeviceTokenSettings extends LitElement {
       <div class="group-header">
         <h2 id="dev-h" class="title-4">Widgets and devices</h2>
         <p class="caption dim" id="dev-d">
-          A device token lets a desktop widget or a widget app show your current glucose value. It
+          A device token lets a desktop widget or another tool show your current glucose value. It
           cannot see history, settings or anything else, and you can revoke it at any time.
         </p>
       </div>

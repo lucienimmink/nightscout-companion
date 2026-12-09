@@ -22,7 +22,7 @@ const toDto = (r: Row): DeviceToken => ({
 const LAST_USED_RESOLUTION_MS = 5 * 60_000;
 
 /**
- * Read-only tokens for widgets (desklet, KWGT, …). They only unlock the widget endpoint, never
+ * Read-only tokens for widgets (desklet, …). They only unlock the widget endpoint, never
  * the rest of the API. Like sessions, only a SHA-256 of the token is stored.
  */
 export class DeviceTokenStore {

@@ -121,7 +121,7 @@ export const GlucoseUnitSchema = z.enum(['mmol/L', 'mg/dL']);
 
 export const WidgetQuerySchema = z.object({
   unit: GlucoseUnitSchema.default('mmol/L'),
-  /** For widget apps that cannot send headers (e.g. KWGT); prefer the Authorization header. */
+  /** For tools that cannot send headers; prefer the Authorization header. */
   token: z.string().max(128).optional(),
 });
 export type WidgetQuery = z.infer<typeof WidgetQuerySchema>;

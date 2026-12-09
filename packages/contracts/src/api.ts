@@ -163,7 +163,7 @@ export type TestDraftRequest = z.infer<typeof TestDraftRequestSchema>;
 // --- Device tokens (widgets) ---------------------------------------------
 
 /**
- * A device token lets a widget (desklet, KWGT, …) read the current value, and nothing else.
+ * A device token lets a widget (desklet, …) read the current value, and nothing else.
  * The token itself is only returned once, when it is created.
  */
 export const DeviceTokenSchema = z.object({
