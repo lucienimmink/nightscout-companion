@@ -16,14 +16,16 @@ import type { Services } from '../services.ts';
 export const RP_NAME = 'Nightscout Companion';
 
 /**
- * The relying party is the host the browser talks to (behind a proxy: X-Forwarded-Host, only
- * with NSC_TRUST_PROXY). A forged Host can't help an attacker: the authenticator signs the
- * real origin and only uses credentials for the real host.
+ * The relying party: the address the browser shows. NSC_PUBLIC_URL sets it explicitly; that is
+ * needed when a proxy doesn't pass on the external port or protocol (e.g. https on :6443).
+ * Otherwise it is the request's host and protocol (with NSC_TRUST_PROXY: X-Forwarded-*). A
+ * forged Host can't help an attacker: the authenticator signs the real origin and only uses
+ * credentials for the real host.
  */
-export const relyingParty = (req: FastifyRequest) => ({
-  rpID: req.hostname,
-  origin: `${req.protocol}://${req.host}`,
-});
+export const relyingParty = (req: FastifyRequest, publicOrigin: string | undefined) => {
+  if (publicOrigin) return { rpID: new URL(publicOrigin).hostname, origin: publicOrigin };
+  return { rpID: req.hostname, origin: `${req.protocol}://${req.host}` };
+};
 
 /** Register and manage the own passkeys. Signing in with one is in session.ts. */
 export async function passkeyRoutes(app: FastifyInstance, { s }: { s: Services }) {
@@ -37,7 +39,7 @@ export async function passkeyRoutes(app: FastifyInstance, { s }: { s: Services }
     requireCsrf(req, session);
     const options = await generateRegistrationOptions({
       rpName: RP_NAME,
-      rpID: relyingParty(req).rpID,
+      rpID: relyingParty(req, s.config.publicOrigin).rpID,
       userName: user.username,
       userID: new TextEncoder().encode(user.id),
       excludeCredentials: s.passkeys.credentials(user.id),
@@ -56,7 +58,7 @@ export async function passkeyRoutes(app: FastifyInstance, { s }: { s: Services }
     if (!challenge) {
       throw new AppError(400, 'challenge_expired', 'The passkey request expired. Try again.');
     }
-    const { rpID, origin } = relyingParty(req);
+    const { rpID, origin } = relyingParty(req, s.config.publicOrigin);
     let result;
     try {
       result = await verifyRegistrationResponse({
@@ -67,7 +69,10 @@ export async function passkeyRoutes(app: FastifyInstance, { s }: { s: Services }
         requireUserVerification: true,
       });
     } catch (err) {
-      req.log.info({ reason: (err as Error).message }, 'passkey registration rejected');
+      req.log.warn(
+        { reason: (err as Error).message, expectedOrigin: origin },
+        'passkey registration rejected',
+      );
       throw new AppError(400, 'invalid_passkey', 'The passkey could not be verified');
     }
     if (!result.verified) {

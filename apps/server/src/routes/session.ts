@@ -84,7 +84,7 @@ export async function sessionRoutes(app: FastifyInstance, { s }: { s: Services }
   /** Step 1 of signing in with a passkey: options for navigator.credentials.get(). */
   app.post('/api/v1/session/passkey/options', { config: authRateLimit }, async (req, res) => {
     const options = await generateAuthenticationOptions({
-      rpID: relyingParty(req).rpID,
+      rpID: relyingParty(req, s.config.publicOrigin).rpID,
       // No allowCredentials: the browser offers the passkeys it has for this site.
       userVerification: 'required',
     });
@@ -117,7 +117,7 @@ export async function sessionRoutes(app: FastifyInstance, { s }: { s: Services }
       req.log.info('passkey sign-in with an unknown passkey');
       throw failed();
     }
-    const { rpID, origin } = relyingParty(req);
+    const { rpID, origin } = relyingParty(req, s.config.publicOrigin);
     let result;
     try {
       result = await verifyAuthenticationResponse({
@@ -129,7 +129,10 @@ export async function sessionRoutes(app: FastifyInstance, { s }: { s: Services }
         requireUserVerification: true,
       });
     } catch (err) {
-      req.log.info({ reason: (err as Error).message }, 'passkey sign-in rejected');
+      req.log.warn(
+        { reason: (err as Error).message, expectedOrigin: origin },
+        'passkey sign-in rejected',
+      );
       throw failed();
     }
     if (!result.verified) throw failed();

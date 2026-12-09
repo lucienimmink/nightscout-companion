@@ -849,6 +849,13 @@ describe('passkeys', () => {
     expect(again.json().code).toBe('challenge_expired');
   });
 
+  it('uses NSC_PUBLIC_URL as relying party when a proxy hides the external port', async () => {
+    await app.close();
+    await start({ ...config, publicOrigin: 'https://companion.example.org:6443' });
+    const res = await app.inject({ method: 'POST', url: '/api/v1/session/passkey/options' });
+    expect(res.json().rpId).toBe('companion.example.org');
+  });
+
   it('requires a session and CSRF to register, and a valid response', async () => {
     expect((await app.inject({ method: 'POST', url: '/api/v1/passkeys/options' })).statusCode).toBe(
       401,

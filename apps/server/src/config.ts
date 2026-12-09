@@ -28,6 +28,18 @@ const EnvSchema = z.object({
     .default('info'),
   NSC_TRUST_PROXY: z.string().default('false'),
   NSC_COOKIE_SECURE: z.enum(['auto', 'true', 'false']).default('auto'),
+  /** The address users open the app at, e.g. https://companion.example.org:6443 (passkeys). */
+  NSC_PUBLIC_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : undefined))
+    .pipe(
+      z
+        .url({ protocol: /^https?$/ })
+        .transform((u) => new URL(u).origin)
+        .optional(),
+    ),
   NSC_LOGIN_RATE_LIMIT: z.coerce.number().int().min(1).max(1000).default(10),
   NSC_SESSION_TTL_HOURS: z.coerce
     .number()
@@ -62,6 +74,8 @@ export interface AppConfig {
   logLevel: string;
   trustProxy: boolean | string | ((address: string, hop: number) => boolean);
   cookieSecure: 'auto' | boolean;
+  /** Origin from NSC_PUBLIC_URL; when unset, passkeys use the request's host and protocol. */
+  publicOrigin: string | undefined;
   sessionTtlMs: number;
   /** Login and setup attempts per minute per client IP. */
   loginRateLimit: number;
@@ -181,6 +195,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     logLevel: e.NSC_LOG_LEVEL,
     trustProxy: parseTrustProxy(e.NSC_TRUST_PROXY),
     cookieSecure: e.NSC_COOKIE_SECURE === 'auto' ? 'auto' : e.NSC_COOKIE_SECURE === 'true',
+    publicOrigin: e.NSC_PUBLIC_URL,
     sessionTtlMs: e.NSC_SESSION_TTL_HOURS * 3600_000,
     loginRateLimit: e.NSC_LOGIN_RATE_LIMIT,
     pollIntervalMs: e.NSC_POLL_INTERVAL_SECONDS * 1000,

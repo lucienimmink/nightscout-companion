@@ -134,6 +134,7 @@ variant reads the value from a file, for use with Docker secrets.
 | `NSC_UPSTREAM_ALLOWLIST`                                                    | –                | Hostnames, IPs or CIDRs allowed over http or on private networks.                                                                                                  |
 | `NSC_TRUST_PROXY`                                                           | `false`          | `true`, hop count (e.g. `1`) or proxy IPs/CIDRs. Needed for https detection.                                                                                       |
 | `NSC_COOKIE_SECURE`                                                         | `auto`           | `auto` sets the Secure flag on https requests; `true` or `false` force it.                                                                                         |
+| `NSC_PUBLIC_URL`                                                            | (unset)          | The address you open the app at, e.g. `https://companion.example.org:6443`. Used for passkeys; set it when the proxy doesn't pass on the external port or https.   |
 | `NSC_SESSION_TTL_HOURS`                                                     | `336`            | Session lifetime (14 days).                                                                                                                                        |
 | `NSC_LOGIN_RATE_LIMIT`                                                      | `10`             | Login and setup attempts per minute per client IP.                                                                                                                 |
 | `NSC_POLL_INTERVAL_SECONDS`                                                 | `30`             | Nightscout poll interval (10–300). Backs off on errors.                                                                                                            |
@@ -247,8 +248,9 @@ current one stays signed in.
 face, screen lock or a security key). On the sign-in page, _Sign in with a passkey_ then signs
 you in without a password. Your password keeps working; removing a passkey in Settings stops it
 from signing in. Passkeys need https (or `localhost`) and are tied to the address you use: if
-you move Companion to another domain, add them again. Behind a reverse proxy, set
-`NSC_TRUST_PROXY` so the app sees the real https address.
+you move Companion to another domain or port, add them again. Behind a reverse proxy, set
+`NSC_PUBLIC_URL` to the address you open the app at, including its port (for example
+`https://companion.example.org:6443`): proxies often don't pass the external port on.
 
 **Forgot the password?** Reset it from the command line. This works while the server is running,
 needs no encryption key, and signs out every session of that user:
@@ -341,7 +343,7 @@ can't be decrypted. Re-enter them in _Settings → Edit_.
 | "Nightscout refused access (HTTP 401)"                                  | Wrong token or secret, or the subject lacks the `readable` role.                                                                                               |
 | "redirects are not followed"                                            | Use the final URL. Nightscout often redirects http → https or adds a trailing path.                                                                            |
 | Status stays "Reconnecting…"                                            | The proxy buffers SSE. Disable buffering and raise the idle timeout (see above).                                                                               |
-| Passkey: “could not be verified” behind a proxy                         | Set `NSC_TRUST_PROXY`: the app must see the same https address as your browser.                                                                                |
+| Passkey: “could not be verified” behind a proxy                         | Set `NSC_PUBLIC_URL` to the exact address in your browser, with its port. The server log shows the address it expected (`expectedOrigin`).                     |
 | Logged out right after login on https                                   | Set `NSC_TRUST_PROXY` so the app sees https, or set `NSC_COOKIE_SECURE` explicitly.                                                                            |
 | "Too many requests"                                                     | Login is rate limited to 10 attempts per minute per IP.                                                                                                        |
 | Forgot the admin password                                               | `docker compose exec companion node server/dist/cli.js reset-password admin`; see [Accounts and password reset](#accounts-and-password-reset).                 |

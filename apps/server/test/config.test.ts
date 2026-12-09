@@ -55,3 +55,24 @@ describe('encryption key in the data directory', () => {
     ).toThrow(ConfigError);
   });
 });
+
+describe('NSC_PUBLIC_URL', () => {
+  const base = {
+    NSC_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+    NSC_DATA_DIR: tempDataDir(),
+  };
+  it('keeps the origin, including a non-default port', () => {
+    expect(
+      loadConfig({ ...base, NSC_PUBLIC_URL: 'https://www.example.org:6443/companion/' })
+        .publicOrigin,
+    ).toBe('https://www.example.org:6443');
+  });
+  it('is optional', () => {
+    expect(loadConfig(base).publicOrigin).toBeUndefined();
+    expect(loadConfig({ ...base, NSC_PUBLIC_URL: '' }).publicOrigin).toBeUndefined();
+  });
+  it('rejects something that is not an http(s) address', () => {
+    expect(() => loadConfig({ ...base, NSC_PUBLIC_URL: 'ftp://example.org' })).toThrow();
+    expect(() => loadConfig({ ...base, NSC_PUBLIC_URL: 'example.org' })).toThrow();
+  });
+});
