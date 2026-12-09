@@ -57,7 +57,18 @@ export class AppShell extends LitElement {
         min-height: 47px;
       }
       .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
         font-weight: 800;
+      }
+      .brand img {
+        flex: none;
+        width: 24px;
+        height: 24px;
+      }
+      .brand span {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -246,7 +257,11 @@ export class AppShell extends LitElement {
     return html`
       <a class="skip button" href="#main">Skip to content</a>
       <header>
-        <span class="brand">Nightscout Companion</span>
+        <span class="brand"
+          ><img src="/favicon.svg" alt="" width="24" height="24" /><span
+            >Nightscout Companion</span
+          ></span
+        >
         ${
           authed
             ? html`<nav aria-label="Main">
