@@ -8,21 +8,23 @@
  *   node scripts/docker.mjs down    docker compose down
  *   node scripts/docker.mjs logs    docker compose logs -f
  *
- * Settings (environment variables):
- *   NSC_DOCKER_REPO       Repository to push to. Default: docker.io/lucienimmink/nightscout-companion
+ * Settings (environment variables, or in .env):
+ *   NSC_DOCKER_REPO       Repository to push to. Default: docker.io/jsmusicdb/nightscout-companion
  *   NSC_DOCKER_PLATFORMS  Platforms for `push`. Default: linux/amd64,linux/arm64
  *
  * Flags: --dry-run prints the commands without running them; --allow-dirty pushes even with
  * uncommitted changes.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Settings may live in .env next to compose.yaml; variables already set in the shell win.
+if (existsSync(path.join(root, '.env'))) process.loadEnvFile(path.join(root, '.env'));
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-const repo = process.env.NSC_DOCKER_REPO || 'docker.io/lucienimmink/nightscout-companion';
+const repo = process.env.NSC_DOCKER_REPO || 'docker.io/jsmusicdb/nightscout-companion';
 const platforms = process.env.NSC_DOCKER_PLATFORMS || 'linux/amd64,linux/arm64';
 const LOCAL = 'nightscout-companion:latest'; // the name compose.yaml uses
 /** The default "docker" builder can't build multi-platform images; this one can. */

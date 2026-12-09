@@ -307,7 +307,7 @@ pnpm dev                # API on :8080 (Node runs the TypeScript directly), Vite
 
 ### Publishing the image
 
-`pnpm docker:push` pushes `docker.io/lucienimmink/nightscout-companion` with two tags: the
+`pnpm docker:push` pushes `docker.io/jsmusicdb/nightscout-companion` with two tags: the
 `version` from the root `package.json` and `latest`. To publish a release:
 
 1. Bump `version` in `package.json` and commit. Pushing is refused with uncommitted changes, so
@@ -317,7 +317,7 @@ pnpm dev                # API on :8080 (Node runs the TypeScript directly), Vite
 
 The first push creates a buildx builder named `nsc-multiplatform` (`docker-container` driver),
 because Docker's default builder can't build for several platforms at once. Set
-`NSC_DOCKER_REPO` to push elsewhere, and `NSC_DOCKER_PLATFORMS` to change the platforms. The
+`NSC_DOCKER_REPO` (in the shell or in `.env`) to push elsewhere, and `NSC_DOCKER_PLATFORMS` to change the platforms. The
 image gets OCI labels with the version, the git revision and the source repository.
 
 Layout:
