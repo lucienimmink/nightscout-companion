@@ -1,0 +1,21 @@
+{
+  "name": "@nsc/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@nsc/contracts": "workspace:*",
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "vite": "8.4.2"
+  }
+}

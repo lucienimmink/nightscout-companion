@@ -1,0 +1,105 @@
+import {
+  CSRF_HEADER,
+  type Connection,
+  type ConnectionListResponse,
+  type ConnectionTestResult,
+  type CreateConnectionRequest,
+  type DashboardResponse,
+  type ErrorResponse,
+  type HistoryResponse,
+  type SessionResponse,
+  type TestDraftRequest,
+  type UpdateConnectionRequest,
+} from '@nsc/contracts/client';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown;
+
+  constructor(status: number, body: Partial<ErrorResponse>) {
+    super(body.message ?? `Request failed (HTTP ${status})`);
+    this.status = status;
+    this.code = body.code ?? 'http_error';
+    this.details = body.details;
+  }
+
+  /** Field-level validation messages keyed by field path. */
+  get fieldErrors(): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (Array.isArray(this.details)) {
+      for (const d of this.details as { path?: string; message?: string }[]) {
+        if (d.path && d.message) out[d.path] = d.message;
+      }
+    }
+    return out;
+  }
+}
+
+let csrfToken: string | null = null;
+let onUnauthorized: (() => void) | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+export function setUnauthorizedHandler(fn: () => void): void {
+  onUnauthorized = fn;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET' && csrfToken) headers[CSRF_HEADER] = csrfToken;
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, {
+      code: 'network_error',
+      message: 'Cannot reach the server. Check your network connection.',
+    });
+  }
+  if (res.status === 204) return undefined as T;
+  const data = (await res.json().catch(() => ({}))) as unknown;
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/session')) onUnauthorized?.();
+    throw new ApiError(res.status, data as Partial<ErrorResponse>);
+  }
+  return data as T;
+}
+
+export const api = {
+  session: () => request<SessionResponse>('GET', '/session'),
+  setup: (body: { setupToken: string; username: string; password: string }) =>
+    request<SessionResponse>('POST', '/session/setup', body),
+  login: (body: { username: string; password: string }) =>
+    request<SessionResponse>('POST', '/session/login', body),
+  logout: () => request<void>('POST', '/session/logout'),
+
+  connections: () => request<ConnectionListResponse>('GET', '/connections'),
+  createConnection: (body: CreateConnectionRequest) =>
+    request<Connection>('POST', '/connections', body),
+  updateConnection: (id: string, body: UpdateConnectionRequest) =>
+    request<Connection>('PATCH', `/connections/${encodeURIComponent(id)}`, body),
+  deleteConnection: (id: string) =>
+    request<void>('DELETE', `/connections/${encodeURIComponent(id)}`),
+  activateConnection: (id: string) =>
+    request<Connection>('POST', `/connections/${encodeURIComponent(id)}/activate`),
+  testConnection: (id: string) =>
+    request<ConnectionTestResult>('POST', `/connections/${encodeURIComponent(id)}/test`),
+  testDraft: (body: TestDraftRequest) =>
+    request<ConnectionTestResult>('POST', '/connections/test', body),
+
+  dashboard: () => request<DashboardResponse>('GET', '/dashboard'),
+  history: (from: Date, to: Date) =>
+    request<HistoryResponse>(
+      'GET',
+      `/glucose/history?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+    ),
+};

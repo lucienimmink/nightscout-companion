@@ -1,2 +1,276 @@
-# pretty-nightscout
-a front-end for nightscout, but prettier.
+# Nightscout Companion
+
+A modern, read-only web interface on top of an existing [Nightscout](https://nightscout.github.io/)
+site. You don't need to change Nightscout.
+
+- **Lit + TypeScript** frontend with native CSS, styled after libadwaita (light, dark or system
+  theme, and a choice of accent colors).
+- **Fastify BFF** (Backend for Frontend): the browser never talks to Nightscout directly, and
+  never sees its credentials.
+- **Live updates via Server-Sent Events.** One poller on the server, no matter how many browsers
+  are open.
+- **Configured from the UI.** The Nightscout URL and credentials are stored server-side in
+  SQLite, and the credentials are encrypted.
+- **One Docker image** that serves both the API and the frontend.
+
+> **Not a medical device.** This is a convenience view. It gives no medical advice and must not
+> be used for treatment decisions. Keep relying on your CGM app, pump, and Nightscout alarms.
+
+---
+
+## Contents
+
+- [Installation (Docker)](#installation-docker)
+- [First start](#first-start)
+- [Connecting to Nightscout](#connecting-to-nightscout)
+- [Configuration reference](#configuration-reference)
+- [Reverse proxy and TLS](#reverse-proxy-and-tls)
+- [Synology NAS](#synology-nas)
+- [Backup, restore and updates](#backup-restore-and-updates)
+- [Encryption key and rotation](#encryption-key-and-rotation)
+- [Troubleshooting](#troubleshooting)
+- [Security model](#security-model)
+- [Development](#development)
+- [Further documentation](#further-documentation)
+
+## Installation (Docker)
+
+Requirements: Docker with Compose v2. Nightscout can run anywhere: in another Compose stack, on
+the same host, or as a hosted service.
+
+```sh
+git clone <this repository> nightscout-companion
+cd nightscout-companion
+
+# 1. Encryption key for stored credentials (keep a copy somewhere safe!)
+mkdir -p secrets
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" > secrets/encryption_key
+# or: openssl rand -base64 32 > secrets/encryption_key
+chmod 644 secrets/encryption_key   # must be readable by uid 1000 inside the container
+
+# 2. Optional settings
+cp .env.example .env
+
+# 3. Build and start
+docker compose up -d --build
+docker compose logs companion       # shows the one-time setup token
+```
+
+The app listens on `127.0.0.1:8080`. Put a TLS reverse proxy in front of it (see below). If you
+only use it on a trusted LAN, change the port mapping in `compose.yaml` to `8080:8080`.
+
+## First start
+
+1. Open the app. It asks you to create the administrator account.
+2. Enter the **setup token**. While no administrator exists, the token is printed once in the
+   container log:
+   `First-run setup required. Open the app and use this one-time setup token: …`
+   You can also set your own with `NSC_SETUP_TOKEN` or `NSC_SETUP_TOKEN_FILE`.
+   This prevents a random visitor from claiming your instance.
+3. Choose a username and a password of at least 12 characters.
+4. Add your Nightscout connection, test it, and save. The dashboard starts filling right away.
+
+## Connecting to Nightscout
+
+| Authentication   | When to use                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Access token** | Recommended. In Nightscout, go to _Admin Tools → Subjects_, add a subject with the `readable` role, and copy its token (e.g. `readable-1a2b…`). |
+| No auth          | Only when Nightscout allows anonymous reading (`AUTH_DEFAULT_ROLES=readable`).                                                                  |
+| API secret       | Works, but grants full admin rights in Nightscout. Avoid it if you can.                                                                         |
+
+Credentials are only ever sent to Nightscout in a request header, never in the URL. The
+companion only reads from Nightscout; it never writes to it.
+
+**Which URLs are allowed?** To protect against SSRF, the server enforces a policy:
+
+- `https://` to public addresses: always allowed.
+- Plain `http://`, private IPs (`10.x`, `192.168.x`, …), `localhost` and Docker container
+  names: only when they are listed in **`NSC_UPSTREAM_ALLOWLIST`**. Only the server operator can
+  change that list, not the UI.
+
+Example: Nightscout runs as container `nightscout` on the Docker network `nightscout_default`:
+
+```yaml
+# compose.yaml: uncomment the networks sections, then in .env:
+NSC_UPSTREAM_ALLOWLIST=nightscout
+```
+
+Then use `http://nightscout:1337` as the URL in the UI.
+
+## Configuration reference
+
+All settings are optional environment variables, except the encryption key. Each `*_FILE`
+variant reads the value from a file, for use with Docker secrets.
+
+| Variable                                                                    | Default          | Description                                                                                      |
+| --------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `NSC_ENCRYPTION_KEY` / `_FILE`                                              | **required**     | 32-byte key (base64 or hex) that encrypts stored credentials.                                    |
+| `NSC_ENCRYPTION_KEY_PREVIOUS` / `_FILE`                                     | –                | Old key(s), comma separated, during rotation.                                                    |
+| `NSC_SETUP_TOKEN` / `_FILE`                                                 | random, logged   | One-time token for creating the first administrator.                                             |
+| `NSC_UPSTREAM_ALLOWLIST`                                                    | –                | Hostnames, IPs or CIDRs allowed over http or on private networks.                                |
+| `NSC_TRUST_PROXY`                                                           | `false`          | `true`, hop count (e.g. `1`) or proxy IPs/CIDRs. Needed for https detection.                     |
+| `NSC_COOKIE_SECURE`                                                         | `auto`           | `auto` sets the Secure flag on https requests; `true` or `false` force it.                       |
+| `NSC_SESSION_TTL_HOURS`                                                     | `336`            | Session lifetime (14 days).                                                                      |
+| `NSC_LOGIN_RATE_LIMIT`                                                      | `10`             | Login and setup attempts per minute per client IP.                                               |
+| `NSC_POLL_INTERVAL_SECONDS`                                                 | `30`             | Nightscout poll interval (10–300). Backs off on errors.                                          |
+| `NSC_STALE_AFTER_MINUTES`                                                   | `15`             | When the latest reading is older than this, it is shown as "no recent data" (5–60).              |
+| `NSC_UPSTREAM_TIMEOUT_MS`                                                   | `10000`          | Timeout per Nightscout request.                                                                  |
+| `NSC_UPSTREAM_MAX_BYTES`                                                    | `16777216`       | Maximum Nightscout response size.                                                                |
+| `NSC_PORT` / `NSC_HOST`                                                     | `8080`/`0.0.0.0` | Listen address.                                                                                  |
+| `NSC_DATA_DIR`                                                              | `/data`          | SQLite location (a volume in Docker).                                                            |
+| `NSC_LOG_LEVEL`                                                             | `info`           | `fatal` … `trace`, or `silent`.                                                                  |
+| `NSC_BOOTSTRAP_NIGHTSCOUT_URL` (+ `_NAME`, `_AUTH_TYPE`, `_SECRET`/`_FILE`) | –                | Creates a first connection at startup if none exists. After that, the UI is the source of truth. |
+
+Display preferences (unit, range limits, theme, accent, chart period) are stored per browser.
+
+## Reverse proxy and TLS
+
+Run the app behind your existing TLS proxy and set `NSC_TRUST_PROXY=1`. For Server-Sent Events,
+the proxy **must not buffer** responses and must allow long-lived connections. The server sends a
+heartbeat every 20 seconds.
+
+**nginx**
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:8080;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header Connection "";
+}
+location /api/v1/events {
+  proxy_pass http://127.0.0.1:8080;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header Connection "";
+  proxy_buffering off;
+  proxy_cache off;
+  proxy_read_timeout 1h;
+}
+```
+
+**Caddy** streams SSE correctly by default:
+
+```caddy
+companion.example.com {
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+Let the proxy add HSTS. The app sets CSP, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`
+and `Cache-Control: no-store` on API responses itself.
+
+## Synology NAS
+
+1. Install **Container Manager**, and copy this repository to e.g. `/volume1/docker/nightscout-companion`.
+2. Create `secrets/encryption_key` as shown above (via SSH, or create the file in File Station).
+3. In _Container Manager → Project → Create_, choose that folder. It picks up `compose.yaml`.
+4. Under _Control Panel → Login Portal → Advanced → Reverse Proxy_, add a rule from
+   `https://companion.your-nas…` to `http://localhost:8080`. Under _Advanced Settings_, raise
+   the proxy read timeout to at least 3600 s, so SSE streams are not cut off after 60 s.
+5. If Nightscout runs on the same NAS, put both projects on the same Docker network and set
+   `NSC_UPSTREAM_ALLOWLIST` to the Nightscout container name.
+
+## Backup, restore and updates
+
+All state lives in the `companion-data` volume (`/data/companion.db`, a SQLite database in WAL
+mode), plus your **encryption key**. Back up both, and store them separately.
+
+```sh
+# Consistent online backup (uses SQLite's backup API via Node)
+docker compose exec companion node -e "require('node:sqlite').backup(new (require('node:sqlite').DatabaseSync)('/data/companion.db'), '/data/backup.db').then(()=>console.log('ok'))"
+docker compose cp companion:/data/backup.db ./companion-backup.db
+```
+
+Or stop the container and copy the volume.
+
+**Restore:** stop the container, put the backup at `/data/companion.db` in the volume, delete any
+`companion.db-wal` and `companion.db-shm` files, and start the container with the _same_
+encryption key.
+
+**Update:** `git pull && docker compose up -d --build`. Database migrations run automatically at
+startup, and the volume and settings are kept. Nightscout itself is not touched.
+
+**Lost the encryption key?** Users and settings stay readable, but stored Nightscout credentials
+can't be decrypted. Re-enter them in _Settings → Edit_.
+
+## Encryption key and rotation
+
+1. Generate a new key.
+2. Set the new key as `NSC_ENCRYPTION_KEY(_FILE)` and the old one as
+   `NSC_ENCRYPTION_KEY_PREVIOUS(_FILE)`.
+3. Restart. All secrets are re-encrypted with the new key at startup; the log says
+   `re-encrypted secrets with the current encryption key`.
+4. Remove `NSC_ENCRYPTION_KEY_PREVIOUS` and restart again. Update your backups.
+
+## Troubleshooting
+
+| Symptom                                                      | Cause and fix                                                                                                               |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Container exits with code 78                                 | Missing or invalid configuration, usually `NSC_ENCRYPTION_KEY`. See `docker compose logs`.                                  |
+| "Private or local addresses must be on the server allowlist" | Add the host to `NSC_UPSTREAM_ALLOWLIST`, or use the public https URL.                                                      |
+| "Nightscout refused access (HTTP 401)"                       | Wrong token or secret, or the subject lacks the `readable` role.                                                            |
+| "redirects are not followed"                                 | Use the final URL. Nightscout often redirects http → https or adds a trailing path.                                         |
+| Status stays "Reconnecting…"                                 | The proxy buffers SSE. Disable buffering and raise the idle timeout (see above).                                            |
+| Logged out right after login on https                        | Set `NSC_TRUST_PROXY` so the app sees https, or set `NSC_COOKIE_SECURE` explicitly.                                         |
+| "Too many requests"                                          | Login is rate limited to 10 attempts per minute per IP.                                                                     |
+| Forgot the admin password                                    | Stop the container, delete `/data/companion.db` (connections must be re-entered), and start again to get a new setup token. |
+
+`GET /api/v1/health` reports liveness only. When logged in, the dashboard shows the sync state,
+the last successful sync, and the last error.
+
+## Security model
+
+- Every endpoint except `/api/v1/health` and the session endpoints requires a session.
+  Mutations also require the admin role, a CSRF token header, and a same-origin `Origin`.
+- Sessions: random 256-bit ids in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` on https).
+  The database stores only a SHA-256 hash of each id.
+- Passwords: scrypt. Login and setup are rate limited.
+- Nightscout credentials: AES-256-GCM. The key is outside the database, and the row id is bound
+  in as AAD.
+- SSRF: scheme and host policy, a connect-time IP check (which covers DNS rebinding), no
+  redirects, timeouts, and a response size cap.
+- Strict CSP (`default-src 'self'`, no inline scripts or styles), no third-party requests, no
+  analytics. Logs never contain tokens, cookies or glucose values.
+- Container: non-root user, read-only root filesystem, all capabilities dropped. The only
+  writable path is `/data`.
+
+## Development
+
+Requirements: Node.js 26 (see `.nvmrc`) and pnpm 12.
+
+```sh
+pnpm install
+cp .env.example .env    # set NSC_ENCRYPTION_KEY, and for a local Nightscout:
+                        # NSC_UPSTREAM_ALLOWLIST=localhost,127.0.0.1
+pnpm dev                # API on :8080 (Node runs the TypeScript directly), Vite on :5173
+```
+
+| Command          | What it does                                                               |
+| ---------------- | -------------------------------------------------------------------------- |
+| `pnpm lint`      | ESLint and a Prettier check                                                |
+| `pnpm typecheck` | TypeScript strict, all packages                                            |
+| `pnpm test`      | Vitest: unit and integration tests (Fastify, SQLite, mock Nightscout, SSE) |
+| `pnpm build`     | Builds contracts, server and web                                           |
+| `pnpm test:e2e`  | Playwright against the production build (run `pnpm build` first)           |
+
+Layout:
+
+```text
+apps/server       Fastify BFF: routes, auth, connections, nightscout adapter, sync, events, persistence
+apps/web          Lit app: app shell, pages, components, state (single EventSource), services, styles
+packages/contracts  Shared Zod schemas and DTO types (+ a zod-free browser entry)
+```
+
+## Further documentation
+
+- [docs/api.md](docs/api.md): API contract, errors and SSE events (OpenAPI at
+  `/api/v1/openapi.json` when logged in)
+- [docs/nightscout-api.md](docs/nightscout-api.md): supported Nightscout versions, endpoints and
+  fields
+- [docs/decisions.md](docs/decisions.md): design decisions and their rationale
+- [docs/progress.md](docs/progress.md): work package status, test results, known limitations

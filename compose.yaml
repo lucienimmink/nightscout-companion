@@ -1,0 +1,52 @@
+# Reference deployment. Nightscout does not need to be in this stack.
+# See README.md → "Installation" before the first start.
+name: nightscout-companion
+
+services:
+  companion:
+    build: .
+    image: nightscout-companion:latest
+    container_name: nightscout-companion
+    restart: unless-stopped
+    # Publish on localhost only and put your TLS reverse proxy in front of it.
+    # Use "8080:8080" only on a trusted LAN.
+    ports:
+      - '127.0.0.1:8080:8080'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NSC_ENCRYPTION_KEY_FILE: /run/secrets/nsc_encryption_key
+      # Hostnames/IPs/CIDRs the server may reach over plain http or private networks,
+      # e.g. the Nightscout container name on a shared Docker network.
+      NSC_UPSTREAM_ALLOWLIST: ${NSC_UPSTREAM_ALLOWLIST:-}
+      # Set to the number of proxies in front (usually 1) so https and client IPs are detected.
+      NSC_TRUST_PROXY: ${NSC_TRUST_PROXY:-1}
+    secrets:
+      - nsc_encryption_key
+    volumes:
+      - companion-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # To reach Nightscout over an existing Docker network, uncomment the networks below
+    # and set NSC_UPSTREAM_ALLOWLIST to the Nightscout container name.
+    # networks:
+    #   - default
+    #   - nightscout
+
+secrets:
+  nsc_encryption_key:
+    file: ./secrets/encryption_key
+
+volumes:
+  companion-data:
+
+# networks:
+#   nightscout:
+#     external: true
+#     name: nightscout_default

@@ -1,0 +1,169 @@
+/*
+ * Design tokens modelled on libadwaita (GNOME HIG): named colors, 12px cards, boxed lists,
+ * pill buttons, Adwaita Sans / Cantarell. Light, dark and system themes; user-selectable
+ * accent color. Components consume only these custom properties.
+ */
+:root {
+  color-scheme: light;
+  --font-family: 'Adwaita Sans', Cantarell, Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Adwaita Mono', 'Source Code Pro', ui-monospace, monospace;
+
+  --accent-bg-color: #3584e4;
+  --accent-fg-color: #ffffff;
+
+  --window-bg-color: #fafafb;
+  --window-fg-color: rgb(0 0 6 / 80%);
+  --view-bg-color: #ffffff;
+  --view-fg-color: rgb(0 0 6 / 80%);
+  --headerbar-bg-color: #ffffff;
+  --headerbar-shade-color: rgb(0 0 6 / 12%);
+  --card-bg-color: #ffffff;
+  --card-shade-color: rgb(0 0 6 / 7%);
+  --popover-bg-color: #ffffff;
+  --dim-fg-color: rgb(0 0 6 / 55%);
+  --border-color: rgb(0 0 6 / 15%);
+  --hover-color: rgb(0 0 6 / 6%);
+  --active-color: rgb(0 0 6 / 12%);
+  --input-bg-color: rgb(0 0 6 / 5%);
+
+  --success-color: #007c3d;
+  --success-bg-color: #2ec27e;
+  --warning-color: #9c6e03;
+  --warning-bg-color: #e5a50a;
+  --error-color: #c30000;
+  --error-bg-color: #e01b24;
+  --destructive-bg-color: #e01b24;
+  --destructive-color: #c30000;
+
+  /* Glucose ranges. Always paired with text and symbols, never color alone. */
+  --range-urgent-low: #c01c28;
+  --range-low: #e66100;
+  --range-in: #26a269;
+  --range-high: #c88800;
+  --range-urgent-high: #a51d2d;
+  --target-band: rgb(38 162 105 / 10%);
+
+  --radius-card: 12px;
+  --radius-button: 9px;
+  --radius-pill: 9999px;
+  --focus-ring:
+    0 0 0 2px var(--view-bg-color),
+    0 0 0 4px color-mix(in srgb, var(--accent-bg-color) 60%, transparent);
+  --shadow-card:
+    0 0 0 1px var(--card-shade-color), 0 1px 3px 1px var(--card-shade-color),
+    0 2px 6px 2px rgb(0 0 6 / 3%);
+  --transition: 150ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+:root[data-accent='teal'] {
+  --accent-bg-color: #2190a4;
+}
+:root[data-accent='green'] {
+  --accent-bg-color: #3a944a;
+}
+:root[data-accent='yellow'] {
+  --accent-bg-color: #c88800;
+}
+:root[data-accent='orange'] {
+  --accent-bg-color: #ed5b00;
+}
+:root[data-accent='red'] {
+  --accent-bg-color: #e62d42;
+}
+:root[data-accent='pink'] {
+  --accent-bg-color: #d56199;
+}
+:root[data-accent='purple'] {
+  --accent-bg-color: #9141ac;
+}
+:root[data-accent='slate'] {
+  --accent-bg-color: #6f8396;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --window-bg-color: #222226;
+    --window-fg-color: #ffffff;
+    --view-bg-color: #1d1d20;
+    --view-fg-color: #ffffff;
+    --headerbar-bg-color: #2e2e32;
+    --headerbar-shade-color: rgb(0 0 6 / 36%);
+    --card-bg-color: rgb(255 255 255 / 8%);
+    --card-shade-color: rgb(0 0 6 / 36%);
+    --popover-bg-color: #36363a;
+    --dim-fg-color: rgb(255 255 255 / 60%);
+    --border-color: rgb(255 255 255 / 15%);
+    --hover-color: rgb(255 255 255 / 7%);
+    --active-color: rgb(255 255 255 / 14%);
+    --input-bg-color: rgb(255 255 255 / 8%);
+    --success-color: #78e9ab;
+    --warning-color: #ffc252;
+    --error-color: #ff938c;
+    --destructive-color: #ff938c;
+    --range-urgent-low: #ff7b7b;
+    --range-low: #ffa348;
+    --range-in: #57e389;
+    --range-high: #f8e45c;
+    --range-urgent-high: #ff7b9c;
+    --target-band: rgb(87 227 137 / 9%);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --window-bg-color: #222226;
+  --window-fg-color: #ffffff;
+  --view-bg-color: #1d1d20;
+  --view-fg-color: #ffffff;
+  --headerbar-bg-color: #2e2e32;
+  --headerbar-shade-color: rgb(0 0 6 / 36%);
+  --card-bg-color: rgb(255 255 255 / 8%);
+  --card-shade-color: rgb(0 0 6 / 36%);
+  --popover-bg-color: #36363a;
+  --dim-fg-color: rgb(255 255 255 / 60%);
+  --border-color: rgb(255 255 255 / 15%);
+  --hover-color: rgb(255 255 255 / 7%);
+  --active-color: rgb(255 255 255 / 14%);
+  --input-bg-color: rgb(255 255 255 / 8%);
+  --success-color: #78e9ab;
+  --warning-color: #ffc252;
+  --error-color: #ff938c;
+  --destructive-color: #ff938c;
+  --range-urgent-low: #ff7b7b;
+  --range-low: #ffa348;
+  --range-in: #57e389;
+  --range-high: #f8e45c;
+  --range-urgent-high: #ff7b9c;
+  --target-band: rgb(87 227 137 / 9%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--window-bg-color);
+  color: var(--window-fg-color);
+  font-family: var(--font-family);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition: 0ms linear;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

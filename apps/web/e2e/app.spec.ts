@@ -1,0 +1,178 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const MOCK = 'http://127.0.0.1:18337';
+const USER = 'admin';
+const PASSWORD = 'e2e-password-long-enough';
+
+async function control(path: string) {
+  const res = await fetch(`${MOCK}/__control/${path}`, { method: 'POST' });
+  expect(res.ok).toBe(true);
+}
+
+/** Collects CSP violations and console errors, which must stay empty. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+async function login(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Username').fill(USER);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Current glucose' })).toBeVisible();
+}
+
+test.describe.serial('Nightscout Companion', () => {
+  test('first-run setup is protected by the setup token, then connects to Nightscout', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+
+    await page.getByLabel('Setup token').fill('wrong-token');
+    await page.getByLabel('Username').fill(USER);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await page.getByLabel('Repeat password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('alert')).toContainText('setup token is not valid');
+
+    await page.getByLabel('Setup token').fill('e2e-setup-token');
+    await page.getByRole('button', { name: 'Create account' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Connect to Nightscout' })).toBeVisible();
+    await page.getByLabel('Nightscout URL').fill(MOCK);
+    await page.getByLabel('No authentication').check();
+    await page.getByRole('button', { name: 'Test connection' }).click();
+    await expect(page.getByTestId('test-result')).toContainText('Connection works');
+
+    await page.getByRole('button', { name: 'Save and connect' }).click();
+    await expect(page.getByTestId('current-value')).toBeVisible();
+    await expect(page.getByTestId('status-badge')).toBeVisible();
+    await expect(page.getByTestId('sync-status')).toContainText('Live');
+    await expect(page.getByRole('img', { name: /readings from/ })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('blocked URLs give a clear error and nothing is saved', async ({ page }) => {
+    await login(page);
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await page.getByRole('button', { name: 'Add connection…' }).click();
+    await page.getByLabel('Nightscout URL').fill('https://169.254.169.254');
+    await page.getByLabel('No authentication').check();
+    await page.getByRole('button', { name: 'Test connection' }).click();
+    await expect(page.getByTestId('test-result')).toContainText('allowlist');
+  });
+
+  test('new readings reach two browsers via SSE', async ({ browser }) => {
+    const a = await browser.newPage();
+    const b = await browser.newPage();
+    await login(a);
+    await login(b);
+    await control('reading?sgv=200');
+    // Poll interval is 10 s in the test stack.
+    for (const p of [a, b]) {
+      await expect(p.getByTestId('current-value')).toHaveText('11.1', { timeout: 25_000 });
+      await expect(p.getByTestId('status-badge')).toContainText('High');
+    }
+    await a.close();
+    await b.close();
+  });
+
+  test('preferences: unit, theme and period', async ({ page }) => {
+    await login(page);
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await page.getByRole('button', { name: 'mg/dL' }).click();
+    await page.getByRole('button', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('link', { name: 'Dashboard' }).first().click();
+    await expect(page.getByTestId('current-value')).toHaveText(/^\d{2,3}$/);
+    await page.getByRole('button', { name: '24h' }).click();
+    await expect(page.getByRole('heading', { name: 'Last 24 hours' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Last 24 hours' })).toBeVisible();
+  });
+
+  test('chart is keyboard accessible and has a table alternative', async ({ page }) => {
+    await login(page);
+    const chart = page.getByRole('img', { name: /readings from/ });
+    await chart.focus();
+    await page.keyboard.press('End');
+    await expect(page.locator('glucose-chart').getByRole('status')).toBeVisible();
+    await page.getByRole('button', { name: 'Show as table' }).click();
+    await expect(
+      page
+        .getByRole('region', { name: /as table/ })
+        .getByRole('row')
+        .nth(1),
+    ).toBeVisible();
+  });
+
+  test('history page loads a chosen period', async ({ page }) => {
+    await login(page);
+    await page.getByRole('link', { name: 'History' }).first().click();
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+    await expect(page.locator('history-view dt').first()).toHaveText('Readings');
+    await page.getByRole('button', { name: 'Earlier' }).click();
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
+  });
+
+  test('upstream failure is shown and recovery is automatic', async ({ page }) => {
+    await login(page);
+    await control('mode?m=500');
+    await expect(page.getByText('Cannot get new data from Nightscout')).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(page.getByTestId('current-value')).toBeVisible(); // last known value stays
+    await control('mode?m=ok');
+    await expect(page.getByText('Cannot get new data from Nightscout')).toBeHidden({
+      timeout: 40_000,
+    });
+  });
+
+  test('stale data is never shown as in range', async ({ page }) => {
+    await login(page);
+    await control('stale');
+    // Re-activating the connection clears the cache and reloads from Nightscout.
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByRole('link', { name: 'Dashboard' }).first().click();
+    await expect(page.getByTestId('status-badge')).toHaveText(/No recent data/, {
+      timeout: 15_000,
+    });
+    await expect(page.getByText('may no longer be accurate')).toBeVisible();
+    await control('reset');
+  });
+
+  test('browser offline is shown and recovers', async ({ page, context }) => {
+    await login(page);
+    await context.setOffline(true);
+    await expect(page.getByTestId('sync-status')).toContainText('This device is offline');
+    await expect(page.getByTestId('current-value')).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.getByTestId('sync-status')).toContainText('Live', { timeout: 15_000 });
+  });
+
+  test('mobile layout uses a bottom view switcher', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await login(page);
+    await expect(page.getByRole('navigation', { name: 'Main (bottom)' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeHidden();
+    await ctx.close();
+  });
+
+  test('signing out ends access', async ({ page }) => {
+    await login(page);
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    const res = await page.request.get('/api/v1/dashboard');
+    expect(res.status()).toBe(401);
+  });
+});
