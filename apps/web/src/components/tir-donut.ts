@@ -138,15 +138,18 @@ export class TirDonut extends LitElement {
       .note {
         margin: 12px 0 0;
       }
-      .average {
+      .head {
         display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
-        gap: 8px;
-        margin: 12px 0 0;
+        justify-content: space-between;
+        gap: 4px 12px;
+      }
+      .average {
+        margin: 0;
         font-size: 0.9rem;
       }
       .average strong {
-        font-size: 1.1rem;
         font-variant-numeric: tabular-nums;
       }
       @media (max-width: 360px) {
@@ -215,7 +218,13 @@ export class TirDonut extends LitElement {
     const average = formatGlucose(stats.meanMgDl, this.unit);
 
     return html`
-      ${heading}
+      <div class="head">
+        ${heading}
+        <p class="average" data-testid="tir-average">
+          <span class="dim">Average</span> <strong>${average}</strong>
+          <span class="caption dim">${this.unit}</span>
+        </p>
+      </div>
       <div class="body">
         <div class="donut" role="img" aria-label=${label}>
           <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -241,11 +250,6 @@ export class TirDonut extends LitElement {
           )}
         </ul>
       </div>
-      <p class="average" data-testid="tir-average">
-        <span class="dim">Average glucose</span>
-        <strong>${average}</strong>
-        <span class="caption dim">${this.unit}</span>
-      </p>
       ${
         stats.sufficient
           ? nothing
