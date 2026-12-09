@@ -55,6 +55,28 @@ function gitRevision() {
   return res.status === 0 ? res.stdout.trim() : 'unknown';
 }
 
+/**
+ * Building for another CPU (arm64 on an amd64 machine) runs its binaries under QEMU, which
+ * Linux needs registered with binfmt_misc. Docker Desktop has it built in.
+ */
+function checkEmulation(platformList) {
+  if (process.platform !== 'linux') return;
+  const native = { x64: 'amd64', arm64: 'arm64' }[process.arch];
+  const qemu = { amd64: 'qemu-x86_64', arm64: 'qemu-aarch64' };
+  const missing = platformList
+    .map((p) => p.split('/')[1])
+    .filter((arch) => arch && arch !== native && qemu[arch])
+    .filter((arch) => !existsSync(`/proc/sys/fs/binfmt_misc/${qemu[arch]}`));
+  if (missing.length && !dryRun) {
+    console.error(
+      `Building for ${missing.join(', ')} needs QEMU emulation, which is not set up.\n` +
+        'Install it (Debian/Ubuntu/Mint: sudo apt install qemu-user-static), or limit the\n' +
+        'platforms with NSC_DOCKER_PLATFORMS.',
+    );
+    process.exit(1);
+  }
+}
+
 function labels() {
   return [
     '--label',
@@ -94,6 +116,14 @@ switch (command) {
       console.error(
         'The working tree has uncommitted changes, so the pushed image would not match any commit.\n' +
           'Commit first, or pass --allow-dirty.',
+      );
+      process.exit(1);
+    }
+    const platformList = platforms.split(',').map((p) => p.trim());
+    checkEmulation(platformList);
+    if (!dryRun && spawnSync('docker', ['buildx', 'version'], { cwd: root }).status !== 0) {
+      console.error(
+        'docker buildx is not installed (Debian/Ubuntu/Mint: sudo apt install docker-buildx).',
       );
       process.exit(1);
     }
