@@ -1,6 +1,7 @@
 import {
   formatGlucose,
   type GlucoseReading,
+  type GlucoseSnapshot,
   type GlucoseUnit,
   type TrendDirection,
 } from '@nsc/contracts/client';
@@ -73,4 +74,26 @@ export function describeReading(r: GlucoseReading, unit: GlucoseUnit, t: Thresho
   const range = RANGE_LABEL[classify(r.valueMgDl, t)].text;
   const trend = r.direction ? `, ${TREND[r.direction].label}` : '';
   return `${formatGlucose(r.valueMgDl, unit)} ${unit} at ${formatDateTime(r.timestamp)}, ${range.toLowerCase()}${trend}`;
+}
+
+export const APP_TITLE = 'Nightscout Companion';
+
+/**
+ * Window title with the current value and trend, e.g. "6.7 ↗ · Nightscout Companion".
+ * Stale data is marked as such and never gets a trend arrow; without data the plain app
+ * title is used.
+ */
+export function documentTitle(
+  snapshot: GlucoseSnapshot | null | undefined,
+  unit: GlucoseUnit,
+  now = Date.now(),
+): string {
+  const current = snapshot?.current;
+  if (!snapshot || !current) return APP_TITLE;
+  const value = formatGlucose(current.valueMgDl, unit);
+  if (snapshot.stale || isStale(snapshot.latestReadingAt, snapshot.staleAfterSeconds, now)) {
+    return `⚠ ${value} (${formatAge(current.timestamp, now)}) · ${APP_TITLE}`;
+  }
+  const arrow = current.direction ? ` ${TREND[current.direction].arrow}` : '';
+  return `${value}${arrow} · ${APP_TITLE}`;
 }

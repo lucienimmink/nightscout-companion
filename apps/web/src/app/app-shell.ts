@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from 'lit';
-import { StoreController } from '../state/controllers.ts';
+import { documentTitle } from '../lib/glucose.ts';
+import { PreferencesController, StoreController } from '../state/controllers.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
 import { currentRoute, hrefFor, navigate, type Route } from './router.ts';
@@ -16,6 +17,7 @@ const NAV: { route: Route; label: string; icon: string }[] = [
 
 export class AppShell extends LitElement {
   private store = new StoreController(this);
+  private prefs = new PreferencesController(this);
   static override properties = { route: { state: true } };
   declare route: Route;
 
@@ -117,16 +119,25 @@ export class AppShell extends LitElement {
           z-index: 5;
           background: var(--headerbar-bg-color);
           box-shadow: inset 0 1px var(--headerbar-shade-color);
-          padding-bottom: env(safe-area-inset-bottom);
+          /* Like AdwViewSwitcherBar: the bar is padded, buttons share the width equally. */
+          padding: 6px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+            max(6px, env(safe-area-inset-left));
         }
         .bottom-bar ul {
-          justify-content: space-around;
+          gap: 6px;
+        }
+        .bottom-bar li {
+          flex: 1 1 0;
+          min-width: 0;
         }
         .bottom-bar a {
           flex-direction: column;
-          gap: 0;
+          justify-content: center;
+          gap: 2px;
+          width: 100%;
+          min-height: 48px;
           font-size: 0.8rem;
-          padding: 6px 18px;
+          padding: 6px 4px;
         }
         .bottom-bar .icon {
           font-size: 1.2rem;
@@ -147,7 +158,7 @@ export class AppShell extends LitElement {
     this.route = currentRoute();
     window.scrollTo({ top: 0 });
     void this.updateComplete.then(() =>
-      this.renderRoot.querySelector<HTMLElement>('main')?.focus(),
+      this.renderRoot.querySelector<HTMLElement>('main')?.focus({ preventScroll: true }),
     );
   };
 
@@ -187,6 +198,15 @@ export class AppShell extends LitElement {
       default:
         return html`<glucose-dashboard></glucose-dashboard>`;
     }
+  }
+
+  /** Current value and trend in the window/tab title, on every page. */
+  override updated(): void {
+    const s = this.store.value;
+    const title = s.session?.authenticated
+      ? documentTitle(s.dashboard?.snapshot, this.prefs.value.unit, s.now)
+      : documentTitle(null, this.prefs.value.unit);
+    if (document.title !== title) document.title = title;
   }
 
   override render() {
@@ -234,6 +254,9 @@ export class AppShell extends LitElement {
         </div>
       </header>
       <main id="main" tabindex="-1">${content}</main>
+      <footer class="caption dim">
+        Read-only view on Nightscout. Not a medical device; do not use for treatment decisions.
+      </footer>
       ${
         authed
           ? html`<nav class="bottom-bar" aria-label="Main (bottom)">
@@ -243,9 +266,6 @@ export class AppShell extends LitElement {
             </nav>`
           : nothing
       }
-      <footer class="caption dim">
-        Read-only view on Nightscout. Not a medical device; do not use for treatment decisions.
-      </footer>
     `;
   }
 }

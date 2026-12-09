@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, formatAge, isStale } from './glucose.ts';
+import { classify, documentTitle, formatAge, isStale } from './glucose.ts';
 
 const T = { urgentLow: 54, low: 70, high: 180, urgentHigh: 250 };
 
@@ -36,5 +36,43 @@ describe('formatAge', () => {
     expect(formatAge('2026-01-01T11:53:00Z', now)).toBe('7 min ago');
     expect(formatAge('2026-01-01T09:30:00Z', now)).toBe('2 h 30 min ago');
     expect(formatAge(null, now)).toBe('never');
+  });
+});
+
+describe('documentTitle', () => {
+  const now = Date.parse('2026-01-01T12:00:00Z');
+  const snap = (minutesAgo: number, direction?: 'FortyFiveUp') => ({
+    current: {
+      id: 'a',
+      timestamp: new Date(now - minutesAgo * 60_000).toISOString(),
+      valueMgDl: 120,
+      ...(direction ? { direction } : {}),
+    },
+    history: [],
+    fetchedAt: null,
+    latestReadingAt: new Date(now - minutesAgo * 60_000).toISOString(),
+    connectionStatus: 'connected' as const,
+    stale: false,
+    staleAfterSeconds: 900,
+  });
+
+  it('shows value and trend', () => {
+    expect(documentTitle(snap(2, 'FortyFiveUp'), 'mmol/L', now)).toBe(
+      '6.7 ↗ · Nightscout Companion',
+    );
+    expect(documentTitle(snap(2, 'FortyFiveUp'), 'mg/dL', now)).toBe(
+      '120 ↗ · Nightscout Companion',
+    );
+  });
+  it('omits the arrow without a validated direction', () => {
+    expect(documentTitle(snap(2), 'mg/dL', now)).toBe('120 · Nightscout Companion');
+  });
+  it('marks stale data and drops the trend', () => {
+    expect(documentTitle(snap(30, 'FortyFiveUp'), 'mmol/L', now)).toBe(
+      '⚠ 6.7 (30 min ago) · Nightscout Companion',
+    );
+  });
+  it('falls back to the app title without data', () => {
+    expect(documentTitle(null, 'mmol/L', now)).toBe('Nightscout Companion');
   });
 });

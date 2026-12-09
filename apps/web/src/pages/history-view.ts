@@ -8,6 +8,16 @@ import '../components/glucose-chart.ts';
 const SPANS = [1, 3, 7] as const;
 type Span = (typeof SPANS)[number];
 
+function formatRange(from: Date, to: Date): string {
+  const opts: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  };
+  return `${from.toLocaleString([], opts)} – ${to.toLocaleString([], opts)}`;
+}
+
 function toDateInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -35,16 +45,34 @@ export class HistoryView extends LitElement {
     css`
       :host {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 16px;
       }
-      .controls {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        align-items: end;
+      .controls .linked {
+        flex: none;
       }
-      .controls .field {
-        min-width: 160px;
+      /* Entry linked between the navigation buttons, like GNOME Calendar's date switcher. */
+      .controls .linked > input {
+        width: auto;
+        height: 36px;
+        min-height: 0;
+        padding: 0 10px;
+        border-radius: 0;
+        margin: 0 1px;
+        font-variant-numeric: tabular-nums;
+      }
+      .icon-button {
+        min-width: 36px;
+        padding: 7px 10px;
+        font-size: 1.1rem;
+      }
+      @media (max-width: 560px) {
+        .controls > li {
+          flex-wrap: wrap;
+        }
+        .controls .row-title {
+          flex-basis: 100%;
+        }
       }
       .stats {
         display: flex;
@@ -128,47 +156,65 @@ export class HistoryView extends LitElement {
 
     return html`
       <h1 class="title-2">History</h1>
-      <div class="controls card">
-        <div class="field">
-          <label for="day">Day</label>
-          <input
-            id="day"
-            type="date"
-            max=${today}
-            .value=${this.day}
-            @change=${(e: Event) => {
-              const v = (e.target as HTMLInputElement).value;
-              if (v) {
-                this.day = v;
-                void this.load();
-              }
-            }}
-          />
-        </div>
-        <div class="field">
-          <label for="span">Period</label>
-          <select
-            id="span"
-            @change=${(e: Event) => {
-              this.span = Number((e.target as HTMLSelectElement).value) as Span;
-              void this.load();
-            }}
-          >
-            ${SPANS.map((s) => html`<option value=${s} ?selected=${s === this.span}>${s === 1 ? '1 day' : `${s} days`}</option>`)}
-          </select>
-        </div>
-        <div class="linked" role="group" aria-label="Move period">
-          <button @click=${() => this.shift(-this.span)} aria-label="Earlier">‹ Earlier</button>
-          <button
-            @click=${() => this.shift(this.span)}
-            ?disabled=${this.day >= today}
-            aria-label="Later"
-          >
-            Later ›
-          </button>
-        </div>
-        ${this.loading ? html`<span class="spinner" role="status" aria-label="Loading"></span>` : nothing}
-      </div>
+      <ul class="boxed-list controls" aria-label="Period selection">
+        <li>
+          <span class="row-title">
+            <span id="day-l">Day</span>
+            <span class="subtitle">${formatRange(from, to)}</span>
+          </span>
+          ${this.loading ? html`<span class="spinner" role="status" aria-label="Loading"></span>` : nothing}
+          <div class="linked" role="group" aria-labelledby="day-l">
+            <button
+              class="icon-button"
+              @click=${() => this.shift(-this.span)}
+              aria-label="Earlier"
+              title="Earlier"
+            >
+              ‹
+            </button>
+            <input
+              id="day"
+              type="date"
+              aria-labelledby="day-l"
+              max=${today}
+              .value=${this.day}
+              @change=${(e: Event) => {
+                const v = (e.target as HTMLInputElement).value;
+                if (v) {
+                  this.day = v;
+                  void this.load();
+                }
+              }}
+            />
+            <button
+              class="icon-button"
+              @click=${() => this.shift(this.span)}
+              ?disabled=${this.day >= today}
+              aria-label="Later"
+              title="Later"
+            >
+              ›
+            </button>
+          </div>
+        </li>
+        <li>
+          <span class="row-title" id="span-l">Period</span>
+          <div class="linked" role="group" aria-labelledby="span-l">
+            ${SPANS.map(
+              (s) =>
+                html`<button
+                  aria-pressed=${s === this.span}
+                  @click=${() => {
+                    this.span = s;
+                    void this.load();
+                  }}
+                >
+                  ${s === 1 ? '1 day' : `${s} days`}
+                </button>`,
+            )}
+          </div>
+        </li>
+      </ul>
       ${
         this.error
           ? html`<div class="banner error" role="alert">

@@ -56,8 +56,9 @@ docker compose up -d --build
 docker compose logs companion       # shows the one-time setup token
 ```
 
-The app listens on `127.0.0.1:8080`. Put a TLS reverse proxy in front of it (see below). If you
-only use it on a trusted LAN, change the port mapping in `compose.yaml` to `8080:8080`.
+The app listens on `127.0.0.1:8080`. Put a TLS reverse proxy in front of it (see below). To use
+another host port, set `NSC_HOST_PORT` in `.env`. If you only use it on a trusted LAN, also set
+`NSC_HOST_BIND=0.0.0.0`.
 
 ## First start
 
@@ -209,16 +210,17 @@ can't be decrypted. Re-enter them in _Settings → Edit_.
 
 ## Troubleshooting
 
-| Symptom                                                      | Cause and fix                                                                                                               |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Container exits with code 78                                 | Missing or invalid configuration, usually `NSC_ENCRYPTION_KEY`. See `docker compose logs`.                                  |
-| "Private or local addresses must be on the server allowlist" | Add the host to `NSC_UPSTREAM_ALLOWLIST`, or use the public https URL.                                                      |
-| "Nightscout refused access (HTTP 401)"                       | Wrong token or secret, or the subject lacks the `readable` role.                                                            |
-| "redirects are not followed"                                 | Use the final URL. Nightscout often redirects http → https or adds a trailing path.                                         |
-| Status stays "Reconnecting…"                                 | The proxy buffers SSE. Disable buffering and raise the idle timeout (see above).                                            |
-| Logged out right after login on https                        | Set `NSC_TRUST_PROXY` so the app sees https, or set `NSC_COOKIE_SECURE` explicitly.                                         |
-| "Too many requests"                                          | Login is rate limited to 10 attempts per minute per IP.                                                                     |
-| Forgot the admin password                                    | Stop the container, delete `/data/companion.db` (connections must be re-entered), and start again to get a new setup token. |
+| Symptom                                                                 | Cause and fix                                                                                                                                                  |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ports are not available … bind: … forbidden by its access permissions` | On Windows the port is reserved by Hyper-V/WSL (`netsh interface ipv4 show excludedportrange protocol=tcp`). Set `NSC_HOST_PORT` to a free port, e.g. `18080`. |
+| Container exits with code 78                                            | Missing or invalid configuration, usually `NSC_ENCRYPTION_KEY`. See `docker compose logs`.                                                                     |
+| "Private or local addresses must be on the server allowlist"            | Add the host to `NSC_UPSTREAM_ALLOWLIST`, or use the public https URL.                                                                                         |
+| "Nightscout refused access (HTTP 401)"                                  | Wrong token or secret, or the subject lacks the `readable` role.                                                                                               |
+| "redirects are not followed"                                            | Use the final URL. Nightscout often redirects http → https or adds a trailing path.                                                                            |
+| Status stays "Reconnecting…"                                            | The proxy buffers SSE. Disable buffering and raise the idle timeout (see above).                                                                               |
+| Logged out right after login on https                                   | Set `NSC_TRUST_PROXY` so the app sees https, or set `NSC_COOKIE_SECURE` explicitly.                                                                            |
+| "Too many requests"                                                     | Login is rate limited to 10 attempts per minute per IP.                                                                                                        |
+| Forgot the admin password                                               | Stop the container, delete `/data/companion.db` (connections must be re-entered), and start again to get a new setup token.                                    |
 
 `GET /api/v1/health` reports liveness only. When logged in, the dashboard shows the sync state,
 the last successful sync, and the last error.

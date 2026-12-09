@@ -9,9 +9,10 @@ services:
     container_name: nightscout-companion
     restart: unless-stopped
     # Publish on localhost only and put your TLS reverse proxy in front of it.
-    # Use "8080:8080" only on a trusted LAN.
+    # Set NSC_HOST_BIND=0.0.0.0 only on a trusted LAN. Change NSC_HOST_PORT if 8080 is taken
+    # or reserved (on Windows check: netsh interface ipv4 show excludedportrange protocol=tcp).
     ports:
-      - '127.0.0.1:8080:8080'
+      - '${NSC_HOST_BIND:-127.0.0.1}:${NSC_HOST_PORT:-8080}:8080'
     env_file:
       - path: .env
         required: false

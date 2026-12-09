@@ -35,7 +35,6 @@ export class GlucoseReadingCard extends LitElement {
       .card {
         display: grid;
         gap: 6px;
-        border-left: 6px solid var(--range-color, var(--border-color));
       }
       .value-row {
         display: flex;

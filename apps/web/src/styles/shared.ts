@@ -5,6 +5,12 @@ export const shared = css`
   :host {
     font-family: var(--font-family);
   }
+  /* Document styles do not reach into shadow roots: repeat the box model reset here. */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
   [hidden] {
     display: none !important;
   }
@@ -160,6 +166,15 @@ export const shared = css`
   .row-title {
     flex: 1;
     min-width: 0;
+  }
+  /* Adaptive rows: on narrow screens the suffix moves below the title when it does not fit. */
+  @media (max-width: 560px) {
+    .boxed-list > li {
+      flex-wrap: wrap;
+    }
+    .boxed-list > li > .row-title {
+      flex: 1 1 140px;
+    }
   }
   .row-title .subtitle {
     display: block;
