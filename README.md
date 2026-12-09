@@ -124,24 +124,25 @@ Then use `http://nightscout:1337` as the URL in the UI.
 All settings are optional environment variables, except the encryption key. Each `*_FILE`
 variant reads the value from a file, for use with Docker secrets.
 
-| Variable                                                                    | Default          | Description                                                                                      |
-| --------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `NSC_ENCRYPTION_KEY` / `_FILE`                                              | **required**     | 32-byte key (base64 or hex) that encrypts stored credentials.                                    |
-| `NSC_ENCRYPTION_KEY_PREVIOUS` / `_FILE`                                     | –                | Old key(s), comma separated, during rotation.                                                    |
-| `NSC_SETUP_TOKEN` / `_FILE`                                                 | random, logged   | One-time token for creating the first administrator.                                             |
-| `NSC_UPSTREAM_ALLOWLIST`                                                    | –                | Hostnames, IPs or CIDRs allowed over http or on private networks.                                |
-| `NSC_TRUST_PROXY`                                                           | `false`          | `true`, hop count (e.g. `1`) or proxy IPs/CIDRs. Needed for https detection.                     |
-| `NSC_COOKIE_SECURE`                                                         | `auto`           | `auto` sets the Secure flag on https requests; `true` or `false` force it.                       |
-| `NSC_SESSION_TTL_HOURS`                                                     | `336`            | Session lifetime (14 days).                                                                      |
-| `NSC_LOGIN_RATE_LIMIT`                                                      | `10`             | Login and setup attempts per minute per client IP.                                               |
-| `NSC_POLL_INTERVAL_SECONDS`                                                 | `30`             | Nightscout poll interval (10–300). Backs off on errors.                                          |
-| `NSC_STALE_AFTER_MINUTES`                                                   | `15`             | When the latest reading is older than this, it is shown as "no recent data" (5–60).              |
-| `NSC_UPSTREAM_TIMEOUT_MS`                                                   | `10000`          | Timeout per Nightscout request.                                                                  |
-| `NSC_UPSTREAM_MAX_BYTES`                                                    | `16777216`       | Maximum Nightscout response size.                                                                |
-| `NSC_PORT` / `NSC_HOST`                                                     | `8080`/`0.0.0.0` | Listen address.                                                                                  |
-| `NSC_DATA_DIR`                                                              | `/data`          | SQLite location (a volume in Docker).                                                            |
-| `NSC_LOG_LEVEL`                                                             | `info`           | `fatal` … `trace`, or `silent`.                                                                  |
-| `NSC_BOOTSTRAP_NIGHTSCOUT_URL` (+ `_NAME`, `_AUTH_TYPE`, `_SECRET`/`_FILE`) | –                | Creates a first connection at startup if none exists. After that, the UI is the source of truth. |
+| Variable                                                                    | Default          | Description                                                                                                                                                        |
+| --------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NSC_ENCRYPTION_KEY` / `_FILE`                                              | **required**     | 32-byte key (base64 or hex) that encrypts stored credentials.                                                                                                      |
+| `NSC_ENCRYPTION_KEY_GENERATE`                                               | `false`          | `true`: create the file named by `NSC_ENCRYPTION_KEY_FILE` on the very first start (never once a database exists). See [one volume](#one-volume-for-data-and-key). |
+| `NSC_ENCRYPTION_KEY_PREVIOUS` / `_FILE`                                     | –                | Old key(s), comma separated, during rotation.                                                                                                                      |
+| `NSC_SETUP_TOKEN` / `_FILE`                                                 | random, logged   | One-time token for creating the first administrator.                                                                                                               |
+| `NSC_UPSTREAM_ALLOWLIST`                                                    | –                | Hostnames, IPs or CIDRs allowed over http or on private networks.                                                                                                  |
+| `NSC_TRUST_PROXY`                                                           | `false`          | `true`, hop count (e.g. `1`) or proxy IPs/CIDRs. Needed for https detection.                                                                                       |
+| `NSC_COOKIE_SECURE`                                                         | `auto`           | `auto` sets the Secure flag on https requests; `true` or `false` force it.                                                                                         |
+| `NSC_SESSION_TTL_HOURS`                                                     | `336`            | Session lifetime (14 days).                                                                                                                                        |
+| `NSC_LOGIN_RATE_LIMIT`                                                      | `10`             | Login and setup attempts per minute per client IP.                                                                                                                 |
+| `NSC_POLL_INTERVAL_SECONDS`                                                 | `30`             | Nightscout poll interval (10–300). Backs off on errors.                                                                                                            |
+| `NSC_STALE_AFTER_MINUTES`                                                   | `15`             | When the latest reading is older than this, it is shown as "no recent data" (5–60).                                                                                |
+| `NSC_UPSTREAM_TIMEOUT_MS`                                                   | `10000`          | Timeout per Nightscout request.                                                                                                                                    |
+| `NSC_UPSTREAM_MAX_BYTES`                                                    | `16777216`       | Maximum Nightscout response size.                                                                                                                                  |
+| `NSC_PORT` / `NSC_HOST`                                                     | `8080`/`0.0.0.0` | Listen address.                                                                                                                                                    |
+| `NSC_DATA_DIR`                                                              | `/data`          | SQLite location (a volume in Docker).                                                                                                                              |
+| `NSC_LOG_LEVEL`                                                             | `info`           | `fatal` … `trace`, or `silent`.                                                                                                                                    |
+| `NSC_BOOTSTRAP_NIGHTSCOUT_URL` (+ `_NAME`, `_AUTH_TYPE`, `_SECRET`/`_FILE`) | –                | Creates a first connection at startup if none exists. After that, the UI is the source of truth.                                                                   |
 
 Display preferences (unit, range limits, theme, accent, chart period) are stored per browser.
 
@@ -190,12 +191,51 @@ and `Cache-Control: no-store` on API responses itself.
 
 1. Install **Container Manager**, and copy this repository to e.g. `/volume1/docker/nightscout-companion`.
 2. Create `secrets/encryption_key` as shown above (via SSH, or create the file in File Station).
+   Or keep everything in one shared folder: see [one volume for data and key](#one-volume-for-data-and-key).
 3. In _Container Manager → Project → Create_, choose that folder. It picks up `compose.yaml`.
 4. Under _Control Panel → Login Portal → Advanced → Reverse Proxy_, add a rule from
    `https://companion.your-nas…` to `http://localhost:8080`. Under _Advanced Settings_, raise
    the proxy read timeout to at least 3600 s, so SSE streams are not cut off after 60 s.
 5. If Nightscout runs on the same NAS, put both projects on the same Docker network and set
    `NSC_UPSTREAM_ALLOWLIST` to the Nightscout container name.
+
+### One volume for data and key
+
+By default the key is kept apart from the data (a Docker secret), so that a copy of the data
+volume alone can't decrypt your Nightscout credentials. If you prefer a single folder that
+holds everything, for example one shared folder on a NAS, put the key inside the data volume:
+
+```yaml
+services:
+  companion:
+    image: jsmusicdb/nightscout-companion:latest
+    restart: unless-stopped
+    ports:
+      - '8080:8080'
+    environment:
+      NSC_ENCRYPTION_KEY_FILE: /data/encryption_key
+      NSC_ENCRYPTION_KEY_GENERATE: 'true' # creates the key on the very first start
+    volumes:
+      - /volume1/docker/nightscout-companion:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+```
+
+- The folder must be writable by uid 1000 (`sudo chown -R 1000:1000 /volume1/docker/nightscout-companion`).
+- On the first start the server creates `encryption_key` (mode 600) next to `companion.db` and
+  logs `Created a new encryption key at /data/encryption_key. Back it up`. Later starts reuse it.
+- To use a key you already have, put it in `encryption_key` in that folder before the first
+  start (one line, base64 or hex) and leave out `NSC_ENCRYPTION_KEY_GENERATE`.
+- A new key is never created once a database exists: if the key file goes missing, the
+  container refuses to start until you restore it, instead of silently losing the stored
+  credentials.
+- Anyone with a copy of this folder (or a backup of it) can decrypt the stored Nightscout
+  credentials. Treat backups of it like the credentials themselves.
 
 ## Accounts and password reset
 

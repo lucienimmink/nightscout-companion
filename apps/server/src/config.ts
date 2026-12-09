@@ -1,11 +1,19 @@
-import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
 /** Reads FOO, or the contents of the file named in FOO_FILE (Docker secrets). */
 function fromEnvOrFile(env: NodeJS.ProcessEnv, name: string): string | undefined {
   const file = env[`${name}_FILE`];
-  if (file) return readFileSync(file, 'utf8').trim();
+  if (file) {
+    try {
+      return readFileSync(file, 'utf8').trim();
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code ?? 'error';
+      throw new ConfigError(`Cannot read ${name}_FILE (${file}): ${code}`);
+    }
+  }
   const value = env[name];
   return value === undefined || value === '' ? undefined : value;
 }
@@ -37,6 +45,7 @@ const EnvSchema = z.object({
     .max(64 * 1024 * 1024)
     .default(16 * 1024 * 1024),
   NSC_UPSTREAM_ALLOWLIST: z.string().default(''),
+  NSC_ENCRYPTION_KEY_GENERATE: z.enum(['true', 'false']).default('false'),
   NSC_BOOTSTRAP_NIGHTSCOUT_URL: z.string().optional(),
   NSC_BOOTSTRAP_NIGHTSCOUT_NAME: z.string().default('Nightscout'),
   NSC_BOOTSTRAP_NIGHTSCOUT_AUTH_TYPE: z
@@ -62,6 +71,8 @@ export interface AppConfig {
   upstreamMaxBytes: number;
   upstreamAllowlist: string[];
   encryptionKeys: { current: Buffer; previous: Buffer[] };
+  /** Set when the key file was created at this start (NSC_ENCRYPTION_KEY_GENERATE). */
+  encryptionKeyGenerated: string | undefined;
   setupToken: string | undefined;
   bootstrapConnection:
     | {
@@ -74,6 +85,38 @@ export interface AppConfig {
 }
 
 export class ConfigError extends Error {}
+
+/**
+ * Opt-in (NSC_ENCRYPTION_KEY_GENERATE=true): create the key file named by
+ * NSC_ENCRYPTION_KEY_FILE on the very first start, e.g. inside the data volume for a
+ * single-volume setup. Never when a database already exists: a missing key file then means it
+ * was lost or the path is wrong, and a new key would make the stored credentials unreadable.
+ */
+function generateKeyFile(env: NodeJS.ProcessEnv, dbPath: string): string | undefined {
+  const file = env.NSC_ENCRYPTION_KEY_FILE;
+  if (!file) {
+    throw new ConfigError(
+      'NSC_ENCRYPTION_KEY_GENERATE=true needs NSC_ENCRYPTION_KEY_FILE: the path to create the key at.',
+    );
+  }
+  if (existsSync(file)) return undefined;
+  if (existsSync(dbPath)) {
+    throw new ConfigError(
+      `The encryption key file ${file} is missing, but a database exists (${dbPath}). ` +
+        'Not creating a new key: restore the key file from your backup (a new key cannot ' +
+        'decrypt the stored Nightscout credentials).',
+    );
+  }
+  try {
+    mkdirSync(path.dirname(file), { recursive: true });
+    // wx: never overwrite; 0600: readable by the container user only.
+    writeFileSync(file, `${randomBytes(32).toString('base64')}\n`, { mode: 0o600, flag: 'wx' });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code ?? 'error';
+    throw new ConfigError(`Cannot create the encryption key file ${file}: ${code}`);
+  }
+  return file;
+}
 
 function parseKey(raw: string, name: string): Buffer {
   const trimmed = raw.trim();
@@ -106,7 +149,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new ConfigError(`Invalid configuration: ${issues}`);
   }
   const e = parsed.data;
+  const dataDir = path.resolve(e.NSC_DATA_DIR);
+  const dbPath = path.join(dataDir, 'companion.db');
 
+  const encryptionKeyGenerated =
+    e.NSC_ENCRYPTION_KEY_GENERATE === 'true' ? generateKeyFile(env, dbPath) : undefined;
   const rawKey = fromEnvOrFile(env, 'NSC_ENCRYPTION_KEY');
   if (!rawKey) {
     throw new ConfigError(
@@ -122,7 +169,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         .map((k) => parseKey(k, 'NSC_ENCRYPTION_KEY_PREVIOUS'))
     : [];
 
-  const dataDir = path.resolve(e.NSC_DATA_DIR);
   const bootstrapUrl = e.NSC_BOOTSTRAP_NIGHTSCOUT_URL?.trim();
   const bootstrapSecret = fromEnvOrFile(env, 'NSC_BOOTSTRAP_NIGHTSCOUT_SECRET');
 
@@ -130,7 +176,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     host: e.NSC_HOST,
     port: e.NSC_PORT,
     dataDir,
-    dbPath: path.join(dataDir, 'companion.db'),
+    dbPath,
     webDir: e.NSC_WEB_DIR ? path.resolve(e.NSC_WEB_DIR) : undefined,
     logLevel: e.NSC_LOG_LEVEL,
     trustProxy: parseTrustProxy(e.NSC_TRUST_PROXY),
@@ -145,6 +191,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
     encryptionKeys: { current: parseKey(rawKey, 'NSC_ENCRYPTION_KEY'), previous },
+    encryptionKeyGenerated,
     setupToken: fromEnvOrFile(env, 'NSC_SETUP_TOKEN'),
     bootstrapConnection: bootstrapUrl
       ? {

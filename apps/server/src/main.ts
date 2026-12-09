@@ -16,6 +16,13 @@ async function main() {
   const { app, services } = await buildApp(config);
   services.start();
 
+  if (config.encryptionKeyGenerated) {
+    app.log.warn(
+      `Created a new encryption key at ${config.encryptionKeyGenerated}. Back it up: without it, ` +
+        'stored Nightscout credentials cannot be decrypted.',
+    );
+  }
+
   if (services.users.count() === 0) {
     const token = services.setupGuard.displayToken;
     if (token) {
