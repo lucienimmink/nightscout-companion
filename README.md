@@ -369,8 +369,7 @@ pnpm dev                # API on :8080 (Node runs the TypeScript directly), Vite
 
 ### Publishing the image
 
-`pnpm docker:push` pushes `docker.io/jsmusicdb/nightscout-companion` with two tags: the
-`version` from the root `package.json` and `latest`. To publish a release:
+`pnpm docker:push` pushes to your docker repository (set in `.env`) with two tags: the `version` from the root `package.json` and `latest`. To publish a release:
 
 1. Bump `version` in `package.json` and commit. Pushing is refused with uncommitted changes, so
    the image always matches a commit (override with `--allow-dirty`).
