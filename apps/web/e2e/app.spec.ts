@@ -330,6 +330,29 @@ test.describe.serial('Nightscout Companion', () => {
     const page = await ctx.newPage();
     await login(page);
     await expect(page.getByRole('navigation', { name: 'Main (bottom)' })).toBeVisible();
+    // During a page change the bar is its own layer above the sliding page, and not animated.
+    const pseudo = await page.evaluate(async () => {
+      document
+        .querySelector('app-shell')!
+        .shadowRoot!.querySelector<HTMLElement>('.bottom-bar a[href="/history"]')!
+        .click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return document
+        .getAnimations()
+        .map((a) => (a.effect as KeyframeEffect | null)?.pseudoElement)
+        .filter((p): p is string => !!p);
+    });
+    expect(pseudo).toContain('::view-transition-new(page)');
+    expect(pseudo.filter((p) => p.includes('bottom-bar'))).toEqual([]);
+    expect(
+      await page.evaluate(
+        () =>
+          getComputedStyle(
+            document.querySelector('app-shell')!.shadowRoot!.querySelector('.bottom-bar')!,
+          ).viewTransitionName,
+      ),
+    ).toBe('bottom-bar');
+    await expect(page.getByRole('heading', { name: 'History', level: 1 })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeHidden();
     await ctx.close();
   });

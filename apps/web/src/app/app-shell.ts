@@ -366,7 +366,7 @@ export class AppShell extends LitElement {
       </footer>
       ${
         authed
-          ? html`<nav class="bottom-bar" aria-label="Main (bottom)">
+          ? html`<nav class="bottom-bar" part="bottom-bar" aria-label="Main (bottom)">
               <ul>
                 ${NAV.map((n) => this.link(n))}
               </ul>
