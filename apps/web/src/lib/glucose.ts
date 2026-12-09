@@ -3,6 +3,7 @@ import {
   type GlucoseReading,
   type GlucoseSnapshot,
   type GlucoseUnit,
+  type Treatment,
   type TrendDirection,
 } from '@nsc/contracts/client';
 import type { Thresholds } from '../state/preferences.ts';
@@ -74,6 +75,18 @@ export function describeReading(r: GlucoseReading, unit: GlucoseUnit, t: Thresho
   const range = RANGE_LABEL[classify(r.valueMgDl, t)].text;
   const trend = r.direction ? `, ${TREND[r.direction].label}` : '';
   return `${formatGlucose(r.valueMgDl, unit)} ${unit} at ${formatDateTime(r.timestamp)}, ${range.toLowerCase()}${trend}`;
+}
+
+const AMOUNT = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
+/** "Meal Bolus: 45 g carbs, 4.5 U insulin (note)", for tooltips, tables and SVG titles. */
+export function describeTreatment(t: Treatment): string {
+  const amounts = [
+    t.carbsGrams !== undefined ? `${AMOUNT.format(t.carbsGrams)} g carbs` : null,
+    t.insulinUnits !== undefined ? `${AMOUNT.format(t.insulinUnits)} U insulin` : null,
+  ].filter(Boolean);
+  const head = [t.eventType, amounts.join(', ')].filter(Boolean).join(': ');
+  return t.notes ? (head ? `${head} (${t.notes})` : t.notes) : head;
 }
 
 export const APP_TITLE = 'Nightscout Companion';

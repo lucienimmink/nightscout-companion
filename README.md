@@ -11,6 +11,10 @@ site. You don't need to change Nightscout.
   are open.
 - **Configured from the UI.** The Nightscout URL and credentials are stored server-side in
   SQLite, and the credentials are encrypted.
+- **Read-only treatments** (carbs and insulin) as markers in the charts, and **Time in Range**
+  statistics with the formulas spelled out.
+- **Installable (PWA).** When the server can't be reached, the last data saved on the device is
+  shown, always labelled with its age.
 - **One Docker image** that serves both the API and the frontend.
 
 > **Not a medical device.** This is a convenience view. It gives no medical advice and must not
@@ -26,6 +30,8 @@ site. You don't need to change Nightscout.
 - [Configuration reference](#configuration-reference)
 - [Reverse proxy and TLS](#reverse-proxy-and-tls)
 - [Synology NAS](#synology-nas)
+- [Accounts and password reset](#accounts-and-password-reset)
+- [Installing as an app and offline use](#installing-as-an-app-and-offline-use)
 - [Backup, restore and updates](#backup-restore-and-updates)
 - [Encryption key and rotation](#encryption-key-and-rotation)
 - [Troubleshooting](#troubleshooting)
@@ -176,6 +182,38 @@ and `Cache-Control: no-store` on API responses itself.
 5. If Nightscout runs on the same NAS, put both projects on the same Docker network and set
    `NSC_UPSTREAM_ALLOWLIST` to the Nightscout container name.
 
+## Accounts and password reset
+
+Change your password in _Settings → Account_. All your other sessions are signed out; the
+current one stays signed in.
+
+**Forgot the password?** Reset it from the command line. This works while the server is running,
+needs no encryption key, and signs out every session of that user:
+
+```sh
+docker compose exec companion node server/dist/cli.js list-users
+docker compose exec companion node server/dist/cli.js reset-password admin
+# → New password for "admin": …  (sign in with it, then change it in Settings → Account)
+```
+
+The new password is printed once to your terminal and never logged. In development, use
+`pnpm --filter @nsc/server cli reset-password <username>`.
+
+## Installing as an app and offline use
+
+Browsers that support it offer to install the app ("Install" / "Add to Home Screen"). It then
+opens in its own window. Installing requires https (or `localhost`).
+
+The service worker caches **only the app itself** (HTML, scripts, styles, icons). It never
+touches `/api/`, so glucose data, sessions and live updates always come from the server.
+
+Separately, and only when _Settings → Data → Keep last data on this device_ is on (the default),
+the browser keeps a copy of the most recent dashboard in `localStorage`. If the server can't be
+reached when you open the app, that copy is shown with a prominent banner saying when it was
+saved and how old it is; it is never updated or shown as live. The copy is deleted when you
+sign out, when your session is no longer valid, or when you turn the setting off. On a shared
+device, turn it off or sign out.
+
 ## Backup, restore and updates
 
 All state lives in the `companion-data` volume (`/data/companion.db`, a SQLite database in WAL
@@ -220,7 +258,8 @@ can't be decrypted. Re-enter them in _Settings → Edit_.
 | Status stays "Reconnecting…"                                            | The proxy buffers SSE. Disable buffering and raise the idle timeout (see above).                                                                               |
 | Logged out right after login on https                                   | Set `NSC_TRUST_PROXY` so the app sees https, or set `NSC_COOKIE_SECURE` explicitly.                                                                            |
 | "Too many requests"                                                     | Login is rate limited to 10 attempts per minute per IP.                                                                                                        |
-| Forgot the admin password                                               | Stop the container, delete `/data/companion.db` (connections must be re-entered), and start again to get a new setup token.                                    |
+| Forgot the admin password                                               | `docker compose exec companion node server/dist/cli.js reset-password admin`; see [Accounts and password reset](#accounts-and-password-reset).                 |
+| "Treatments are not shown: …"                                           | The Nightscout credential lacks `api:treatments:read` (or Nightscout is older). Glucose data is not affected; grant the permission or turn treatments off.     |
 
 `GET /api/v1/health` reports liveness only. When logged in, the dashboard shows the sync state,
 the last successful sync, and the last error.
@@ -231,13 +270,16 @@ the last successful sync, and the last error.
   Mutations also require the admin role, a CSRF token header, and a same-origin `Origin`.
 - Sessions: random 256-bit ids in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` on https).
   The database stores only a SHA-256 hash of each id.
-- Passwords: scrypt. Login and setup are rate limited.
+- Passwords: scrypt. Login and setup are rate limited. Changing the password requires the
+  current one and ends all other sessions.
 - Nightscout credentials: AES-256-GCM. The key is outside the database, and the row id is bound
   in as AAD.
 - SSRF: scheme and host policy, a connect-time IP check (which covers DNS rebinding), no
   redirects, timeouts, and a response size cap.
 - Strict CSP (`default-src 'self'`, no inline scripts or styles), no third-party requests, no
   analytics. Logs never contain tokens, cookies or glucose values.
+- The service worker never caches API responses. The optional offline copy lives only in that
+  browser and is removed on sign-out.
 - Container: non-root user, read-only root filesystem, all capabilities dropped. The only
   writable path is `/data`.
 

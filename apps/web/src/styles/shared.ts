@@ -183,6 +183,39 @@ export const shared = css`
     overflow-wrap: anywhere;
   }
 
+  /* AdwSwitchRow-style switch: a button with role="switch" and aria-checked. */
+  button.switch {
+    position: relative;
+    flex: none;
+    width: 48px;
+    height: 26px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 13px;
+    background: color-mix(in srgb, currentColor 20%, transparent);
+  }
+  button.switch:hover {
+    background: color-mix(in srgb, currentColor 26%, transparent);
+  }
+  button.switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+    transition: left 0.15s ease;
+  }
+  button.switch[aria-checked='true'] {
+    background: var(--accent-bg-color);
+  }
+  button.switch[aria-checked='true']::after {
+    left: 25px;
+  }
+
   .field {
     display: grid;
     gap: 4px;

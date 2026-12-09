@@ -6,6 +6,7 @@ import type {
   GlucoseSnapshot,
   HistoryResponse,
   SyncStatus,
+  Treatment,
 } from '@nsc/contracts';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ConnectionRepository } from '../connections/repository.ts';
@@ -20,6 +21,9 @@ const MAX_BACKOFF_MS = 5 * 60_000;
 const HISTORY_MAX_COUNT = 10_000;
 const HISTORY_CACHE_TTL_MS = 60_000;
 const HISTORY_CACHE_SIZE = 20;
+/** Treatments can be edited or deleted upstream, so the 24 h window is re-read, not appended. */
+const TREATMENTS_REFRESH_MS = 60_000;
+const TREATMENTS_MAX_COUNT = 1000;
 
 export interface SyncServiceOptions {
   repo: ConnectionRepository;
@@ -33,6 +37,7 @@ export interface SyncServiceOptions {
 
 export interface SyncEvents {
   glucose: [readings: GlucoseReading[]];
+  treatments: [treatments: Treatment[]];
   status: [status: SyncStatus];
   resync: [reason: 'connection_changed' | 'cache_reset'];
 }
@@ -60,6 +65,10 @@ export class SyncService extends EventEmitter<SyncEvents> {
     lastError: { code: string; message: string } | null;
   } = this.initialStatus();
   private lastEmitted = '';
+  private treatments: Treatment[] = [];
+  private treatmentsFetchedAt: number | null = null;
+  private treatmentsError: { code: string; message: string } | null = null;
+  private treatmentsKey = '';
   private readonly now: () => number;
   private readonly random: () => number;
 
@@ -89,6 +98,10 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.cache.clear();
     this.historyCache.clear();
     this.status = this.initialStatus();
+    this.treatments = [];
+    this.treatmentsFetchedAt = null;
+    this.treatmentsError = null;
+    this.treatmentsKey = '';
     this.connection = null;
     this.client = null;
 
@@ -180,6 +193,8 @@ export class SyncService extends EventEmitter<SyncEvents> {
         this.historyCache.clear();
         this.emit('glucose', added);
       }
+      await this.refreshTreatments(client, gen, controller.signal);
+      if (gen !== this.generation) return;
       this.schedule(this.opts.pollIntervalMs);
       this.emitStatus(false);
     } catch (err) {
@@ -187,6 +202,51 @@ export class SyncService extends EventEmitter<SyncEvents> {
       this.handleFailure(err);
     } finally {
       if (this.inflight === controller) this.inflight = undefined;
+    }
+  }
+
+  /** Best effort: a treatments failure never affects glucose data or the sync state. */
+  private async refreshTreatments(client: NightscoutClient, gen: number, signal: AbortSignal) {
+    const now = this.now();
+    if (
+      this.treatmentsFetchedAt !== null &&
+      now - this.treatmentsFetchedAt < TREATMENTS_REFRESH_MS
+    ) {
+      return;
+    }
+    this.treatmentsFetchedAt = now;
+    try {
+      const { treatments } = await client.fetchTreatments(
+        { count: TREATMENTS_MAX_COUNT, fromMs: now - DAY_MS - OVERLAP_MS },
+        signal,
+      );
+      if (gen !== this.generation) return;
+      const hadError = this.treatmentsError !== null;
+      this.treatmentsError = null;
+      const key = JSON.stringify(treatments);
+      if (key !== this.treatmentsKey) {
+        this.treatmentsKey = key;
+        this.treatments = treatments;
+        this.historyCache.clear();
+        this.emit('treatments', treatments);
+      } else if (hadError) {
+        this.emitStatus(true);
+      }
+    } catch (err) {
+      if (gen !== this.generation) return;
+      const e = err instanceof UpstreamError ? err : undefined;
+      const denied = e?.kind === 'http_status' && (e.status === 401 || e.status === 403);
+      const next = {
+        code: denied ? 'unauthorized' : (e?.kind ?? 'internal'),
+        message: denied
+          ? 'No permission to read treatments (the token needs the "readable" role).'
+          : (e?.message ?? 'Could not load treatments'),
+      };
+      if (this.treatmentsError?.code !== next.code) {
+        this.treatmentsError = next;
+        this.opts.logger.warn({ kind: e?.kind, status: e?.status }, 'nightscout treatments failed');
+        this.emitStatus(true);
+      }
     }
   }
 
@@ -241,6 +301,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
       consecutiveFailures: this.status.consecutiveFailures,
       lastError: this.status.lastError,
       pollIntervalSeconds: Math.round(this.opts.pollIntervalMs / 1000),
+      treatmentsError: this.treatmentsError,
     };
   }
 
@@ -260,6 +321,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
       connectionStatus: this.status.state,
       stale: latestMs === null || now - latestMs > this.opts.staleAfterMs,
       staleAfterSeconds: Math.round(this.opts.staleAfterMs / 1000),
+      treatments: this.treatmentsInRange(now - DAY_MS, now + 5 * 60_000),
     };
   }
 
@@ -271,6 +333,38 @@ export class SyncService extends EventEmitter<SyncEvents> {
     };
   }
 
+  private treatmentsInRange(fromMs: number, toMs: number): Treatment[] {
+    return this.treatments.filter((t) => {
+      const ms = Date.parse(t.timestamp);
+      return ms >= fromMs && ms <= toMs;
+    });
+  }
+
+  /** Treatments for a history range; errors are reported, not thrown. */
+  private async historyTreatments(client: NightscoutClient, fromMs: number, toMs: number) {
+    const cachedFrom = this.treatmentsFetchedAt === null ? null : this.treatmentsFetchedAt - DAY_MS;
+    if (cachedFrom !== null && fromMs >= cachedFrom && this.treatmentsError === null) {
+      return { treatments: this.treatmentsInRange(fromMs, toMs), treatmentsError: null };
+    }
+    try {
+      const { treatments } = await client.fetchTreatments({
+        count: TREATMENTS_MAX_COUNT * 5,
+        fromMs,
+        toMs,
+      });
+      return { treatments, treatmentsError: null };
+    } catch (err) {
+      const e = err instanceof UpstreamError ? err : undefined;
+      const denied = e?.kind === 'http_status' && (e.status === 401 || e.status === 403);
+      return {
+        treatments: [],
+        treatmentsError: denied
+          ? 'No permission to read treatments.'
+          : 'Treatments could not be loaded.',
+      };
+    }
+  }
+
   hasActiveConnection(): boolean {
     return this.client !== null;
   }
@@ -280,21 +374,25 @@ export class SyncService extends EventEmitter<SyncEvents> {
     const range = { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() };
     const coverage = this.cache.coverageStartMs;
     if (coverage !== null && fromMs >= coverage && this.status.lastSuccessAt !== null) {
-      return { ...range, readings: this.cache.range(fromMs, toMs), truncated: false };
+      const client = this.client;
+      const t = client
+        ? await this.historyTreatments(client, fromMs, toMs)
+        : { treatments: [], treatmentsError: null };
+      return { ...range, readings: this.cache.range(fromMs, toMs), truncated: false, ...t };
     }
     const client = this.client;
-    if (!client) return { ...range, readings: [], truncated: false };
+    if (!client)
+      return { ...range, readings: [], truncated: false, treatments: [], treatmentsError: null };
 
     const key = `${this.generation}:${Math.floor(fromMs / 60_000)}:${Math.floor(toMs / 60_000)}`;
     const hit = this.historyCache.get(key);
     if (hit && this.now() - hit.at < HISTORY_CACHE_TTL_MS) return hit.value;
 
-    const { readings, truncated } = await client.fetchEntries({
-      count: HISTORY_MAX_COUNT,
-      fromMs,
-      toMs,
-    });
-    const value: HistoryResponse = { ...range, readings: withDeltas(readings), truncated };
+    const [{ readings, truncated }, t] = await Promise.all([
+      client.fetchEntries({ count: HISTORY_MAX_COUNT, fromMs, toMs }),
+      this.historyTreatments(client, fromMs, toMs),
+    ]);
+    const value: HistoryResponse = { ...range, readings: withDeltas(readings), truncated, ...t };
     this.historyCache.set(key, { at: this.now(), value });
     while (this.historyCache.size > HISTORY_CACHE_SIZE) {
       this.historyCache.delete(this.historyCache.keys().next().value!);

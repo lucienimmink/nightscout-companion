@@ -6,6 +6,7 @@ import { shared } from '../styles/shared.ts';
 import '../components/glucose-chart.ts';
 import '../components/glucose-reading.ts';
 import '../components/sync-status.ts';
+import '../components/tir-donut.ts';
 import '../components/connection-form.ts';
 
 export class GlucoseDashboard extends LitElement {
@@ -23,10 +24,24 @@ export class GlucoseDashboard extends LitElement {
         display: grid;
         gap: 16px;
         grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'reading' 'chart' 'tir';
+      }
+      .a-reading {
+        grid-area: reading;
+      }
+      .a-chart {
+        grid-area: chart;
+      }
+      .a-tir {
+        grid-area: tir;
       }
       @media (min-width: 980px) {
         .grid {
           grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+          grid-template-rows: auto 1fr;
+          grid-template-areas:
+            'reading chart'
+            'tir chart';
           align-items: start;
         }
       }
@@ -104,17 +119,35 @@ export class GlucoseDashboard extends LitElement {
     const now = s.now;
     const fromMs = now - p.periodHours * 3600_000;
     const err = d.sync.lastError;
+    // Offline copy: the shell shows its age; live sync details would only be misleading.
+    const offline = !!s.offlineCopy;
+    const treatmentsErr = d.sync.treatmentsError;
 
     return html`
-      <sync-status
-        .sync=${d.sync}
-        .stream=${s.stream}
-        .online=${s.online}
-        .connectionName=${d.connection.name}
-        .now=${now}
-      ></sync-status>
       ${
-        err && d.sync.state !== 'connected'
+        offline
+          ? nothing
+          : html`<sync-status
+              .sync=${d.sync}
+              .stream=${s.stream}
+              .online=${s.online}
+              .connectionName=${d.connection.name}
+              .now=${now}
+            ></sync-status>`
+      }
+      ${
+        !offline && p.showTreatments && treatmentsErr && !err
+          ? html`<div class="banner" role="status">
+              <span class="icon" aria-hidden="true">i</span>
+              <span
+                >Treatments are not shown: ${treatmentsErr.message}. Glucose data is not
+                affected.</span
+              >
+            </div>`
+          : nothing
+      }
+      ${
+        !offline && err && d.sync.state !== 'connected'
           ? html`<div
               class="banner ${d.sync.state === 'disconnected' ? 'error' : 'warning'}"
               role="alert"
@@ -129,15 +162,16 @@ export class GlucoseDashboard extends LitElement {
       }
       <div class="grid">
         <glucose-reading
+          class="a-reading"
           .snapshot=${d.snapshot}
           .unit=${p.unit}
           .thresholds=${p.thresholds}
           .now=${now}
         ></glucose-reading>
-        <section class="card" aria-labelledby="chart-h">
+        <section class="card a-chart" aria-labelledby="chart-h">
           <div class="chart-head">
             <h2 id="chart-h" class="heading">Last ${p.periodHours} hours</h2>
-            <div class="linked" role="group" aria-label="Period">
+            <div class="linked" role="group" aria-label="Period" ?hidden=${offline}>
               ${PERIODS.map(
                 (h) =>
                   html`<button
@@ -151,6 +185,7 @@ export class GlucoseDashboard extends LitElement {
           </div>
           <glucose-chart
             .readings=${d.snapshot.history}
+            .treatments=${p.showTreatments ? (d.snapshot.treatments ?? []) : []}
             .unit=${p.unit}
             .thresholds=${p.thresholds}
             .fromMs=${fromMs}
@@ -158,6 +193,16 @@ export class GlucoseDashboard extends LitElement {
             .showNow=${true}
             label="Glucose, last ${p.periodHours} hours"
           ></glucose-chart>
+        </section>
+        <section class="card a-tir" aria-label="Time in range">
+          <tir-donut
+            .readings=${d.snapshot.history}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${now}
+            .periodHours=${p.periodHours}
+          ></tir-donut>
         </section>
       </div>
     `;

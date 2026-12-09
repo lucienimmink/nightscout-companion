@@ -52,6 +52,12 @@ export function buildOpenApi() {
         }),
       },
       '/api/v1/session/logout': { post: op('Log out', null, mutation) },
+      '/api/v1/session/password': {
+        post: op('Change own password; ends other sessions', null, {
+          ...mutation,
+          ...body(c.ChangePasswordRequestSchema),
+        }),
+      },
       '/api/v1/connections': {
         get: op('List connections (secrets never included)', c.ConnectionListResponseSchema),
         post: op('Create connection', c.ConnectionSchema, {
@@ -81,7 +87,7 @@ export function buildOpenApi() {
       '/api/v1/dashboard': { get: op('Dashboard snapshot', c.DashboardResponseSchema) },
       '/api/v1/glucose/current': { get: op('Current reading', c.GlucoseCurrentResponseSchema) },
       '/api/v1/glucose/history': {
-        get: op('Readings in a range (max 14 days)', c.HistoryResponseSchema, {
+        get: op('Readings and treatments in a range (max 15 days)', c.HistoryResponseSchema, {
           parameters: [
             {
               name: 'from',
@@ -101,7 +107,7 @@ export function buildOpenApi() {
       '/api/v1/events': {
         get: {
           summary:
-            'Server-Sent Events: snapshot, glucose.updated, connection.status, heartbeat, resync.required',
+            'Server-Sent Events: snapshot, glucose.updated, treatments.updated, connection.status, heartbeat, resync.required',
           responses: { '200': { description: 'text/event-stream' }, default: err },
         },
       },

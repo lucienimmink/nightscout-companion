@@ -81,6 +81,8 @@ export const api = {
   login: (body: { username: string; password: string }) =>
     request<SessionResponse>('POST', '/session/login', body),
   logout: () => request<void>('POST', '/session/logout'),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<void>('POST', '/session/password', body),
 
   connections: () => request<ConnectionListResponse>('GET', '/connections'),
   createConnection: (body: CreateConnectionRequest) =>

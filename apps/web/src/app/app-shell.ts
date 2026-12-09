@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from 'lit';
-import { documentTitle } from '../lib/glucose.ts';
+import { documentTitle, formatAge, formatDateTime } from '../lib/glucose.ts';
 import { PreferencesController, StoreController } from '../state/controllers.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
@@ -203,9 +203,10 @@ export class AppShell extends LitElement {
   /** Current value and trend in the window/tab title, on every page. */
   override updated(): void {
     const s = this.store.value;
-    const title = s.session?.authenticated
-      ? documentTitle(s.dashboard?.snapshot, this.prefs.value.unit, s.now)
-      : documentTitle(null, this.prefs.value.unit);
+    const title =
+      s.session?.authenticated || s.offlineCopy
+        ? documentTitle(s.dashboard?.snapshot, this.prefs.value.unit, s.now)
+        : documentTitle(null, this.prefs.value.unit);
     if (document.title !== title) document.title = title;
   }
 
@@ -215,7 +216,20 @@ export class AppShell extends LitElement {
     const authed = !!session?.authenticated;
 
     let content;
-    if (!session) {
+    if (s.offlineCopy && s.dashboard && !authed) {
+      content = html`<div class="stack">
+        <div class="banner warning" role="alert">
+          <span class="icon" aria-hidden="true">!</span>
+          <span
+            ><strong>Offline.</strong> Showing data saved on this device at
+            ${formatDateTime(s.offlineCopy.savedAt)} (${formatAge(s.offlineCopy.savedAt, s.now)}).
+            It is not updated until the server can be reached again.</span
+          >
+          <button @click=${() => store.refreshSession()}>Retry</button>
+        </div>
+        <glucose-dashboard></glucose-dashboard>
+      </div>`;
+    } else if (!session) {
       content = s.sessionError
         ? html`<div class="banner error" role="alert">
             <span class="icon" aria-hidden="true">!</span>

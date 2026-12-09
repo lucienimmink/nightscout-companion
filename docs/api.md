@@ -23,6 +23,7 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 | `POST /api/v1/session/setup`            | setup token    | Create the first admin `{ setupToken, username, password }`                    |
 | `POST /api/v1/session/login`            | public         | `{ username, password }`, rate limited                                         |
 | `POST /api/v1/session/logout`           | session + CSRF | Ends the session and its event streams                                         |
+| `POST /api/v1/session/password`         | session + CSRF | `{ currentPassword, newPassword }` → 204. Ends all other sessions of the user  |
 | `GET /api/v1/connections`               | session        | `{ connections: Connection[] }`. Never includes secrets                        |
 | `POST /api/v1/connections`              | admin          | `{ name, baseUrl, authType, secret?, activate? }`. Activates if none is active |
 | `PATCH /api/v1/connections/:id`         | admin          | Partial update; omit `secret` to keep it                                       |
@@ -32,8 +33,17 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 | `POST /api/v1/connections/:id/activate` | admin          | Make this the single active connection                                         |
 | `GET /api/v1/dashboard`                 | session        | `{ connection, snapshot: GlucoseSnapshot, sync: SyncStatus }`                  |
 | `GET /api/v1/glucose/current`           | session        | `{ current, latestReadingAt, stale, connectionStatus }`                        |
-| `GET /api/v1/glucose/history?from&to`   | session        | Up to 14 days. From cache when covered, else from Nightscout (cached 60 s)     |
+| `GET /api/v1/glucose/history?from&to`   | session        | Up to 15 days. `{ readings, treatments, truncated, treatmentsError }`          |
 | `GET /api/v1/events`                    | session        | Server-Sent Events stream                                                      |
+
+`POST /session/password` answers 403 when the current password is wrong and 400 when the new
+password is the same or shorter than 12 characters. The history limit is 15 days so that 14
+local days still fit across a daylight saving change. History readings come from the cache when
+it covers the range, otherwise from Nightscout (cached 60 s).
+
+`GlucoseSnapshot.treatments` holds read-only treatments for the dashboard window:
+`{ id, timestamp, eventType?, carbsGrams?, insulinUnits?, notes? }`. If they can't be fetched,
+`SyncStatus.treatmentsError` is set; glucose data is never affected by treatment errors.
 
 `ConnectionTestResult.status` is one of `ok | blocked | unreachable | timeout | unauthorized | invalid_response | upstream_error`.
 
@@ -42,13 +52,14 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 `GET /api/v1/events` sends `retry: 5000`, then the events below. Every event has an increasing
 `id`. There is no replay: after a reconnect, the client always gets a fresh `snapshot`.
 
-| Event               | Data                                     | When                                                                          |
-| ------------------- | ---------------------------------------- | ----------------------------------------------------------------------------- |
-| `snapshot`          | `DashboardResponse`                      | Immediately on connect                                                        |
-| `glucose.updated`   | `{ added: GlucoseReading[], dashboard }` | A poll found new readings                                                     |
-| `connection.status` | `SyncStatus`                             | Sync state or error changed (at most once a minute when nothing else changed) |
-| `heartbeat`         | `{ serverTime }`                         | Every 20 s, together with a `: keep-alive` comment                            |
-| `resync.required`   | `{ reason }`                             | Active connection changed or the cache was reset: refetch `/dashboard`        |
+| Event                | Data                                     | When                                                                           |
+| -------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `snapshot`           | `DashboardResponse`                      | Immediately on connect                                                         |
+| `glucose.updated`    | `{ added: GlucoseReading[], dashboard }` | A poll found new readings                                                      |
+| `connection.status`  | `SyncStatus`                             | Sync state or error changed (at most once a minute when nothing else changed)  |
+| `treatments.updated` | `{ dashboard }`                          | The treatments in the dashboard window changed (checked at most once a minute) |
+| `heartbeat`          | `{ serverTime }`                         | Every 20 s, together with a `: keep-alive` comment                             |
+| `resync.required`    | `{ reason }`                             | Active connection changed or the cache was reset: refetch `/dashboard`         |
 
 The browser opens exactly **one** `EventSource` (in `apps/web/src/state/store.ts`). If nothing
 arrives for 50 s, it reconnects and reconciles. When the session ends, the server closes the

@@ -1,4 +1,9 @@
-import { TREND_DIRECTIONS, type GlucoseReading, type TrendDirection } from '@nsc/contracts';
+import {
+  TREND_DIRECTIONS,
+  type GlucoseReading,
+  type Treatment,
+  type TrendDirection,
+} from '@nsc/contracts';
 
 /** Nightscout sgv values below 39 are sensor error codes, not glucose values. */
 export const MIN_VALID_MGDL = 39;
@@ -118,4 +123,67 @@ export function normalizeEntries(
     if (r) readings.push(r);
   }
   return { readings: sortAndDedupe(readings), rawCount: raw.length };
+}
+
+// --- Treatments --------------------------------------------------------------
+
+const MAX_CARBS_G = 500;
+const MAX_INSULIN_U = 100;
+
+function positiveNumber(v: unknown, max: number): number | undefined {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= max ? n : undefined;
+}
+
+function shortText(v: unknown, max: number): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const t = v.trim().replace(/\s+/g, ' ');
+  return t ? t.slice(0, max) : undefined;
+}
+
+/**
+ * Maps one Nightscout treatment (created_at is a UTC ISO string, possibly de-normalised to a
+ * local offset) to our DTO. Implausible amounts are dropped, never corrected.
+ */
+export function normalizeTreatment(raw: unknown, now = Date.now()): Treatment | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const t = raw as Record<string, unknown>;
+  const ms =
+    typeof t.created_at === 'string'
+      ? Date.parse(t.created_at)
+      : typeof t.mills === 'number'
+        ? t.mills
+        : NaN;
+  if (!Number.isFinite(ms) || ms > now + MAX_FUTURE_SKEW_MS || ms < 946_684_800_000) return null;
+
+  const carbsGrams = positiveNumber(t.carbs, MAX_CARBS_G);
+  const insulinUnits = positiveNumber(t.insulin, MAX_INSULIN_U);
+  const eventType = shortText(t.eventType, 60);
+  const notes = shortText(t.notes, 280);
+  // Only carbs and insulin are shown; temp basals, notes-only entries, site changes etc. are not.
+  if (carbsGrams === undefined && insulinUnits === undefined) return null;
+  const id =
+    typeof t._id === 'string' && /^[\w-]{1,64}$/.test(t._id) ? t._id : `tr${Math.trunc(ms)}`;
+
+  return {
+    id,
+    timestamp: new Date(ms).toISOString(),
+    ...(eventType ? { eventType } : {}),
+    ...(carbsGrams !== undefined ? { carbsGrams } : {}),
+    ...(insulinUnits !== undefined ? { insulinUnits } : {}),
+    ...(notes ? { notes } : {}),
+  };
+}
+
+export function normalizeTreatments(raw: unknown, now = Date.now()): Treatment[] {
+  if (!Array.isArray(raw)) throw new TypeError('Expected an array of treatments');
+  const seen = new Set<string>();
+  const out: Treatment[] = [];
+  for (const item of raw) {
+    const t = normalizeTreatment(item, now);
+    if (!t || seen.has(t.id)) continue;
+    seen.add(t.id);
+    out.push(t);
+  }
+  return out.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
 }

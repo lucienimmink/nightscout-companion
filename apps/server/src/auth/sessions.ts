@@ -72,6 +72,16 @@ export class SessionStore {
     this.db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(idHash);
   }
 
+  /** Ends all sessions of a user except one; returns the ended session hashes. */
+  deleteForUser(userId: string, exceptHash?: string): string[] {
+    const rows = this.db.prepare('SELECT id_hash FROM sessions WHERE user_id = ?').all(userId) as {
+      id_hash: string;
+    }[];
+    const ended = rows.map((r) => r.id_hash).filter((h) => h !== exceptHash);
+    for (const h of ended) this.deleteByHash(h);
+    return ended;
+  }
+
   purgeExpired(): void {
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString());
   }

@@ -1,9 +1,15 @@
 import { LitElement, css, html, nothing, svg } from 'lit';
 import { ref } from 'lit/directives/ref.js';
-import { formatGlucose, type GlucoseReading, type GlucoseUnit } from '@nsc/contracts/client';
+import {
+  formatGlucose,
+  type GlucoseReading,
+  type GlucoseUnit,
+  type Treatment,
+} from '@nsc/contracts/client';
 import {
   classify,
   describeReading,
+  describeTreatment,
   formatDateTime,
   formatTime,
   RANGE_LABEL,
@@ -13,15 +19,27 @@ import { shared } from '../styles/shared.ts';
 
 const PAD = { top: 12, right: 12, bottom: 28, left: 44 };
 const HEIGHT = 280;
+/** Readings further than this from a treatment are not used to place its marker. */
+const MARKER_SNAP_MS = 15 * 60_000;
+/** Above this many visible treatments the amount labels are left out to avoid clutter. */
+const MAX_LABELLED_TREATMENTS = 40;
+/** A treatment belongs to a reading in the tooltip when within half a sensor interval or so. */
+const TOOLTIP_TREATMENT_WINDOW_MS = 7.5 * 60_000;
 
 /**
  * Accessible glucose scatter plot in plain SVG. Readings are drawn as dots, never joined
  * across gaps, so missing data stays visible. Keyboard: focus the chart, then use the arrow
  * keys, Home and End. A data table alternative is available.
+ *
+ * Treatments (read-only, from Nightscout) are drawn in the plot at the glucose level of their
+ * time, like Nightscout does: carbs as an upward triangle below the curve, insulin as a
+ * downward triangle above it, each with its amount. Other events (temp basals, notes) are
+ * not shown.
  */
 export class GlucoseChart extends LitElement {
   static override properties = {
     readings: { attribute: false },
+    treatments: { attribute: false },
     unit: {},
     thresholds: { attribute: false },
     fromMs: { type: Number },
@@ -33,6 +51,7 @@ export class GlucoseChart extends LitElement {
     showTable: { state: true },
   };
   declare readings: GlucoseReading[];
+  declare treatments: Treatment[];
   declare unit: GlucoseUnit;
   declare thresholds: Thresholds;
   declare fromMs: number;
@@ -63,6 +82,31 @@ export class GlucoseChart extends LitElement {
         width: 100%;
         height: ${HEIGHT}px;
         touch-action: pan-y;
+      }
+      .tr-guide {
+        stroke: var(--dim-fg-color);
+        stroke-width: 1;
+        stroke-dasharray: 1 3;
+        opacity: 0.6;
+      }
+      .tr-label {
+        font-size: 11px;
+        font-weight: 700;
+        font-family: var(--font-family);
+        paint-order: stroke;
+        stroke: var(--card-bg-color);
+        stroke-width: 3px;
+        stroke-linejoin: round;
+      }
+      .tr-mark path {
+        stroke: var(--card-bg-color);
+        stroke-width: 1;
+      }
+      .tr-carbs {
+        fill: var(--treatment-carbs);
+      }
+      .tr-insulin {
+        fill: var(--treatment-insulin);
       }
       .axis text {
         fill: var(--dim-fg-color);
@@ -178,6 +222,28 @@ export class GlucoseChart extends LitElement {
       .lg-urgent-high {
         --c: var(--range-urgent-high);
       }
+      .legend .lg-carbs::before,
+      .legend .lg-insulin::before {
+        border-radius: 0;
+        width: 10px;
+        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      }
+      .legend .lg-insulin::before {
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+      }
+      .lg-carbs {
+        --c: var(--treatment-carbs);
+      }
+      .lg-insulin {
+        --c: var(--treatment-insulin);
+      }
+      .treatments-table {
+        margin-top: 16px;
+      }
+      .tooltip .treatment {
+        display: block;
+        font-size: 0.8rem;
+      }
       .table-wrap {
         max-height: 320px;
         overflow: auto;
@@ -206,6 +272,7 @@ export class GlucoseChart extends LitElement {
   constructor() {
     super();
     this.readings = [];
+    this.treatments = [];
     this.unit = 'mmol/L';
     this.thresholds = DEFAULT_THRESHOLDS;
     this.fromMs = Date.now() - 6 * 3600_000;
@@ -233,6 +300,15 @@ export class GlucoseChart extends LitElement {
     });
   }
 
+  private get visibleTreatments(): Treatment[] {
+    return this.treatments.filter((tr) => {
+      // Only carbs and insulin are charted (older data may still hold other events).
+      if (tr.carbsGrams === undefined && tr.insulinUnits === undefined) return false;
+      const t = Date.parse(tr.timestamp);
+      return t >= this.fromMs && t <= this.toMs;
+    });
+  }
+
   private scales(points: GlucoseReading[]) {
     const max = Math.max(this.thresholds.urgentHigh + 30, ...points.map((p) => p.valueMgDl + 15));
     const min = Math.min(40, ...points.map((p) => p.valueMgDl - 10));
@@ -246,19 +322,17 @@ export class GlucoseChart extends LitElement {
   private timeTicks(): number[] {
     const span = this.toMs - this.fromMs;
     const hour = 3600_000;
+    // Smallest "nice" step that keeps labels at least ~70 px apart at the current width.
+    const innerW = Math.max(10, this.width - PAD.left - PAD.right);
+    const minStep = (span / innerW) * 70;
     const step =
-      span <= 6 * hour
-        ? hour
-        : span <= 12 * hour
-          ? 2 * hour
-          : span <= 24 * hour
-            ? 3 * hour
-            : span <= 72 * hour
-              ? 12 * hour
-              : 24 * hour;
+      [1, 2, 3, 4, 6, 12, 24, 48, 72, 168].map((h) => h * hour).find((st) => st >= minStep) ??
+      168 * hour;
     const start = new Date(this.fromMs);
     start.setMinutes(0, 0, 0);
+    // Align to round local hours (e.g. every 3 h at 00, 03, 06 …).
     if (step >= 24 * hour) start.setHours(0);
+    else start.setHours(Math.floor(start.getHours() / (step / hour)) * (step / hour));
     const ticks: number[] = [];
     for (let t = start.getTime(); t <= this.toMs; t += step) {
       if (t >= this.fromMs) ticks.push(t);
@@ -304,13 +378,87 @@ export class GlucoseChart extends LitElement {
     this.selected = Math.max(0, Math.min(count - 1, next));
   }
 
+  /** Glucose level at a moment, interpolated between the surrounding readings. */
+  private levelAt(ms: number, points: GlucoseReading[]): number | null {
+    let before: GlucoseReading | undefined;
+    let after: GlucoseReading | undefined;
+    for (const p of points) {
+      const t = Date.parse(p.timestamp);
+      if (t <= ms) before = p;
+      else {
+        after = p;
+        break;
+      }
+    }
+    const tb = before ? Date.parse(before.timestamp) : -Infinity;
+    const ta = after ? Date.parse(after.timestamp) : Infinity;
+    if (before && after && ms - tb <= MARKER_SNAP_MS && ta - ms <= MARKER_SNAP_MS && ta > tb) {
+      return before.valueMgDl + ((after.valueMgDl - before.valueMgDl) * (ms - tb)) / (ta - tb);
+    }
+    if (before && ms - tb <= MARKER_SNAP_MS) return before.valueMgDl;
+    if (after && ta - ms <= MARKER_SNAP_MS) return after.valueMgDl;
+    return null;
+  }
+
+  private renderTreatments(
+    treatments: Treatment[],
+    points: GlucoseReading[],
+    x: (ms: number) => number,
+    y: (mg: number) => number,
+  ) {
+    const top = PAD.top + 8;
+    const bottom = HEIGHT - PAD.bottom - 8;
+    const clampY = (v: number) => Math.min(bottom, Math.max(top, v));
+    const labelled = treatments.length <= MAX_LABELLED_TREATMENTS;
+    const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+    const tri = (cx: number, cy: number, up: boolean) =>
+      up
+        ? `M${cx - 6},${cy + 5} L${cx + 6},${cy + 5} L${cx},${cy - 6} Z`
+        : `M${cx - 6},${cy - 5} L${cx + 6},${cy - 5} L${cx},${cy + 6} Z`;
+    return svg`<g class="treatments">
+      ${treatments.map((tr) => {
+        const ms = Date.parse(tr.timestamp);
+        const cx = x(ms);
+        const level = this.levelAt(ms, points);
+        // Without nearby readings, place the marker in the middle of the target range.
+        const cy = y(level ?? (this.thresholds.low + this.thresholds.high) / 2);
+        const marks = [];
+        if (tr.carbsGrams !== undefined) {
+          const my = clampY(cy + 16);
+          marks.push(svg`<path class="tr-carbs" d=${tri(cx, my, true)}></path>`);
+          if (labelled)
+            marks.push(
+              svg`<text class="tr-label tr-carbs" x=${cx} y=${Math.min(my + 19, HEIGHT - PAD.bottom - 2)} text-anchor="middle">${fmt.format(tr.carbsGrams)} g</text>`,
+            );
+        }
+        if (tr.insulinUnits !== undefined) {
+          const my = clampY(cy - 16);
+          marks.push(svg`<path class="tr-insulin" d=${tri(cx, my, false)}></path>`);
+          if (labelled)
+            marks.push(
+              svg`<text class="tr-label tr-insulin" x=${cx} y=${Math.max(my - 10, PAD.top + 9)} text-anchor="middle">${fmt.format(tr.insulinUnits)} U</text>`,
+            );
+        }
+        return svg`<g class="tr-mark"><title>${formatDateTime(tr.timestamp)}: ${describeTreatment(tr)}</title><line class="tr-guide" x1=${cx} x2=${cx} y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>${marks}</g>`;
+      })}
+    </g>`;
+  }
+
   override render() {
     const points = this.visible;
+    const treatments = this.visibleTreatments;
+    const hasTreatments = treatments.length > 0;
+    const totalH = HEIGHT;
     if (this.selected !== null && this.selected >= points.length) this.selected = null;
     const legend = html`<div class="legend" aria-hidden="true">
       ${(['urgent-low', 'low', 'in-range', 'high', 'urgent-high'] as const).map(
         (c) => html`<span class="lg-${c}">${RANGE_LABEL[c].text}</span>`,
       )}
+      ${
+        hasTreatments
+          ? html`<span class="lg-carbs">Carbs</span><span class="lg-insulin">Insulin</span>`
+          : nothing
+      }
     </div>`;
 
     if (points.length === 0) {
@@ -327,7 +475,16 @@ export class GlucoseChart extends LitElement {
     const t = this.thresholds;
     const sel = this.selected !== null ? points[this.selected] : undefined;
     const values = points.map((p) => p.valueMgDl);
-    const summary = `${this.label}. ${points.length} readings from ${formatDateTime(points[0]!.timestamp)} to ${formatDateTime(points.at(-1)!.timestamp)}. Lowest ${formatGlucose(Math.min(...values), this.unit)}, highest ${formatGlucose(Math.max(...values), this.unit)} ${this.unit}. Use the arrow keys to explore readings.`;
+    const treatmentSummary = hasTreatments
+      ? ` ${treatments.length} treatment${treatments.length === 1 ? '' : 's'} recorded; see the table for details.`
+      : '';
+    const summary = `${this.label}. ${points.length} readings from ${formatDateTime(points[0]!.timestamp)} to ${formatDateTime(points.at(-1)!.timestamp)}. Lowest ${formatGlucose(Math.min(...values), this.unit)}, highest ${formatGlucose(Math.max(...values), this.unit)} ${this.unit}.${treatmentSummary} Use the arrow keys to explore readings.`;
+    const selMs = sel ? Date.parse(sel.timestamp) : 0;
+    const selTreatments = sel
+      ? treatments.filter(
+          (tr) => Math.abs(Date.parse(tr.timestamp) - selMs) <= TOOLTIP_TREATMENT_WINDOW_MS,
+        )
+      : [];
     const thresholdLines = [
       { v: t.urgentLow, cls: 't-urgent' },
       { v: t.low, cls: 't-target' },
@@ -338,7 +495,7 @@ export class GlucoseChart extends LitElement {
     return html`
       <div class="plot">
         <svg
-          viewBox="0 0 ${this.width} ${HEIGHT}"
+          viewBox="0 0 ${this.width} ${totalH}"
           preserveAspectRatio="none"
           role="img"
           tabindex="0"
@@ -361,7 +518,7 @@ export class GlucoseChart extends LitElement {
               (
                 tick,
               ) => svg`<line class="grid" x1=${x(tick)} x2=${x(tick)} y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
-                <text x=${x(tick)} y=${HEIGHT - 8} text-anchor="middle">${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text>`,
+                <text x=${x(tick)} y=${totalH - 8} text-anchor="middle">${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text>`,
             )}
             ${thresholdLines.map(
               (
@@ -386,6 +543,7 @@ export class GlucoseChart extends LitElement {
                 svg`<circle class="${classify(p.valueMgDl, t)} ${i === this.selected ? 'selected' : ''}" cx=${x(Date.parse(p.timestamp))} cy=${y(p.valueMgDl)} r=${i === this.selected ? 5.5 : points.length > 600 ? 2.2 : 3.5}></circle>`,
             )}
           </g>
+          ${hasTreatments ? this.renderTreatments(treatments, points, x, y) : nothing}
         </svg>
         ${
           sel
@@ -403,6 +561,12 @@ export class GlucoseChart extends LitElement {
                 <strong class="numeric">${formatGlucose(sel.valueMgDl, this.unit)}</strong>
                 ${this.unit} · ${RANGE_LABEL[classify(sel.valueMgDl, t)].text} ·
                 ${formatDateTime(sel.timestamp)}
+                ${selTreatments.map(
+                  (tr) =>
+                    html`<span class="treatment"
+                      >${formatTime(tr.timestamp)} · ${describeTreatment(tr)}</span
+                    >`,
+                )}
                 <span class="visually-hidden">${describeReading(sel, this.unit, t)}</span>
               </div>`
             : nothing
@@ -445,6 +609,34 @@ export class GlucoseChart extends LitElement {
                   )}
                 </tbody>
               </table>
+              ${
+                hasTreatments
+                  ? html`<table class="treatments-table">
+                      <caption class="visually-hidden">
+                        Treatments
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Time</th>
+                          <th scope="col">Treatment</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${[...treatments].reverse().map(
+                          (tr) =>
+                            html`<tr>
+                              <td>
+                                <time datetime=${tr.timestamp}
+                                  >${formatDateTime(tr.timestamp)}</time
+                                >
+                              </td>
+                              <td>${describeTreatment(tr)}</td>
+                            </tr>`,
+                        )}
+                      </tbody>
+                    </table>`
+                  : nothing
+              }
             </div>`
           : nothing
       }

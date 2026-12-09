@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { formatGlucose, mmolToMgDl, type GlucoseUnit } from '@nsc/contracts/client';
+import { api, ApiError } from '../services/api.ts';
 import { PreferencesController, StoreController } from '../state/controllers.ts';
 import {
   ACCENTS,
@@ -15,8 +16,16 @@ import '../components/connection-settings.ts';
 export class SettingsPage extends LitElement {
   private store = new StoreController(this);
   private prefs = new PreferencesController(this);
-  static override properties = { thresholdError: { state: true } };
+  static override properties = {
+    thresholdError: { state: true },
+    pwError: { state: true },
+    pwDone: { state: true },
+    pwBusy: { state: true },
+  };
   declare thresholdError: string | null;
+  declare pwError: string | null;
+  declare pwDone: boolean;
+  declare pwBusy: boolean;
 
   static override styles = [
     shared,
@@ -86,12 +95,134 @@ export class SettingsPage extends LitElement {
       .row select {
         width: auto;
       }
+      /* AdwPreferencesGroup header: title with a description below it. */
+      .group-header {
+        display: grid;
+        gap: 2px;
+      }
+      .group-header p {
+        margin: 0;
+      }
+      /* AdwPasswordEntryRow: the title sits in the row and moves up once there is text. */
+      .boxed-list > li.entry-row {
+        position: relative;
+        display: block;
+        padding: 0;
+      }
+      .entry-row input {
+        display: block;
+        width: 100%;
+        min-height: 58px;
+        padding: 26px 14px 8px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
+      .entry-row input:focus-visible {
+        box-shadow: none;
+      }
+      .entry-row label {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+        transition:
+          top 0.15s ease,
+          font-size 0.15s ease;
+      }
+      .entry-row input:focus + label,
+      .entry-row input:not(:placeholder-shown) + label {
+        top: 17px;
+        font-size: 0.8rem;
+        color: var(--dim-fg-color);
+      }
+      .entry-row input:focus + label {
+        color: var(--accent-bg-color);
+      }
+      .boxed-list > li.entry-row:focus-within {
+        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-bg-color) 60%, transparent);
+      }
+      .boxed-list > li.entry-row:first-child:focus-within {
+        border-radius: var(--radius-card) var(--radius-card) 0 0;
+      }
+      .boxed-list > li.entry-row:last-child:focus-within {
+        border-radius: 0 0 var(--radius-card) var(--radius-card);
+      }
+      .group-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
     `,
   ];
 
   constructor() {
     super();
     this.thresholdError = null;
+    this.pwError = null;
+    this.pwDone = false;
+    this.pwBusy = false;
+  }
+
+  private async changePassword(e: SubmitEvent) {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const data = new FormData(form);
+    const currentPassword = String(data.get('current') ?? '');
+    const newPassword = String(data.get('new') ?? '');
+    const repeat = String(data.get('repeat') ?? '');
+    this.pwDone = false;
+    if (!currentPassword) {
+      this.pwError = 'Enter your current password.';
+      return;
+    }
+    if (newPassword.length < 12) {
+      this.pwError = 'The new password must be at least 12 characters.';
+      return;
+    }
+    if (newPassword !== repeat) {
+      this.pwError = 'The new passwords do not match.';
+      return;
+    }
+    this.pwBusy = true;
+    this.pwError = null;
+    try {
+      await api.changePassword({ currentPassword, newPassword });
+      form.reset();
+      this.pwDone = true;
+    } catch (err) {
+      this.pwError =
+        err instanceof ApiError && err.status === 403
+          ? 'The current password is not correct.'
+          : err instanceof ApiError
+            ? err.message
+            : 'Could not change the password.';
+    } finally {
+      this.pwBusy = false;
+    }
+  }
+
+  private switchRow(
+    id: string,
+    title: string,
+    subtitle: string,
+    checked: boolean,
+    set: (v: boolean) => void,
+  ) {
+    return html`<li>
+      <span class="row-title"
+        ><span id="${id}-l">${title}</span
+        ><span class="subtitle" id="${id}-d">${subtitle}</span></span
+      >
+      <button
+        class="switch"
+        role="switch"
+        aria-checked=${checked}
+        aria-labelledby="${id}-l"
+        aria-describedby="${id}-d"
+        @click=${() => set(!checked)}
+      ></button>
+    </li>`;
   }
 
   private setThreshold(key: keyof Thresholds, raw: string, unit: GlucoseUnit) {
@@ -211,6 +342,96 @@ export class SettingsPage extends LitElement {
             </button>
           </div>
         </div>
+      </section>
+
+      <section class="stack" aria-labelledby="data-h">
+        <h2 id="data-h" class="title-4">Data</h2>
+        <ul class="boxed-list">
+          ${this.switchRow(
+            'sw-treatments',
+            'Show treatments',
+            'Carbs and insulin from Nightscout, shown as markers in the charts. Read-only.',
+            p.showTreatments,
+            (v) => preferences.update({ showTreatments: v }),
+          )}
+          ${this.switchRow(
+            'sw-offline',
+            'Keep last data on this device',
+            'Lets you view the most recent data, clearly marked with its age, when the server cannot be reached. Removed when you sign out.',
+            p.keepOfflineCopy,
+            (v) => preferences.update({ keepOfflineCopy: v }),
+          )}
+        </ul>
+      </section>
+
+      <section class="stack" aria-labelledby="account-h">
+        <div class="group-header">
+          <h2 id="account-h" class="title-4">Account</h2>
+          <p class="caption dim" id="account-d">
+            Change the password of ${this.store.value.session?.user?.username ?? 'this account'}.
+            The new password needs at least 12 characters. Your other sessions are signed out.
+          </p>
+        </div>
+        <form class="stack" @submit=${this.changePassword} novalidate>
+          <input
+            type="text"
+            name="username"
+            autocomplete="username"
+            .value=${this.store.value.session?.user?.username ?? ''}
+            hidden
+          />
+          <ul class="boxed-list" aria-label="Change password">
+            <li class="entry-row">
+              <input
+                id="pw-current"
+                name="current"
+                type="password"
+                autocomplete="current-password"
+                placeholder=" "
+                required
+              />
+              <label for="pw-current">Current password</label>
+            </li>
+            <li class="entry-row">
+              <input
+                id="pw-new"
+                name="new"
+                type="password"
+                autocomplete="new-password"
+                placeholder=" "
+                required
+                minlength="12"
+                aria-describedby="account-d"
+              />
+              <label for="pw-new">New password</label>
+            </li>
+            <li class="entry-row">
+              <input
+                id="pw-repeat"
+                name="repeat"
+                type="password"
+                autocomplete="new-password"
+                placeholder=" "
+                required
+              />
+              <label for="pw-repeat">Repeat new password</label>
+            </li>
+          </ul>
+          ${this.pwError ? html`<p class="error-text" role="alert">${this.pwError}</p>` : nothing}
+          ${
+            this.pwDone
+              ? html`<div class="banner success" role="status">
+                  <span class="icon" aria-hidden="true">✓</span>
+                  <span>Password changed. Other sessions were signed out.</span>
+                </div>`
+              : nothing
+          }
+          <div class="group-actions">
+            <button class="suggested" type="submit" ?disabled=${this.pwBusy}>
+              Change password
+            </button>
+          </div>
+        </form>
       </section>
 
       <section class="stack" aria-labelledby="about-h">

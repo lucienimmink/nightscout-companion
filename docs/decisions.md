@@ -76,6 +76,63 @@ statistics charts are needed in a later phase.
 - The delta is shown only when a reading exists 4–6 minutes before the current one. Otherwise no
   delta is shown, rather than one computed over a gap.
 
+## Treatments overlay
+
+- Read-only, from `api/v1/treatments.json`, normalised like entries: implausible amounts
+  (carbs > 500 g, insulin > 100 U, ≤ 0) are dropped rather than clamped, text is shortened and
+  shown as plain text only.
+- Fetched after a successful glucose poll, at most once a minute, for the dashboard window.
+  Treatments are best effort: a failure (often a missing `api:treatments:read` permission) sets
+  `treatmentsError` and is shown as a notice, but never changes the glucose sync state or
+  backoff.
+- `treatments.updated` is only sent when the list actually changed.
+- Drawn in the plot at the glucose level of their time (interpolated between readings within
+  15 minutes; otherwise mid-target), like Nightscout: carbs ▲ just below the curve, insulin ▼
+  just above it, each with its amount and a faint vertical guide. Temp basals and other events
+  without carbs or insulin are dropped during normalisation. They are offset
+  from the curve so they don't hide readings. Shape as well as color tells them apart. With more
+  than 40 in view the amount labels are left out; the tooltip and table view list them all.
+
+## Statistics
+
+- Computed in the browser from the readings of the selected history period
+  (`apps/web/src/lib/stats.ts`), so they always match what the chart shows.
+- Time in range is the share of _readings_ per range, not time-weighted. With regular CGM
+  intervals both are equivalent, and it is easier to explain. A value exactly on a threshold
+  counts as the less extreme range, consistent with the chart colors.
+- Standard deviation is the sample SD (n − 1); CV = SD ÷ mean.
+- Coverage = readings ÷ expected readings, where the interval is the median gap between readings
+  (clamped to 1–15 min). Below 70 % (the consensus minimum) a warning is shown.
+- Percentages are rounded with the largest-remainder method so they add up to 100.
+- No GMI / estimated HbA1c: it invites clinical interpretation the app should not suggest.
+- The formulas are shown in the UI under "How is this calculated?".
+- The dashboard donut uses the same `computeStats` over the selected chart period, so its
+  numbers always match the history card for the same span. Its list repeats every percentage
+  as text; the donut alone never carries the information.
+
+## PWA and offline copy
+
+- The service worker (`apps/web/public/sw.js`, hand-written, no build plugin) caches only the
+  app shell: network-first for navigations with the cached shell as fallback, cache-first for
+  hashed `/assets/`, stale-while-revalidate for icons and the manifest. Old assets are pruned
+  when a new `index.html` is seen. It never handles `/api/`, so medical data never sits in the
+  Cache Storage and SSE is never intercepted.
+- The last dashboard is stored by the app itself in `localStorage` (`nsc.offline-copy.v1`),
+  opt-out in Settings. It is only used when the session request fails with a network error,
+  and the UI then shows a banner with the save time and age; live sync status is hidden so
+  nothing suggests the data is current. The copy is removed on sign-out, when the server reports
+  no valid session, and when the setting is turned off. Coming back online reconnects
+  automatically.
+- Registered only in production builds, so Vite's dev server is unaffected.
+
+## Password reset
+
+- Change in the UI requires the current password and ends all other sessions of that user.
+- Reset via `node server/dist/cli.js reset-password <user>` inside the container instead of an
+  environment variable: an env-based reset would stay active until someone removes it, and would
+  put a password in the container configuration. The CLI prints a random password once and needs
+  no encryption key.
+
 ## Other choices
 
 - **Node.js 26 LTS** with built-in `node:sqlite`: no native module to compile on Alpine or ARM

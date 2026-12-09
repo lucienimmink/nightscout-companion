@@ -20,6 +20,20 @@ export const GlucoseReadingSchema = z.object({
 });
 export type GlucoseReading = z.infer<typeof GlucoseReadingSchema>;
 
+/**
+ * A Nightscout treatment, read-only. Only fields we can present faithfully are kept;
+ * carbs and insulin are absent unless the source has a positive number.
+ */
+export const TreatmentSchema = z.object({
+  id: z.string().min(1),
+  timestamp: z.iso.datetime(),
+  eventType: z.string().max(60).optional(),
+  carbsGrams: z.number().positive().optional(),
+  insulinUnits: z.number().positive().optional(),
+  notes: z.string().max(280).optional(),
+});
+export type Treatment = z.infer<typeof TreatmentSchema>;
+
 export const ConnectionStateSchema = z.enum(['connected', 'degraded', 'disconnected']);
 export type ConnectionState = z.infer<typeof ConnectionStateSchema>;
 
@@ -32,6 +46,8 @@ export const GlucoseSnapshotSchema = z.object({
   /** True when the latest reading is older than the configured stale threshold, or absent. */
   stale: z.boolean(),
   staleAfterSeconds: z.number().int().positive(),
+  /** Treatments of the same 24 h window; empty when unavailable (see sync.treatmentsError). */
+  treatments: z.array(TreatmentSchema),
 });
 export type GlucoseSnapshot = z.infer<typeof GlucoseSnapshotSchema>;
 
@@ -49,6 +65,8 @@ export const SyncStatusSchema = z.object({
     })
     .nullable(),
   pollIntervalSeconds: z.number().int().positive(),
+  /** Treatments failing (e.g. missing permission) never affects glucose data. */
+  treatmentsError: z.object({ code: z.string(), message: z.string() }).nullable(),
 });
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 
@@ -67,8 +85,9 @@ export const HistoryQuerySchema = z
   .refine((q) => Date.parse(q.from) < Date.parse(q.to), {
     message: '`from` must be before `to`',
   })
-  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 14 * 24 * 3600 * 1000, {
-    message: 'Range may not exceed 14 days',
+  // 14 local days plus slack for daylight saving changes.
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 15 * 24 * 3600 * 1000, {
+    message: 'Range may not exceed 15 days',
   });
 export type HistoryQuery = z.infer<typeof HistoryQuerySchema>;
 
@@ -78,6 +97,9 @@ export const HistoryResponseSchema = z.object({
   readings: z.array(GlucoseReadingSchema),
   /** True when the upstream hit the max number of readings and the range may be incomplete. */
   truncated: z.boolean(),
+  treatments: z.array(TreatmentSchema),
+  /** Why treatments could not be loaded for this range, or null. */
+  treatmentsError: z.string().nullable(),
 });
 export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;
 

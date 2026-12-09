@@ -130,6 +130,60 @@ describe('SyncService', () => {
     expect(sync.getSyncStatus().lastError?.code).toBe('timeout');
   });
 
+  it('loads treatments with the glucose poll and re-reads them at most once a minute', async () => {
+    mock.entries = syntheticEntries(5, clock - 60_000);
+    mock.treatments = [
+      {
+        _id: 't1',
+        created_at: new Date(clock - 3600_000).toISOString(),
+        eventType: 'Meal Bolus',
+        carbs: 30,
+        insulin: 3,
+      },
+    ];
+    setup();
+    sync.reload();
+    const emitted: unknown[] = [];
+    sync.on('treatments', (t) => emitted.push(t));
+    await sync.pollNow();
+    expect(sync.getSnapshot().treatments).toMatchObject([
+      { id: 't1', carbsGrams: 30, insulinUnits: 3 },
+    ]);
+    expect(emitted).toHaveLength(1);
+
+    mock.treatments.push({
+      _id: 't2',
+      created_at: new Date(clock - 60_000).toISOString(),
+      carbs: 12,
+    });
+    await sync.pollNow();
+    expect(sync.getSnapshot().treatments).toHaveLength(1); // within the refresh interval
+    clock += 61_000;
+    await sync.pollNow();
+    expect(sync.getSnapshot().treatments.map((t) => t.id)).toEqual(['t1', 't2']);
+    expect(emitted).toHaveLength(2);
+
+    // Deleted upstream: gone after the next refresh.
+    mock.treatments = mock.treatments.filter((t) => t._id !== 't1');
+    clock += 61_000;
+    await sync.pollNow();
+    expect(sync.getSnapshot().treatments.map((t) => t.id)).toEqual(['t2']);
+  });
+
+  it('keeps glucose connected when treatments are not permitted', async () => {
+    mock.entries = syntheticEntries(5, clock - 60_000);
+    mock.treatmentsMode = 'denied';
+    setup();
+    sync.reload();
+    await sync.pollNow();
+    const status = sync.getSyncStatus();
+    expect(status.state).toBe('connected');
+    expect(status.lastError).toBeNull();
+    expect(status.treatmentsError?.code).toBe('unauthorized');
+    expect(sync.getSnapshot().history).toHaveLength(5);
+    expect(sync.getSnapshot().treatments).toEqual([]);
+  });
+
   it('clears the cache and emits resync when the connection changes', async () => {
     mock.entries = syntheticEntries(5, clock - 60_000);
     const { repo } = setup();

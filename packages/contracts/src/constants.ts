@@ -8,6 +8,7 @@ export const SSE_EVENTS = {
   connectionStatus: 'connection.status',
   heartbeat: 'heartbeat',
   resyncRequired: 'resync.required',
+  treatmentsUpdated: 'treatments.updated',
 } as const;
 
 /** Nightscout trend arrows that carry an actual trend meaning. */

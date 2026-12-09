@@ -1,5 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { LoginRequestSchema, SessionResponseSchema, SetupRequestSchema } from '@nsc/contracts';
+import {
+  ChangePasswordRequestSchema,
+  LoginRequestSchema,
+  SessionResponseSchema,
+  SetupRequestSchema,
+} from '@nsc/contracts';
 import { DUMMY_HASH_PROMISE, hashPassword, verifyPassword } from '../auth/passwords.ts';
 import { SESSION_COOKIE } from '../auth/sessions.ts';
 import { AppError } from '../errors.ts';
@@ -64,6 +69,32 @@ export async function sessionRoutes(app: FastifyInstance, { s }: { s: Services }
     }
     if (req.session) s.sessions.deleteByHash(req.session.idHash);
     return startSession(req, res, user.id);
+  });
+
+  /** Changes the own password and signs out all other sessions of this user. */
+  app.post('/api/v1/session/password', { config: authRateLimit }, async (req, res) => {
+    const { session, user } = requireSession(req);
+    requireCsrf(req, session);
+    const body = parse(ChangePasswordRequestSchema, req.body);
+    if (!(await verifyPassword(body.currentPassword, user.passwordHash))) {
+      throw new AppError(403, 'invalid_credentials', 'The current password is not correct', [
+        { path: 'currentPassword', message: 'Not correct' },
+      ]);
+    }
+    if (body.currentPassword === body.newPassword) {
+      throw new AppError(
+        400,
+        'validation_error',
+        'Choose a password different from the current one',
+        [{ path: 'newPassword', message: 'Same as the current password' }],
+      );
+    }
+    s.users.updatePassword(user.id, await hashPassword(body.newPassword));
+    for (const hash of s.sessions.deleteForUser(user.id, session.idHash)) {
+      s.broadcaster.closeSession(hash);
+    }
+    req.log.info({ username: user.username }, 'password changed; other sessions ended');
+    return noContent(res);
   });
 
   app.post('/api/v1/session/logout', async (req, res) => {

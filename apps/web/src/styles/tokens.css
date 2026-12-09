@@ -41,6 +41,9 @@
   --range-in: #26a269;
   --range-high: #c88800;
   --range-urgent-high: #a51d2d;
+  /* Treatments: GNOME palette hues that are not used for glucose ranges. */
+  --treatment-carbs: #865e3c;
+  --treatment-insulin: #813d9c;
   --target-band: rgb(38 162 105 / 10%);
 
   --radius-card: 12px;
@@ -106,6 +109,8 @@
     --range-in: #57e389;
     --range-high: #f8e45c;
     --range-urgent-high: #ff7b9c;
+    --treatment-carbs: #cdab8f;
+    --treatment-insulin: #dc8add;
     --target-band: rgb(87 227 137 / 9%);
   }
 }
@@ -135,6 +140,8 @@
   --range-in: #57e389;
   --range-high: #f8e45c;
   --range-urgent-high: #ff7b9c;
+  --treatment-carbs: #cdab8f;
+  --treatment-insulin: #dc8add;
   --target-band: rgb(87 227 137 / 9%);
 }
 

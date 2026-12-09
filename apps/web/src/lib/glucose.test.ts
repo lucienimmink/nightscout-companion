@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, documentTitle, formatAge, isStale } from './glucose.ts';
+import { classify, describeTreatment, documentTitle, formatAge, isStale } from './glucose.ts';
 
 const T = { urgentLow: 54, low: 70, high: 180, urgentHigh: 250 };
 
@@ -49,6 +49,7 @@ describe('documentTitle', () => {
       ...(direction ? { direction } : {}),
     },
     history: [],
+    treatments: [],
     fetchedAt: null,
     latestReadingAt: new Date(now - minutesAgo * 60_000).toISOString(),
     connectionStatus: 'connected' as const,
@@ -74,5 +75,25 @@ describe('documentTitle', () => {
   });
   it('falls back to the app title without data', () => {
     expect(documentTitle(null, 'mmol/L', now)).toBe('Nightscout Companion');
+  });
+});
+
+describe('describeTreatment', () => {
+  const base = { id: 'x', timestamp: '2026-01-01T00:00:00.000Z' };
+  it('combines type, amounts and notes', () => {
+    expect(
+      describeTreatment({
+        ...base,
+        eventType: 'Meal Bolus',
+        carbsGrams: 45,
+        insulinUnits: 4.5,
+        notes: 'pasta',
+      }),
+    ).toBe('Meal Bolus: 45 g carbs, 4.5 U insulin (pasta)');
+  });
+  it('handles partial entries', () => {
+    expect(describeTreatment({ ...base, carbsGrams: 12 })).toBe('12 g carbs');
+    expect(describeTreatment({ ...base, notes: 'walk' })).toBe('walk');
+    expect(describeTreatment({ ...base, eventType: 'Site Change' })).toBe('Site Change');
   });
 });

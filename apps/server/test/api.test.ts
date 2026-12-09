@@ -374,7 +374,8 @@ describe('glucose data', () => {
     });
     expect(old.statusCode).toBe(200);
     expect(old.json().readings).toEqual([]);
-    expect(mock.requests.length).toBe(before + 1);
+    const sgvRequests = mock.requests.slice(before).filter((r) => r.path.endsWith('sgv.json'));
+    expect(sgvRequests).toHaveLength(1);
   });
 
   it('validates history ranges', async () => {
@@ -390,6 +391,120 @@ describe('glucose data', () => {
       });
       expect(res.statusCode, q).toBe(400);
     }
+  });
+});
+
+describe('password change', () => {
+  it('requires the current password, ends other sessions and keeps this one', async () => {
+    const first = await setupAdmin();
+    const otherLogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username: 'admin', password: PASSWORD },
+    });
+    const other = `nsc_session=${otherLogin.cookies[0]!.value}`;
+
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/password',
+      headers: as(first),
+      payload: { currentPassword: 'not-it', newPassword: 'another-long-password' },
+    });
+    expect(wrong.statusCode).toBe(403);
+
+    const short = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/password',
+      headers: as(first),
+      payload: { currentPassword: PASSWORD, newPassword: 'short' },
+    });
+    expect(short.statusCode).toBe(400);
+
+    const noCsrf = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/password',
+      headers: { cookie: first.cookie },
+      payload: { currentPassword: PASSWORD, newPassword: 'another-long-password' },
+    });
+    expect(noCsrf.statusCode).toBe(403);
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/password',
+      headers: as(first),
+      payload: { currentPassword: PASSWORD, newPassword: 'another-long-password' },
+    });
+    expect(ok.statusCode).toBe(204);
+    expect(
+      (await app.inject({ url: '/api/v1/connections', headers: { cookie: first.cookie } }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await app.inject({ url: '/api/v1/connections', headers: { cookie: other } })).statusCode,
+    ).toBe(401);
+
+    const oldLogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username: 'admin', password: PASSWORD },
+    });
+    expect(oldLogin.statusCode).toBe(401);
+    const newLogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username: 'admin', password: 'another-long-password' },
+    });
+    expect(newLogin.statusCode).toBe(200);
+  });
+});
+
+describe('treatments', () => {
+  it('are part of the dashboard and of history', async () => {
+    const auth = await setupAdmin();
+    const now = Date.now();
+    mock.treatments = [
+      {
+        _id: 'meal1',
+        created_at: new Date(now - 2 * 3600_000).toISOString(),
+        eventType: 'Meal Bolus',
+        carbs: 40,
+        insulin: 4,
+      },
+      {
+        _id: 'old1',
+        created_at: new Date(now - 3 * 86400_000).toISOString(),
+        eventType: 'Carb Correction',
+        carbs: 15,
+      },
+      {
+        _id: 'basal1',
+        created_at: new Date(now - 2 * 86400_000).toISOString(),
+        eventType: 'Temp Basal',
+        duration: 30,
+        absolute: 0.5,
+      },
+    ];
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/connections',
+      headers: as(auth),
+      payload: { name: 'Mock', baseUrl: mock.url, authType: 'none' },
+    });
+    await services.sync.pollNow();
+    const dash = (
+      await app.inject({ url: '/api/v1/dashboard', headers: { cookie: auth.cookie } })
+    ).json();
+    expect(dash.snapshot.treatments).toMatchObject([
+      { id: 'meal1', carbsGrams: 40, insulinUnits: 4 },
+    ]);
+    expect(dash.sync.treatmentsError).toBeNull();
+
+    const hist = await app.inject({
+      url: `/api/v1/glucose/history?from=${new Date(now - 4 * 86400_000).toISOString()}&to=${new Date(now).toISOString()}`,
+      headers: { cookie: auth.cookie },
+    });
+    expect(hist.json().treatments.map((t: { id: string }) => t.id)).toEqual(['old1', 'meal1']);
+    expect(hist.json().treatmentsError).toBeNull();
   });
 });
 

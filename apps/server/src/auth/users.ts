@@ -45,6 +45,19 @@ export class UserRepository {
     return row && toUser(row);
   }
 
+  updatePassword(id: string, passwordHash: string): void {
+    this.db
+      .prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+      .run(passwordHash, new Date().toISOString(), id);
+  }
+
+  list(): { username: string; role: Role }[] {
+    return this.db.prepare('SELECT username, role FROM users ORDER BY created_at').all() as {
+      username: string;
+      role: Role;
+    }[];
+  }
+
   create(username: string, passwordHash: string, role: Role): User {
     const id = randomUUID();
     const now = new Date().toISOString();

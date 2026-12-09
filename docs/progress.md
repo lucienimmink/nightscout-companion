@@ -64,7 +64,7 @@ symbol + colour). When data is stale, the value is struck through with a warning
 range" is never shown.
 
 The chart is drawn in SVG. It is keyboard-operable and has a table view. Users can pick a 3, 6,
-12 or 24 hour window. The history page has a date picker, a 1, 3 or 7 day range, and
+12 or 24 hour window. The history page has a date picker, a 1, 3, 7 or 14 day range, and
 earlier/later navigation. Loading, empty, error, offline and stale states are all covered.
 
 ### WP6: Containerisation and documentation ✅
@@ -89,14 +89,31 @@ See the test results below. The following were tested:
 
 All test fixtures are synthetic.
 
+### Follow-up: steps 2, 3, 4 and 6 ✅
+
+- **Password change and reset (2):** `POST /api/v1/session/password` (current password required;
+  other sessions end) with a form in _Settings → Account_. Reset with the CLI
+  `node server/dist/cli.js reset-password <user>` (also `list-users`).
+- **Treatments overlay (3):** read-only carbs and insulin from Nightscout (other events such as temp basals are left out), normalised and
+  validated, refreshed at most once a minute, pushed via `treatments.updated`. Shown as markers
+  with amounts in the dashboard and history charts, in the tooltip and in the table view. Can be turned
+  off. Missing permission is a notice, not a sync error.
+- **Statistics (4):** on the dashboard, a donut with time in range for the selected 3–24 h
+  period, below the current value. On the history page, a Time in Range card (stacked bar plus a list), with
+  average, SD, CV, min/max, count and data coverage. A warning appears below 70 % coverage, and
+  the formulas are shown in the UI.
+- **PWA (6):** manifest, icons (including maskable), and a service worker that caches only the
+  app shell. When the server can't be reached, the last dashboard saved on the device is shown
+  with its save time and age.
+
 ## Test results
 
 | Suite                                       | Result                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/contracts` (unit conversion)      | 4 / 4 passed                                                             |
-| `apps/server` (unit + integration)          | 97 / 97 passed                                                           |
-| `apps/web` (unit)                           | 11 / 11 passed                                                           |
-| Playwright E2E (Chromium, production build) | 11 / 11 passed                                                           |
+| `apps/server` (unit + integration)          | 110 / 110 passed                                                         |
+| `apps/web` (unit)                           | 22 / 22 passed                                                           |
+| Playwright E2E (Chromium, production build) | 15 / 15 passed                                                           |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | clean                                                                    |
 | `pnpm audit --prod`                         | no known vulnerabilities                                                 |
 | Docker image                                | builds; healthy; settings survive container replacement; stops in ~0.5 s |
@@ -109,12 +126,15 @@ The E2E suite runs against the real server build and a mock Nightscout. It cover
 - SSE delivering the same reading to two browsers
 - preferences: unit, theme and period
 - keyboard chart exploration and the table view
-- history
+- history, including the statistics card and its explanation
+- treatments in the chart and table, and the preference to hide them
 - upstream failure and automatic recovery
 - stale data
 - browser offline and recovery
+- a reload without network, served by the service worker, showing the saved copy with its age
+- password change (wrong current password, other sessions signed out)
 - mobile layout
-- logout
+- logout, which also removes the offline copy
 
 The test also fails on any CSP violation or console error.
 
@@ -127,23 +147,27 @@ reproduce in later runs. If it recurs, inspect the Playwright trace.
    been confirmed on a running instance: the auth headers (an access token sent in the
    `api-secret` header, and the API secret sent as a SHA-1 hash). Verify both against a real
    15.x instance before relying on them; see [nightscout-api.md](nightscout-api.md).
-2. **One user (admin).** There is no UI for extra or viewer accounts, and no password change. A
-   password reset currently means deleting the database.
+2. **One user (admin).** There is no UI for extra or viewer accounts.
 3. **Display preferences are per browser** (`localStorage`). They are not synced between devices.
-4. **History is capped at 14 days per request and 10,000 readings.** When the cap is hit, the UI
+4. **History is capped at 15 days per request and 10,000 readings.** When the cap is hit, the UI
    says so (`truncated`).
 5. **No push source.** The server polls Nightscout. Nightscout's socket.io or the v3 API could
    push changes instead, which would mean fewer requests and faster updates.
 6. **Session store and rate limiter are in-process.** That is fine for a single container. Running
    several replicas would need shared state.
 7. **Not a medical device.** No alarms. The existing systems remain primary.
+8. **Treatments filter not verified live:** the `find[created_at]` filter is assumed to compare
+   ISO strings (see [nightscout-api.md](nightscout-api.md)). We filter again by time ourselves.
+9. **Offline copy is per browser and in `localStorage`.** Anyone with access to that browser
+   profile can read it until sign-out. It can be turned off in Settings.
 
 ## Suggested next steps
 
 1. Run an integration test against a real Nightscout 15.x instance (e.g. the official Docker
    image in CI) for `access-token` and `api-secret`.
-2. Add a password change and a CLI or env-based admin reset.
-3. Add read-only treatments and carbs as an overlay (§15), using the same normalisation approach.
-4. Add Time in Range and simple statistics, with transparent formulas.
+2. ~~Password change and admin reset~~ (done).
+3. ~~Read-only treatments overlay~~ (done).
+4. ~~Time in Range and simple statistics~~ (done).
 5. Consider a push source (Nightscout socket.io or v3 `lastModified` polling) to replace polling.
-6. Add a PWA shell that shows the age of cached data explicitly.
+6. ~~PWA shell with explicit age of cached data~~ (done).
+7. Extra (viewer) accounts managed from the UI.

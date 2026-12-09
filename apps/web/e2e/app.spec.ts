@@ -99,6 +99,15 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('heading', { name: 'Last 24 hours' })).toBeVisible();
   });
 
+  test('dashboard shows time in range for the selected period', async ({ page }) => {
+    await login(page);
+    await expect(
+      page.getByRole('img', { name: /Time in range, last [0-9]+ hours: .*In range [0-9]+%/ }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '3h' }).click();
+    await expect(page.getByRole('img', { name: /Time in range, last 3 hours/ })).toBeVisible();
+  });
+
   test('chart is keyboard accessible and has a table alternative', async ({ page }) => {
     await login(page);
     const chart = page.getByRole('img', { name: /readings from/ });
@@ -114,11 +123,36 @@ test.describe.serial('Nightscout Companion', () => {
     ).toBeVisible();
   });
 
+  test('treatments are shown read-only in the chart', async ({ page }) => {
+    await login(page);
+    await expect(page.getByRole('img', { name: /2 treatments recorded/ })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByRole('button', { name: 'Show as table' }).click();
+    await expect(page.getByRole('table', { name: 'Treatments' })).toContainText(
+      'Meal Bolus: 30 g carbs, 3 U insulin (synthetic)',
+    );
+    // The preference hides them again.
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await page.getByRole('switch', { name: 'Show treatments' }).click();
+    await page.getByRole('link', { name: 'Dashboard' }).first().click();
+    await expect(page.getByRole('img', { name: /readings from/ })).not.toHaveAccessibleName(
+      /treatment/,
+    );
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    await page.getByRole('switch', { name: 'Show treatments' }).click();
+  });
+
   test('history page loads a chosen period', async ({ page }) => {
     await login(page);
     await page.getByRole('link', { name: 'History' }).first().click();
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
-    await expect(page.locator('history-view dt').first()).toHaveText('Readings');
+    await expect(page.getByRole('heading', { name: 'Time in range and statistics' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Time in range' })).toContainText('In range');
+    await page.getByText('How is this calculated?').click();
+    await expect(page.getByText(/Standard deviation.*square root/)).toBeVisible();
+    await page.getByRole('button', { name: '14 days' }).click();
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
     await page.getByRole('button', { name: 'Earlier' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
   });
@@ -160,6 +194,54 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByTestId('sync-status')).toContainText('Live', { timeout: 15_000 });
   });
 
+  test('after a reload without a server, the saved copy is shown with its age', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await expect
+      .poll(() => page.evaluate(() => !!localStorage.getItem('nsc.offline-copy.v1')))
+      .toBe(true);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByText('Showing data saved on this device')).toBeVisible();
+    await expect(page.getByTestId('current-value')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+    // Coming back online reconnects by itself.
+    await context.setOffline(false);
+    await expect(page.getByTestId('sync-status')).toContainText('Live', { timeout: 15_000 });
+    await expect(page.getByText('Showing data saved on this device')).toBeHidden();
+  });
+
+  test('changing the password signs out other sessions', async ({ page, browser }) => {
+    const other = await browser.newContext();
+    const otherPage = await other.newPage();
+    await login(otherPage);
+    await login(page);
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    const change = async (from: string, to: string) => {
+      await page.getByLabel('Current password').fill(from);
+      await page.getByLabel('New password', { exact: true }).fill(to);
+      await page.getByLabel('Repeat new password').fill(to);
+      await page.getByRole('button', { name: 'Change password' }).click();
+      await expect(
+        page.getByText('Password changed. Other sessions were signed out.'),
+      ).toBeVisible();
+    };
+    await page.getByLabel('Current password').fill('wrong-password-123');
+    await page.getByLabel('New password', { exact: true }).fill('another-long-password');
+    await page.getByLabel('Repeat new password').fill('another-long-password');
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByText('The current password is not correct.')).toBeVisible();
+
+    await change(PASSWORD, 'another-long-password');
+    expect((await otherPage.request.get('/api/v1/dashboard')).status()).toBe(401);
+    // This session stays valid; restore the password for the remaining tests.
+    await change('another-long-password', PASSWORD);
+    await other.close();
+  });
+
   test('mobile layout uses a bottom view switcher', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
@@ -175,5 +257,7 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     const res = await page.request.get('/api/v1/dashboard');
     expect(res.status()).toBe(401);
+    // Nothing is left behind for offline viewing.
+    expect(await page.evaluate(() => localStorage.getItem('nsc.offline-copy.v1'))).toBeNull();
   });
 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeEntries,
   normalizeEntry,
+  normalizeTreatment,
+  normalizeTreatments,
   sortAndDedupe,
   withDeltas,
 } from '../src/nightscout/normalize.ts';
@@ -111,5 +113,88 @@ describe('time zones', () => {
   it('prefers epoch date over a conflicting dateString', () => {
     const r = normalizeEntry({ sgv: 100, date: at(3), dateString: '2020-01-01T00:00:00Z' }, NOW);
     expect(r?.timestamp).toBe(new Date(at(3)).toISOString());
+  });
+});
+
+describe('normalizeTreatment', () => {
+  it('maps carbs, insulin, event type and notes', () => {
+    expect(
+      normalizeTreatment(
+        {
+          _id: 'tr1',
+          created_at: '2026-06-01T11:30:00.000Z',
+          eventType: 'Meal Bolus',
+          carbs: 45,
+          insulin: '4.5',
+          notes: '  pasta \n night ',
+          enteredBy: 'someone',
+        },
+        NOW,
+      ),
+    ).toEqual({
+      id: 'tr1',
+      timestamp: '2026-06-01T11:30:00.000Z',
+      eventType: 'Meal Bolus',
+      carbsGrams: 45,
+      insulinUnits: 4.5,
+      notes: 'pasta night',
+    });
+  });
+
+  it('handles de-normalised local offsets', () => {
+    expect(
+      normalizeTreatment({ created_at: '2026-06-01T13:30:00.000+02:00', carbs: 10 }, NOW)
+        ?.timestamp,
+    ).toBe('2026-06-01T11:30:00.000Z');
+  });
+
+  it.each([
+    ['no time', { carbs: 10 }],
+    ['future', { created_at: '2026-06-01T14:00:00Z', carbs: 10 }],
+    ['nothing to show', { created_at: '2026-06-01T11:00:00Z' }],
+    [
+      'a temp basal',
+      { created_at: '2026-06-01T11:00:00Z', eventType: 'Temp Basal', duration: 30, absolute: 0.4 },
+    ],
+    ['a note without amounts', { created_at: '2026-06-01T11:00:00Z', notes: 'walk' }],
+  ])('rejects %s', (_n, t) => {
+    expect(normalizeTreatment(t, NOW)).toBeNull();
+  });
+
+  it('drops implausible amounts instead of correcting them', () => {
+    const t = normalizeTreatment(
+      {
+        created_at: '2026-06-01T11:00:00Z',
+        eventType: 'Correction Bolus',
+        carbs: -5,
+        insulin: 400,
+      },
+      NOW,
+    );
+    // Nothing plausible left to show, so the entry is dropped.
+    expect(t).toBeNull();
+    expect(
+      normalizeTreatment(
+        { created_at: '2026-06-01T11:00:00Z', eventType: 'Meal Bolus', carbs: 20, insulin: 400 },
+        NOW,
+      ),
+    ).toEqual({
+      id: expect.any(String),
+      timestamp: '2026-06-01T11:00:00.000Z',
+      eventType: 'Meal Bolus',
+      carbsGrams: 20,
+    });
+  });
+
+  it('sorts and dedupes', () => {
+    const list = normalizeTreatments(
+      [
+        { _id: 'b', created_at: '2026-06-01T11:00:00Z', carbs: 5 },
+        { _id: 'a', created_at: '2026-06-01T10:00:00Z', carbs: 5 },
+        { _id: 'b', created_at: '2026-06-01T11:00:00Z', carbs: 5 },
+      ],
+      NOW,
+    );
+    expect(list.map((t) => t.id)).toEqual(['a', 'b']);
   });
 });

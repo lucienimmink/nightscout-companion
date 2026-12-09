@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { AuthType, GlucoseReading } from '@nsc/contracts';
+import type { AuthType, GlucoseReading, Treatment } from '@nsc/contracts';
 import { getJson, UpstreamError } from './http.ts';
-import { normalizeEntries } from './normalize.ts';
+import { normalizeEntries, normalizeTreatments } from './normalize.ts';
 import type { UpstreamPolicy } from './ssrf.ts';
 
 export interface NightscoutTarget {
@@ -113,5 +113,29 @@ export class NightscoutClient {
       );
     }
     return { readings: result.readings, truncated: result.rawCount >= query.count };
+  }
+
+  /**
+   * GET /api/v1/treatments.json (needs api:treatments:read, part of the "readable" role).
+   * created_at is stored as a UTC ISO string, so ISO bounds select the range.
+   */
+  async fetchTreatments(
+    query: { count: number; fromMs: number; toMs?: number },
+    signal?: AbortSignal,
+  ): Promise<{ treatments: Treatment[]; truncated: boolean }> {
+    const params: Record<string, string> = {
+      count: String(query.count),
+      'find[created_at][$gte]': new Date(query.fromMs).toISOString(),
+    };
+    if (query.toMs !== undefined)
+      params['find[created_at][$lte]'] = new Date(query.toMs).toISOString();
+    const body = await this.get('api/v1/treatments.json', params, signal);
+    if (!Array.isArray(body)) {
+      throw new UpstreamError(
+        'invalid_response',
+        'Nightscout returned an unexpected treatments format',
+      );
+    }
+    return { treatments: normalizeTreatments(body), truncated: body.length >= query.count };
   }
 }

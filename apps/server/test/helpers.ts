@@ -28,6 +28,9 @@ export type MockMode =
 export interface MockNightscout {
   url: string;
   entries: Record<string, unknown>[];
+  treatments: Record<string, unknown>[];
+  /** 'denied' answers treatments with 403, like a token without api:treatments:read. */
+  treatmentsMode: 'ok' | 'denied';
   mode: MockMode;
   /** When set, requests must send this value in the api-secret header. */
   requiredApiSecretHeader: string | undefined;
@@ -40,6 +43,8 @@ export async function startMockNightscout(): Promise<MockNightscout> {
   const mock: MockNightscout = {
     url: '',
     entries: [],
+    treatments: [],
+    treatmentsMode: 'ok',
     mode: 'ok',
     requiredApiSecretHeader: undefined,
     requests: [],
@@ -68,6 +73,18 @@ export async function startMockNightscout(): Promise<MockNightscout> {
           permissions: authorized ? 'ROLE' : 'DEFAULT',
         },
       });
+    }
+    if (url.pathname === '/api/v1/treatments.json') {
+      if (mock.treatmentsMode === 'denied') return send(403, { status: 403 });
+      // created_at is a UTC ISO string in Nightscout; bounds compare as strings.
+      const gte = url.searchParams.get('find[created_at][$gte]') ?? '';
+      const lte = url.searchParams.get('find[created_at][$lte]') ?? '9999';
+      const count = Number(url.searchParams.get('count') ?? 100);
+      const result = mock.treatments
+        .filter((t) => (t.created_at as string) >= gte && (t.created_at as string) <= lte)
+        .sort((a, b) => ((a.created_at as string) < (b.created_at as string) ? 1 : -1))
+        .slice(0, count);
+      return send(200, result);
     }
     if (url.pathname !== '/api/v1/entries/sgv.json') return send(404, { status: 404 });
     switch (mock.mode) {

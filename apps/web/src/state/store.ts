@@ -6,6 +6,8 @@ import {
   type SyncStatus,
 } from '@nsc/contracts/client';
 import { api, ApiError, setCsrfToken, setUnauthorizedHandler } from '../services/api.ts';
+import { clearOfflineCopy, loadOfflineCopy, saveOfflineCopy } from './offline-copy.ts';
+import { preferences } from './preferences.ts';
 
 export type StreamState = 'idle' | 'connecting' | 'open' | 'reconnecting';
 
@@ -19,6 +21,11 @@ export interface AppState {
   online: boolean;
   /** Ticks every 15 s so relative times and staleness are re-evaluated without new data. */
   now: number;
+  /**
+   * Set while the server cannot be reached and `dashboard` comes from the copy saved on this
+   * device. The UI must show its age prominently.
+   */
+  offlineCopy: { savedAt: string } | null;
 }
 
 type Listener = (s: AppState) => void;
@@ -38,17 +45,25 @@ class Store {
     stream: 'idle',
     online: typeof navigator === 'undefined' ? true : navigator.onLine,
     now: Date.now(),
+    offlineCopy: null,
   };
   private listeners = new Set<Listener>();
   private source: EventSource | null = null;
   private watchdog: number | undefined;
   private reconnectTimer: number | undefined;
   private reconnectAttempts = 0;
+  private offlineRetry: number | undefined;
 
   constructor() {
     setUnauthorizedHandler(() => void this.refreshSession());
+    preferences.subscribe((p) => {
+      if (!p.keepOfflineCopy) clearOfflineCopy();
+      else if (this.state.dashboard && !this.state.offlineCopy)
+        saveOfflineCopy(this.state.dashboard);
+    });
     window.addEventListener('online', () => {
       this.set({ online: true });
+      if (this.state.offlineCopy) void this.refreshSession();
       if (this.state.session?.authenticated) this.connectStream(true);
     });
     window.addEventListener('offline', () => this.set({ online: false }));
@@ -76,22 +91,45 @@ class Store {
   }
 
   async refreshSession(): Promise<void> {
+    clearTimeout(this.offlineRetry);
     try {
       const session = await api.session();
       this.applySession(session);
     } catch (err) {
-      this.set({ sessionError: err instanceof ApiError ? err.message : 'Could not load session' });
+      const unreachable = err instanceof ApiError && err.status === 0;
+      const copy = unreachable && preferences.get().keepOfflineCopy ? loadOfflineCopy() : null;
+      if (copy && !this.state.session?.authenticated) {
+        this.set({
+          dashboard: copy.dashboard,
+          offlineCopy: { savedAt: copy.savedAt },
+          sessionError: null,
+        });
+      } else {
+        this.set({
+          sessionError: err instanceof ApiError ? err.message : 'Could not load session',
+        });
+      }
+      if (unreachable)
+        this.offlineRetry = window.setTimeout(() => void this.refreshSession(), 30_000);
     }
+  }
+
+  /** Every live dashboard update goes through here, so the offline copy stays current. */
+  private setDashboard(dashboard: DashboardResponse): void {
+    this.set({ dashboard, dashboardError: null, offlineCopy: null });
+    if (preferences.get().keepOfflineCopy) saveOfflineCopy(dashboard);
   }
 
   applySession(session: SessionResponse): void {
     setCsrfToken(session.csrfToken);
-    this.set({ session, sessionError: null });
     if (session.authenticated) {
+      this.set({ session, sessionError: null });
       this.connectStream(false);
     } else {
+      // No valid session: this device must not keep showing data.
+      clearOfflineCopy();
       this.disconnectStream();
-      this.set({ dashboard: null });
+      this.set({ session, sessionError: null, dashboard: null, offlineCopy: null });
     }
   }
 
@@ -99,6 +137,7 @@ class Store {
     try {
       await api.logout();
     } finally {
+      clearOfflineCopy();
       this.disconnectStream();
       await this.refreshSession();
     }
@@ -106,7 +145,7 @@ class Store {
 
   async reloadDashboard(): Promise<void> {
     try {
-      this.set({ dashboard: await api.dashboard(), dashboardError: null });
+      this.setDashboard(await api.dashboard());
     } catch (err) {
       this.set({ dashboardError: err instanceof ApiError ? err.message : 'Could not load data' });
     }
@@ -136,24 +175,30 @@ class Store {
     });
     source.addEventListener(SSE_EVENTS.snapshot, (e) => {
       const d = parse<DashboardResponse>(e);
-      if (d) this.set({ dashboard: d, dashboardError: null, stream: 'open' });
+      if (d) {
+        this.setDashboard(d);
+        this.set({ stream: 'open' });
+      }
       this.kickWatchdog();
     });
     source.addEventListener(SSE_EVENTS.glucoseUpdated, (e) => {
       const d = parse<GlucoseUpdatedEvent>(e);
-      if (d) this.set({ dashboard: d.dashboard, dashboardError: null });
+      if (d) this.setDashboard(d.dashboard);
+      this.kickWatchdog();
+    });
+    source.addEventListener(SSE_EVENTS.treatmentsUpdated, (e) => {
+      const d = parse<{ dashboard: DashboardResponse }>(e);
+      if (d) this.setDashboard(d.dashboard);
       this.kickWatchdog();
     });
     source.addEventListener(SSE_EVENTS.connectionStatus, (e) => {
       const sync = parse<SyncStatus>(e);
       const dashboard = this.state.dashboard;
       if (sync && dashboard) {
-        this.set({
-          dashboard: {
-            ...dashboard,
-            sync,
-            snapshot: { ...dashboard.snapshot, connectionStatus: sync.state },
-          },
+        this.setDashboard({
+          ...dashboard,
+          sync,
+          snapshot: { ...dashboard.snapshot, connectionStatus: sync.state },
         });
       }
       this.kickWatchdog();

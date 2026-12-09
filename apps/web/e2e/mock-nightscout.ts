@@ -31,6 +31,24 @@ function seed(endMs: number) {
 }
 seed(Date.now() - 60_000);
 
+const started = Date.now();
+const treatments = [
+  {
+    _id: 'e2e-t1',
+    eventType: 'Meal Bolus',
+    created_at: new Date(started - 90 * 60_000).toISOString(),
+    carbs: 30,
+    insulin: 3,
+    notes: 'synthetic',
+  },
+  {
+    _id: 'e2e-t2',
+    eventType: 'Correction Bolus',
+    created_at: new Date(started - 40 * 60_000).toISOString(),
+    insulin: 1.5,
+  },
+];
+
 http
   .createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -75,6 +93,17 @@ http
       const lte = Number(url.searchParams.get('find[date][$lte]') ?? Infinity);
       const count = Number(url.searchParams.get('count') ?? 10);
       return json(200, entries.filter((e) => e.date >= gte && e.date <= lte).slice(0, count));
+    }
+    if (url.pathname === '/api/v1/treatments.json') {
+      const gte = Date.parse(url.searchParams.get('find[created_at][$gte]') ?? '') || -Infinity;
+      const lte = Date.parse(url.searchParams.get('find[created_at][$lte]') ?? '') || Infinity;
+      return json(
+        200,
+        treatments.filter((t) => {
+          const ms = Date.parse(t.created_at);
+          return ms >= gte && ms <= lte;
+        }),
+      );
     }
     json(404, { status: 404 });
   })

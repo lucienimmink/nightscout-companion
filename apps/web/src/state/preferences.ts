@@ -30,6 +30,10 @@ export interface Preferences {
   unit: GlucoseUnit;
   periodHours: PeriodHours;
   thresholds: Thresholds;
+  /** Show carbs, insulin and other treatments on charts. */
+  showTreatments: boolean;
+  /** Keep the last received data on this device so it can be shown (marked as old) offline. */
+  keepOfflineCopy: boolean;
 }
 
 export const DEFAULT_THRESHOLDS: Thresholds = {
@@ -45,6 +49,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   unit: 'mmol/L',
   periodHours: 6,
   thresholds: DEFAULT_THRESHOLDS,
+  showTreatments: true,
+  keepOfflineCopy: true,
 };
 
 const KEY = 'nsc.preferences.v1';
@@ -72,6 +78,8 @@ export function sanitize(raw: unknown): Preferences {
       ? (p.periodHours as PeriodHours)
       : d.periodHours,
     thresholds: validThresholds(thresholds) ? thresholds : d.thresholds,
+    showTreatments: typeof p.showTreatments === 'boolean' ? p.showTreatments : d.showTreatments,
+    keepOfflineCopy: typeof p.keepOfflineCopy === 'boolean' ? p.keepOfflineCopy : d.keepOfflineCopy,
   };
 }
 
