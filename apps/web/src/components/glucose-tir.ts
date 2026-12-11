@@ -81,6 +81,16 @@ export class GlucoseTir extends LitElement {
         margin-inline-end: 8px;
         flex: none;
       }
+      /* Plain rows inside the card, not a card of its own. */
+      .boxed-list {
+        background: none;
+        box-shadow: none;
+        border-radius: 0;
+      }
+      .boxed-list > li {
+        padding-inline: 0;
+        border-radius: 0;
+      }
       .boxed-list .value {
         font-weight: 700;
         font-variant-numeric: tabular-nums;

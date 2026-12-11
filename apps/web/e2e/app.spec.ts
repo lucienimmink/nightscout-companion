@@ -307,7 +307,7 @@ test.describe.serial('Nightscout Companion', () => {
     await page.getByRole('link', { name: 'History' }).first().click();
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Time in range', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Statistics' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Time in range' })).toContainText('In range');
     // The mock has a meal bolus (30 g, 3 U) and a correction (1.5 U) today, a pump profile and
     // temp basals: insulin is split into bolus, basal and their total.
@@ -387,7 +387,7 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByText('GMI (estimated HbA1c)')).toHaveCount(0);
     await expect(page.getByRole('img', { name: /Glucose history/ })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Time in range', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Statistics' })).toBeVisible();
     // Three days: every reading is charted again.
     await page.getByRole('button', { name: '3 days' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();

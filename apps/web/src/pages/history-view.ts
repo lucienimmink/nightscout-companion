@@ -144,6 +144,13 @@ export class HistoryView extends LitElement {
         margin: 0 1px;
         font-variant-numeric: tabular-nums;
       }
+      /* Time in range and the statistics side by side when both fit, else one below the other. */
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+        gap: 16px;
+        align-items: start;
+      }
       .icon-button {
         min-width: 36px;
         padding: 7px 10px;
@@ -347,38 +354,32 @@ export class HistoryView extends LitElement {
             </section>`
           : nothing
       }
-      <section class="card" part="history-tir" aria-labelledby="tir-h" aria-busy=${this.loading}>
-        <h2 id="tir-h" class="heading">${t('stats.timeInRange')}</h2>
-        <glucose-tir
-          .readings=${data.readings}
-          .unit=${p.unit}
-          .thresholds=${p.thresholds}
-          .fromMs=${fromMs}
-          .toMs=${toMs}
-        ></glucose-tir>
-      </section>
-      <section
-        class="stack"
-        part="history-stats"
-        aria-labelledby="stats-h"
-        aria-busy=${this.loading}
-      >
-        <div class="group-header">
-          <h2 id="stats-h" class="title-4">${t('history.stats')}</h2>
-        </div>
-        <glucose-stats
-          .readings=${data.readings}
-          .unit=${p.unit}
-          .thresholds=${p.thresholds}
-          .fromMs=${fromMs}
-          .toMs=${toMs}
-          ?showGmi=${span >= GMI_MIN_DAYS}
-          .treatments=${p.showTreatments ? data.treatments : null}
-          .treatmentsError=${data.treatmentsError}
-          .basalUnits=${data.basalUnits}
-          .basalError=${data.basalError}
-        ></glucose-stats>
-      </section>
+      <div class="summary">
+        <section class="card" part="history-tir" aria-labelledby="tir-h" aria-busy=${this.loading}>
+          <h2 id="tir-h" class="heading">${t('stats.timeInRange')}</h2>
+          <glucose-tir
+            .readings=${data.readings}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+          ></glucose-tir>
+        </section>
+        <section part="history-stats" aria-label=${t('history.stats')} aria-busy=${this.loading}>
+          <glucose-stats
+            .readings=${data.readings}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+            ?showGmi=${span >= GMI_MIN_DAYS}
+            .treatments=${p.showTreatments ? data.treatments : null}
+            .treatmentsError=${data.treatmentsError}
+            .basalUnits=${data.basalUnits}
+            .basalError=${data.basalError}
+          ></glucose-stats>
+        </section>
+      </div>
     `;
   }
 

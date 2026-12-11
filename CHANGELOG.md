@@ -7,6 +7,11 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ## [Unreleased]
 
+### Changed
+
+- **History:** time in range and the statistics are shown next to each other when the window
+  is wide enough, and one below the other otherwise.
+
 ## [0.2.1] - 2026-12-11
 
 ### Changed
