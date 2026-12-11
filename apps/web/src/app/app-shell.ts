@@ -258,7 +258,7 @@ export class AppShell extends LitElement {
       case 'history':
         // Its cards are named for the period transition (styles/view-transitions.css).
         return html`<history-view
-          exportparts="history-readings, history-pattern, history-stats"
+          exportparts="history-readings, history-pattern, history-tir, history-stats"
         ></history-view>`;
       case 'settings':
         return html`<settings-page></settings-page>`;

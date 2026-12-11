@@ -50,7 +50,7 @@ test.describe.serial('screenshots', () => {
     await page.getByRole('link', { name: 'History' }).first().click();
     await page.getByRole('button', { name: 'Earlier' }).click();
     await expect(page.getByRole('list', { name: 'Time in range' })).toBeVisible();
-    await page.screenshot({ path: `${OUT}/history.png` });
+    await page.screenshot({ path: `${OUT}/history.png`, fullPage: true });
   });
 
   test('insights over 30 days', async ({ page }) => {

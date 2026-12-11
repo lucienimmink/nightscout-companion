@@ -309,6 +309,48 @@ export const shared = css`
     border-bottom-right-radius: var(--radius-card);
   }
 
+  /*
+   * AdwExpanderRow: a <details> in a row; the summary is the row with a chevron that turns
+   * when the content below it is shown.
+   */
+  .boxed-list > li.expander-row {
+    display: block;
+    padding: 0;
+  }
+  .expander-row summary {
+    cursor: pointer;
+    list-style: none;
+    transition: background var(--transition);
+  }
+  .expander-row summary::-webkit-details-marker {
+    display: none;
+  }
+  .expander-row summary:hover {
+    background: var(--hover-color);
+  }
+  .expander-row summary:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-bg-color) 60%, transparent);
+  }
+  .expander-row .chevron {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-inline: 4px;
+    border-inline-end: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    opacity: 0.7;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .expander-row .chevron {
+      transition: transform 0.2s ease;
+    }
+  }
+  .expander-row details[open] .chevron {
+    transform: translateY(2px) rotate(-135deg);
+  }
+
   /* AdwActionRow with a check button (radio) as prefix; the whole row is the label. */
   .boxed-list > li.check-row {
     padding: 0;

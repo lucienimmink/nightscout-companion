@@ -292,7 +292,7 @@
     "chartLabel": "血糖历史",
     "pattern": "每日模式",
     "patternIntro": "将此时间段内的所有日子按一天中的时间叠加在一起。",
-    "stats": "目标范围内时间与统计",
+    "stats": "统计",
     "selection": "选择时间段",
     "day": "天",
     "earlier": "更早",

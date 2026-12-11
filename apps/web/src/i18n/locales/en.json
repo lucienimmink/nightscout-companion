@@ -297,7 +297,7 @@
     "chartLabel": "Glucose history",
     "pattern": "Daily pattern",
     "patternIntro": "All days of the period laid over one another, by time of day.",
-    "stats": "Time in range and statistics",
+    "stats": "Statistics",
     "selection": "Period selection",
     "day": "Day",
     "earlier": "Earlier",

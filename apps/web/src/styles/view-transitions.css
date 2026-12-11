@@ -88,6 +88,9 @@ html[data-nav-direction='period'] app-shell::part(history-readings) {
 html[data-nav-direction='period'] app-shell::part(history-pattern) {
   view-transition-name: history-pattern;
 }
+html[data-nav-direction='period'] app-shell::part(history-tir) {
+  view-transition-name: history-tir;
+}
 html[data-nav-direction='period'] app-shell::part(history-stats) {
   view-transition-name: history-stats;
 }

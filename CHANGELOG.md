@@ -9,6 +9,9 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ### Changed
 
+- History shows time in range and the statistics in separate panels. The statistics are a list
+  of rows with the value on the right, like a GNOME settings page, and "How is this
+  calculated?" opens inside that list.
 - Translations use Markdown `**bold**` for emphasis instead of HTML tags. Translation files may
   no longer contain any HTML; see [TRANSLATING.md](TRANSLATING.md).
 

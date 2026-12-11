@@ -306,15 +306,20 @@ test.describe.serial('Nightscout Companion', () => {
     await login(page);
     await page.getByRole('link', { name: 'History' }).first().click();
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Time in range and statistics' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Time in range', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Time in range' })).toContainText('In range');
     // The mock has a meal bolus (30 g, 3 U) and a correction (1.5 U) today, a pump profile and
     // temp basals: insulin is split into bolus, basal and their total.
-    const metrics = page.locator('glucose-stats dl');
+    const metrics = page.getByRole('list', { name: 'Statistics' });
     await expect(metrics).toContainText(/Carbs per day\s*\d+ g/);
     await expect(metrics).toContainText(/Total insulin per day\s*\d+[.,]\d U/);
     const perDay = async (label: string) => {
-      const text = await metrics.getByText(label, { exact: true }).locator('..').innerText();
+      // The row whose title is the label, not the explanation that also names it.
+      const row = metrics
+        .locator(':scope > li')
+        .filter({ hasText: new RegExp(`^\\s*${label}\\s`) });
+      const text = await row.innerText();
       return Number(/([\d.,]+) U/.exec(text)![1]!.replace(',', '.'));
     };
     const bolus = await perDay('Bolus per day');
@@ -355,8 +360,12 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByText('GMI (estimated HbA1c)')).toBeVisible();
     await expect(page.getByText('Not enough data')).toBeVisible();
     // Treatments for long periods come along with the stored values.
-    await expect(page.locator('glucose-stats dl')).toContainText(/Carbs per day\s*\d+ g/);
-    await expect(page.locator('glucose-stats dl')).toContainText(/Basal per day\s*\d+[.,]\d U/);
+    await expect(page.getByRole('list', { name: 'Statistics' })).toContainText(
+      /Carbs per day\s*\d+ g/,
+    );
+    await expect(page.getByRole('list', { name: 'Statistics' })).toContainText(
+      /Basal per day\s*\d+[.,]\d U/,
+    );
 
     await pattern.focus();
     await page.keyboard.press('ArrowRight');
@@ -377,7 +386,8 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('heading', { name: 'Daily pattern' })).toBeVisible();
     await expect(page.getByText('GMI (estimated HbA1c)')).toHaveCount(0);
     await expect(page.getByRole('img', { name: /Glucose history/ })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Time in range and statistics' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Time in range', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible();
     // Three days: every reading is charted again.
     await page.getByRole('button', { name: '3 days' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();

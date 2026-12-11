@@ -9,6 +9,7 @@ import { api, ApiError } from '../services/api.ts';
 import { PreferencesController } from '../state/controllers.ts';
 import { shared } from '../styles/shared.ts';
 import '../components/glucose-chart.ts';
+import '../components/glucose-tir.ts';
 import '../components/glucose-stats.ts';
 import '../components/glucose-pattern.ts';
 import { dateTimeFormat } from '../lib/locale.ts';
@@ -346,13 +347,25 @@ export class HistoryView extends LitElement {
             </section>`
           : nothing
       }
+      <section class="card" part="history-tir" aria-labelledby="tir-h" aria-busy=${this.loading}>
+        <h2 id="tir-h" class="heading">${t('stats.timeInRange')}</h2>
+        <glucose-tir
+          .readings=${data.readings}
+          .unit=${p.unit}
+          .thresholds=${p.thresholds}
+          .fromMs=${fromMs}
+          .toMs=${toMs}
+        ></glucose-tir>
+      </section>
       <section
-        class="card"
+        class="stack"
         part="history-stats"
         aria-labelledby="stats-h"
         aria-busy=${this.loading}
       >
-        <h2 id="stats-h" class="heading">${t('history.stats')}</h2>
+        <div class="group-header">
+          <h2 id="stats-h" class="title-4">${t('history.stats')}</h2>
+        </div>
         <glucose-stats
           .readings=${data.readings}
           .unit=${p.unit}
@@ -381,7 +394,7 @@ export class HistoryView extends LitElement {
         this.loading = false;
         await this.updateComplete;
         const children = this.renderRoot.querySelectorAll<LitElement>(
-          'glucose-chart, glucose-pattern, glucose-stats',
+          'glucose-chart, glucose-pattern, glucose-tir, glucose-stats',
         );
         await Promise.all([...children].map((c) => c.updateComplete));
         resolve();
