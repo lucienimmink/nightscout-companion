@@ -8,6 +8,14 @@ import '../components/glucose-reading.ts';
 import '../components/sync-status.ts';
 import '../components/tir-donut.ts';
 import '../components/connection-form.ts';
+import { predict } from '../lib/prediction.ts';
+
+/** "30 minutes", "1 hour", "1.5 hours", "2 hours". */
+function windowLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} minutes`;
+  const h = minutes / 60;
+  return h === 1 ? '1 hour' : `${h} hours`;
+}
 
 export class GlucoseDashboard extends LitElement {
   private store = new StoreController(this);
@@ -49,6 +57,9 @@ export class GlucoseDashboard extends LitElement {
         width: min(640px, 100%);
         justify-self: center;
         margin-top: 12px;
+      }
+      .prediction-note {
+        margin: 8px 0 0;
       }
       .chart-head {
         display: flex;
@@ -135,6 +146,11 @@ export class GlucoseDashboard extends LitElement {
     // Offline copy: the shell shows its age; live sync details would only be misleading.
     const offline = !!s.offlineCopy;
     const treatmentsErr = d.sync.treatmentsError;
+    // Never from an offline copy: that data is old by definition.
+    const showPrediction = p.showPrediction && !offline;
+    const prediction = showPrediction
+      ? predict(d.snapshot.history, p.predictionMinutes, now, d.snapshot.staleAfterSeconds * 1000)
+      : null;
 
     return html`
       ${
@@ -202,10 +218,25 @@ export class GlucoseDashboard extends LitElement {
             .unit=${p.unit}
             .thresholds=${p.thresholds}
             .fromMs=${fromMs}
-            .toMs=${now + 5 * 60_000}
+            .toMs=${now + (prediction ? p.predictionMinutes * 60_000 : 5 * 60_000)}
             .showNow=${true}
+            .prediction=${prediction ?? []}
             label="Glucose, last ${p.periodHours} hours"
           ></glucose-chart>
+          ${
+            showPrediction
+              ? html`<p class="caption dim prediction-note" data-testid="prediction-note">
+                  ${
+                    prediction
+                      ? html`<strong>Prediction</strong> for the next
+                          ${windowLabel(p.predictionMinutes)}: an estimate from the last two
+                          readings only. It knows nothing about food, insulin or exercise.
+                          <strong>Do not use it for treatment decisions.</strong>`
+                      : html`No prediction: it needs two recent readings about 5 minutes apart.`
+                  }
+                </p>`
+              : nothing
+          }
         </section>
         <section class="card a-tir" aria-label="Time in range">
           <tir-donut

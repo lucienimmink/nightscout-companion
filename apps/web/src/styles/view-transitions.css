@@ -60,6 +60,30 @@ app-shell::part(bottom-bar) {
   display: none;
 }
 
+/*
+ * A new period on the history page: each card is its own group, so it moves and resizes to its
+ * new place (the stats card slides down when the chart grows), and a card that comes or goes
+ * fades. Only during that transition: on a page change the cards slide with the page. The names
+ * go through ::part (exported by app-shell) for the same reason as the page above.
+ */
+html[data-nav-direction='period'] app-shell::part(history-readings) {
+  view-transition-name: history-readings;
+}
+html[data-nav-direction='period'] app-shell::part(history-pattern) {
+  view-transition-name: history-pattern;
+}
+html[data-nav-direction='period'] app-shell::part(history-stats) {
+  view-transition-name: history-stats;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-nav-direction='period']::view-transition-group(*),
+  html[data-nav-direction='period']::view-transition-old(*),
+  html[data-nav-direction='period']::view-transition-new(*) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+}
+
 @keyframes nsc-page-out-start {
   to {
     opacity: 0;

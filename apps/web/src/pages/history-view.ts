@@ -12,6 +12,7 @@ import '../components/glucose-chart.ts';
 import '../components/glucose-stats.ts';
 import '../components/glucose-pattern.ts';
 import { LOCALES } from '../lib/locale.ts';
+import { withViewTransition } from '../app/view-transition.ts';
 import { GMI_MIN_DAYS } from '../lib/stats.ts';
 
 const SPANS = [1, 3, 7, 14, 30, 90] as const;
@@ -28,8 +29,15 @@ const MIN_PATTERN_DAYS = 7;
 /** While older history is being imported, the period is reloaded this often. */
 const IMPORT_REFRESH_MS = 3000;
 
-/** What the page shows, from either endpoint. */
+/** What the page shows, from either endpoint, with the period it was loaded for. */
 interface PeriodData {
+  /**
+   * The period these readings belong to. The cards follow it, not the current selection, so
+   * they change only when the new data is there (in one view transition), not at the click.
+   */
+  span: Span;
+  fromMs: number;
+  toMs: number;
   readings: GlucoseReading[];
   treatments: Treatment[];
   treatmentsError: string | null;
@@ -39,7 +47,7 @@ interface PeriodData {
   importing: boolean;
 }
 
-function fromHistory(h: HistoryResponse): PeriodData {
+function fromHistory(h: HistoryResponse): Omit<PeriodData, 'span' | 'fromMs' | 'toMs'> {
   return {
     readings: h.readings,
     treatments: h.treatments,
@@ -50,7 +58,7 @@ function fromHistory(h: HistoryResponse): PeriodData {
   };
 }
 
-function fromSeries(s: SeriesResponse): PeriodData {
+function fromSeries(s: SeriesResponse): Omit<PeriodData, 'span' | 'fromMs' | 'toMs'> {
   return {
     readings: s.times.map((t, i) => ({
       id: String(t),
@@ -213,11 +221,19 @@ export class HistoryView extends LitElement {
       this.error = null;
     }
     try {
-      const data =
-        this.span <= MAX_HISTORY_DAYS
+      const span = this.span;
+      const data: PeriodData = {
+        span,
+        fromMs: from.getTime(),
+        toMs: to.getTime(),
+        ...(span <= MAX_HISTORY_DAYS
           ? fromHistory(await api.history(from, to))
-          : fromSeries(await api.series(from, to));
-      if (id === this.requestId) this.data = data;
+          : fromSeries(await api.series(from, to))),
+      };
+      if (id === this.requestId) {
+        if (quiet || this.data === null) this.data = data;
+        else await this.showWithTransition(data);
+      }
     } catch (err) {
       if (id === this.requestId && !quiet) {
         this.data = null;
@@ -241,11 +257,12 @@ export class HistoryView extends LitElement {
     void this.load();
   }
 
-  private renderData(data: PeriodData, from: Date, to: Date) {
+  private renderData(data: PeriodData) {
     const p = this.prefs.value;
-    const charted = this.span <= MAX_CHART_DAYS;
-    const storedOnly = this.span > MAX_HISTORY_DAYS;
-    const missingStart = data.storedFrom === null || data.storedFrom > from.getTime();
+    const { span, fromMs, toMs } = data;
+    const charted = span <= MAX_CHART_DAYS;
+    const storedOnly = span > MAX_HISTORY_DAYS;
+    const missingStart = data.storedFrom === null || data.storedFrom > fromMs;
     return html`
       ${
         data.truncated
@@ -276,7 +293,12 @@ export class HistoryView extends LitElement {
       }
       ${
         charted
-          ? html`<section class="card" aria-labelledby="hist-h" aria-busy=${this.loading}>
+          ? html`<section
+              class="card"
+              part="history-readings"
+              aria-labelledby="hist-h"
+              aria-busy=${this.loading}
+            >
               <h2 id="hist-h" class="visually-hidden">Readings</h2>
               ${
                 p.showTreatments && data.treatmentsError
@@ -291,16 +313,21 @@ export class HistoryView extends LitElement {
                 .treatments=${p.showTreatments ? data.treatments : []}
                 .unit=${p.unit}
                 .thresholds=${p.thresholds}
-                .fromMs=${from.getTime()}
-                .toMs=${to.getTime()}
+                .fromMs=${fromMs}
+                .toMs=${toMs}
                 label="Glucose history"
               ></glucose-chart>
             </section>`
           : nothing
       }
       ${
-        this.span >= MIN_PATTERN_DAYS
-          ? html`<section class="card" aria-labelledby="pattern-h" aria-busy=${this.loading}>
+        span >= MIN_PATTERN_DAYS
+          ? html`<section
+              class="card"
+              part="history-pattern"
+              aria-labelledby="pattern-h"
+              aria-busy=${this.loading}
+            >
               <h2 id="pattern-h" class="heading">Daily pattern</h2>
               <p class="caption dim">
                 All days of the period laid over one another, by time of day.
@@ -309,26 +336,51 @@ export class HistoryView extends LitElement {
                 .readings=${data.readings}
                 .unit=${p.unit}
                 .thresholds=${p.thresholds}
-                .fromMs=${from.getTime()}
-                .toMs=${to.getTime()}
+                .fromMs=${fromMs}
+                .toMs=${toMs}
               ></glucose-pattern>
             </section>`
           : nothing
       }
-      <section class="card" aria-labelledby="stats-h" aria-busy=${this.loading}>
+      <section
+        class="card"
+        part="history-stats"
+        aria-labelledby="stats-h"
+        aria-busy=${this.loading}
+      >
         <h2 id="stats-h" class="heading">Time in range and statistics</h2>
         <glucose-stats
           .readings=${data.readings}
           .unit=${p.unit}
           .thresholds=${p.thresholds}
-          .fromMs=${from.getTime()}
-          .toMs=${to.getTime()}
-          ?showGmi=${this.span >= GMI_MIN_DAYS}
+          .fromMs=${fromMs}
+          .toMs=${toMs}
+          ?showGmi=${span >= GMI_MIN_DAYS}
           .treatments=${p.showTreatments ? data.treatments : null}
           .treatmentsError=${data.treatmentsError}
         ></glucose-stats>
       </section>
     `;
+  }
+
+  /**
+   * A new period morphs from the old one: the cards move and resize to their new place, a card
+   * that is no longer shown fades out and a new one fades in. Not for the automatic reload during
+   * an import, and none with reduced motion (withViewTransition).
+   */
+  private showWithTransition(data: PeriodData): Promise<void> {
+    return new Promise((resolve) => {
+      withViewTransition(async () => {
+        this.data = data;
+        this.loading = false;
+        await this.updateComplete;
+        const children = this.renderRoot.querySelectorAll<LitElement>(
+          'glucose-chart, glucose-pattern, glucose-stats',
+        );
+        await Promise.all([...children].map((c) => c.updateComplete));
+        resolve();
+      }, 'period');
+    });
   }
 
   override render() {
@@ -404,7 +456,7 @@ export class HistoryView extends LitElement {
             </div>`
           : nothing
       }
-      ${this.data ? this.renderData(this.data, from, to) : nothing}
+      ${this.data ? this.renderData(this.data) : nothing}
     `;
   }
 }

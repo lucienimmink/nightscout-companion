@@ -5,6 +5,7 @@ import { PreferencesController, StoreController } from '../state/controllers.ts'
 import {
   ACCENTS,
   DEFAULT_THRESHOLDS,
+  PREDICTION_MINUTES,
   preferences,
   validThresholds,
   type ThemePreference,
@@ -452,6 +453,39 @@ export class SettingsPage extends LitElement {
                 p.keepOfflineCopy,
                 (v) => preferences.update({ keepOfflineCopy: v }),
               )}
+            </ul>
+          </section>
+
+          <section class="stack" aria-labelledby="pred-h">
+            <h2 id="pred-h" class="title-4">Prediction</h2>
+            <ul class="boxed-list">
+              ${this.switchRow(
+                'sw-prediction',
+                'Show prediction',
+                'An estimate of the coming glucose values on the dashboard chart, from the last two readings. It knows nothing about food, insulin or exercise. Do not use it for treatment decisions.',
+                p.showPrediction,
+                (v) => preferences.update({ showPrediction: v }),
+              )}
+              ${
+                p.showPrediction
+                  ? html`<li>
+                      <span class="row-title" id="pred-window-l"
+                        >Prediction window<span class="subtitle">At most 2 hours ahead.</span></span
+                      >
+                      <div class="linked" role="group" aria-labelledby="pred-window-l">
+                        ${PREDICTION_MINUTES.map(
+                          (m) =>
+                            html`<button
+                              aria-pressed=${p.predictionMinutes === m}
+                              @click=${() => preferences.update({ predictionMinutes: m })}
+                            >
+                              ${m < 60 ? `${m} min` : `${m / 60} h`}
+                            </button>`,
+                        )}
+                      </div>
+                    </li>`
+                  : nothing
+              }
             </ul>
           </section>
         `;

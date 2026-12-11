@@ -21,6 +21,8 @@ export const THEMES = ['system', 'light', 'dark'] as const;
  */
 export const ACCENTS = ['blue', 'teal', 'purple', 'slate'] as const;
 export const PERIOD_HOURS = [3, 6, 12, 24] as const;
+/** How far ahead the dashboard prediction may look, in minutes (at most 2 hours). */
+export const PREDICTION_MINUTES = [30, 60, 90, 120] as const;
 /** Range limits (mg/dL) must lie within this span. */
 export const THRESHOLD_BOUNDS = { min: 39, max: 400 } as const;
 

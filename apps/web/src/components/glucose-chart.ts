@@ -16,6 +16,7 @@ import {
   RANGE_LABEL,
 } from '../lib/glucose.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
+import type { PredictionPoint } from '../lib/prediction.ts';
 import { shared } from '../styles/shared.ts';
 import { LOCALES } from '../lib/locale.ts';
 
@@ -50,6 +51,7 @@ export class GlucoseChart extends LitElement {
     toMs: { type: Number },
     label: {},
     showNow: { type: Boolean },
+    prediction: { attribute: false },
     width: { state: true },
     selected: { state: true },
     showTable: { state: true },
@@ -62,6 +64,8 @@ export class GlucoseChart extends LitElement {
   declare toMs: number;
   declare label: string;
   declare showNow: boolean;
+  /** Estimated values after the latest reading (dashboard, when enabled); empty for none. */
+  declare prediction: PredictionPoint[];
   declare width: number;
   declare selected: number | null;
   declare showTable: boolean;
@@ -241,6 +245,25 @@ export class GlucoseChart extends LitElement {
       .lg-insulin {
         --c: var(--treatment-insulin);
       }
+      .legend .lg-prediction::before {
+        width: 14px;
+        height: 0;
+        border-radius: 0;
+        border-top: 2px dashed var(--dim-fg-color);
+        background: none;
+        vertical-align: middle;
+      }
+      .pred-cone {
+        fill: var(--dim-fg-color);
+        opacity: 0.14;
+      }
+      .pred-line {
+        fill: none;
+        stroke: var(--dim-fg-color);
+        stroke-width: 2;
+        stroke-dasharray: 4 4;
+        stroke-linecap: round;
+      }
       .treatments-table {
         margin-top: 16px;
       }
@@ -314,6 +337,7 @@ export class GlucoseChart extends LitElement {
     this.toMs = Date.now();
     this.label = 'Glucose chart';
     this.showNow = false;
+    this.prediction = [];
     this.width = 600;
     this.selected = null;
     this.showTable = false;
@@ -345,8 +369,17 @@ export class GlucoseChart extends LitElement {
   }
 
   private scales(points: GlucoseReading[]) {
-    const max = Math.max(this.thresholds.urgentHigh + 30, ...points.map((p) => p.valueMgDl + 15));
-    const min = Math.min(40, ...points.map((p) => p.valueMgDl - 10));
+    const pred = this.prediction;
+    const max = Math.max(
+      this.thresholds.urgentHigh + 30,
+      ...points.map((p) => p.valueMgDl + 15),
+      ...pred.map((p) => p.highMgDl + 10),
+    );
+    const min = Math.min(
+      40,
+      ...points.map((p) => p.valueMgDl - 10),
+      ...pred.map((p) => p.lowMgDl - 5),
+    );
     const innerW = Math.max(10, this.width - PAD.left - PAD.right);
     const innerH = HEIGHT - PAD.top - PAD.bottom;
     const x = (ms: number) => PAD.left + ((ms - this.fromMs) / (this.toMs - this.fromMs)) * innerW;
@@ -484,6 +517,29 @@ export class GlucoseChart extends LitElement {
     </g>`;
   }
 
+  /** The prediction from the latest reading on: a dashed line in a widening band. */
+  private renderPrediction(
+    points: GlucoseReading[],
+    x: (ms: number) => number,
+    y: (mg: number) => number,
+  ) {
+    const pred = this.prediction.filter((p) => p.t <= this.toMs);
+    const start = points.at(-1);
+    if (!pred.length || !start) return nothing;
+    const t0 = Date.parse(start.timestamp);
+    const xy = (t: number, v: number) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`;
+    const line = [xy(t0, start.valueMgDl), ...pred.map((p) => xy(p.t, p.valueMgDl))];
+    const cone = [
+      xy(t0, start.valueMgDl),
+      ...pred.map((p) => xy(p.t, p.highMgDl)),
+      ...[...pred].reverse().map((p) => xy(p.t, p.lowMgDl)),
+    ];
+    return svg`<g class="prediction" aria-hidden="true">
+      <path class="pred-cone" d=${`M${cone.join('L')}Z`}></path>
+      <path class="pred-line" d=${`M${line.join('L')}`}></path>
+    </g>`;
+  }
+
   override render() {
     const points = this.visible;
     const treatments = this.visibleTreatments;
@@ -499,6 +555,7 @@ export class GlucoseChart extends LitElement {
           ? html`<span class="lg-carbs">Carbs</span><span class="lg-insulin">Insulin</span>`
           : nothing
       }
+      ${this.prediction.length ? html`<span class="lg-prediction">Prediction</span>` : nothing}
     </div>`;
 
     if (points.length === 0) {
@@ -518,7 +575,12 @@ export class GlucoseChart extends LitElement {
     const treatmentSummary = hasTreatments
       ? ` ${treatments.length} treatment${treatments.length === 1 ? '' : 's'} recorded; see the table for details.`
       : '';
-    const summary = `${this.label}. ${points.length} readings from ${formatDateTime(points[0]!.timestamp)} to ${formatDateTime(points.at(-1)!.timestamp)}. Lowest ${formatGlucose(Math.min(...values), this.unit)}, highest ${formatGlucose(Math.max(...values), this.unit)} ${this.unit}.${treatmentSummary} Use the arrow keys to explore readings.`;
+    const pred = this.prediction;
+    const last = pred.at(-1);
+    const predictionSummary = last
+      ? ` Prediction, an estimate that is not for treatment decisions: about ${formatGlucose(last.valueMgDl, this.unit)} ${this.unit} at ${formatTime(new Date(last.t).toISOString())}, likely between ${formatGlucose(last.lowMgDl, this.unit)} and ${formatGlucose(last.highMgDl, this.unit)}.`
+      : '';
+    const summary = `${this.label}. ${points.length} readings from ${formatDateTime(points[0]!.timestamp)} to ${formatDateTime(points.at(-1)!.timestamp)}. Lowest ${formatGlucose(Math.min(...values), this.unit)}, highest ${formatGlucose(Math.max(...values), this.unit)} ${this.unit}.${treatmentSummary}${predictionSummary} Use the arrow keys to explore readings.`;
     const selMs = sel ? Date.parse(sel.timestamp) : 0;
     const selTreatments = sel
       ? treatments.filter(
@@ -593,6 +655,7 @@ export class GlucoseChart extends LitElement {
                 svg`<circle class="${classify(p.valueMgDl, t)} ${i === this.selected ? 'selected' : ''}" cx=${x(Date.parse(p.timestamp))} cy=${y(p.valueMgDl)} r=${i === this.selected ? 5.5 : points.length > 600 ? 2.2 : 3.5}></circle>`,
             )}
           </g>
+          ${this.renderPrediction(points, x, y)}
           ${hasTreatments ? this.renderTreatments(treatments, points, x, y) : nothing}
         </svg>
         ${

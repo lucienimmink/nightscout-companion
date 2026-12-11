@@ -225,6 +225,33 @@ statistics charts are needed in a later phase.
   `app-shell::part(page)`, because a name declared inside a shadow tree is not captured by
   `document.startViewTransition`. With reduced motion, or in a browser without the API, the page
   just switches.
+- A new period on the history page is a view transition too (direction `period`): each card
+  (`history-readings`, `history-pattern`, `history-stats`, exported by app-shell through
+  `exportparts`) is its own group, so it moves and resizes to its new place and a card that
+  comes or goes fades. The names only apply during that transition, so on a page change the
+  cards slide with the page. The transition runs when the new data arrives, and the cards follow
+  the period of the data they show, not the button just pressed, so nothing jumps at the click.
+  The automatic reload during an import has no transition.
+- A transition that is skipped because a new one starts (e.g. a period chosen while the page
+  change into History is still running) finishes at once; only the latest transition may clear
+  `data-nav-direction`, or it would take the new one's card names away.
+
+## Prediction
+
+- Optional (off by default, per account), on the dashboard chart only, for 30 minutes up to
+  2 hours ahead. Never from an offline copy, and only when the latest reading is not stale and
+  there is a reading 4–6 minutes before it; otherwise the chart says there is no prediction.
+- The AR2 model of Nightscout's forecast (`lib/plugins/ar2.js` in cgm-remote-monitor): a
+  second-order autoregression on ln(BG / 140) in 5-minute steps with coefficients −0.723 and
+  1.716 (`apps/web/src/lib/prediction.ts`). Chosen because Nightscout users know it, it is
+  published and simple, and it needs only the glucose readings. It knows nothing about food,
+  insulin or activity, and it drifts back towards 140 mg/dL over time.
+- The band is ±w in ln space around the line. Nightscout's cone covers 13 steps (0.020 to 0.201);
+  w(n) = 0.0205·n ÷ (1 + 0.02507·n) follows it at both ends and keeps widening, more and more
+  slowly, up to 24 steps (0.31). Values are kept within 39–400 mg/dL.
+- Drawn as a dashed line in a grey band (not the range colors, so it never looks like a
+  reading), named in the legend and in the chart's text summary. The disclaimer "Do not use it
+  for treatment decisions" is in the setting and under the chart whenever it is shown.
 
 ## Search engines
 

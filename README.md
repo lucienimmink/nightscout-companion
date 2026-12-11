@@ -16,6 +16,8 @@ site. You don't need to change Nightscout.
 - **Insights over up to 90 days:** a daily pattern (median and percentile bands by time of
   day) and GMI, the estimated HbA1c. The server keeps its own encrypted copy of the readings, so
   long periods don't depend on Nightscout answering.
+- **Optional prediction** on the dashboard chart, up to 2 hours ahead (Nightscout's AR2 model).
+  Off by default, and always marked as an estimate that is not for treatment decisions.
 - **Installable (PWA).** When the server can't be reached, the last data saved on the device is
   shown, always labelled with its age.
 - **One Docker image** that serves both the API and the frontend.

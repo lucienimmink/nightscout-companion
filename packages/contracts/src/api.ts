@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { ACCENTS, PERIOD_HOURS, THEMES, THRESHOLD_BOUNDS } from './constants.ts';
+import {
+  ACCENTS,
+  PERIOD_HOURS,
+  PREDICTION_MINUTES,
+  THEMES,
+  THRESHOLD_BOUNDS,
+} from './constants.ts';
 import { GlucoseUnitSchema } from './glucose.ts';
 
 export {
@@ -280,6 +286,10 @@ export const PreferencesSchema = z.object({
   periodHours: z.union(PERIOD_HOURS.map((h) => z.literal(h))),
   thresholds: ThresholdsSchema,
   showTreatments: z.boolean(),
+  // Added later: defaults keep documents saved before them valid.
+  /** A short-term estimate on the dashboard chart; never for treatment decisions. */
+  showPrediction: z.boolean().default(false),
+  predictionMinutes: z.union(PREDICTION_MINUTES.map((m) => z.literal(m))).default(60),
 });
 export type PreferencesDto = z.infer<typeof PreferencesSchema>;
 

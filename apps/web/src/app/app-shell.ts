@@ -252,7 +252,10 @@ export class AppShell extends LitElement {
   private renderPage() {
     switch (this.route) {
       case 'history':
-        return html`<history-view></history-view>`;
+        // Its cards are named for the period transition (styles/view-transitions.css).
+        return html`<history-view
+          exportparts="history-readings, history-pattern, history-stats"
+        ></history-view>`;
       case 'settings':
         return html`<settings-page></settings-page>`;
       case 'not-found':

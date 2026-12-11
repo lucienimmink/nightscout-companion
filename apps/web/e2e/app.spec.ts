@@ -267,6 +267,83 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
   });
 
+  test('a new history period morphs the cards in a view transition', async ({ page }) => {
+    const errors = watchErrors(page);
+    await login(page);
+    await page.getByRole('link', { name: 'History' }).first().click();
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
+    /** Clicks a period and returns the pseudo-elements that animate once its data is shown. */
+    const animatedOnPeriod = (label: string) =>
+      page.evaluate(async (label) => {
+        const view = document
+          .querySelector('app-shell')!
+          .shadowRoot!.querySelector('history-view')!;
+        [...view.shadowRoot!.querySelectorAll('button')]
+          .find((b) => b.textContent?.trim() === label)!
+          .click();
+        // The transition starts when the period's data has arrived; collect what animates.
+        // The transition starts when the period's data has arrived; collect what animates.
+        const seen = new Set<string>();
+        for (let i = 0; i < 150; i++) {
+          for (const a of document.getAnimations()) {
+            const p = (a.effect as KeyframeEffect | null)?.pseudoElement;
+            if (p) seen.add(p);
+          }
+          if (seen.size > 0 && document.documentElement.dataset.navDirection === undefined) break;
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        return [...seen];
+      }, label);
+
+    // 1 → 3 days, while the page transition to History may still run: the same cards move
+    // and resize.
+    const same = await animatedOnPeriod('3 days');
+    expect(same).toContain('::view-transition-group(history-readings)');
+    expect(same).toContain('::view-transition-group(history-stats)');
+    await expect(page.locator('html')).not.toHaveAttribute('data-nav-direction', /.*/);
+    // 3 → 7 days: the chart of every reading leaves, the daily pattern arrives.
+    const swap = await animatedOnPeriod('7 days');
+    expect(swap).toContain('::view-transition-old(history-readings)');
+    expect(swap).not.toContain('::view-transition-new(history-readings)');
+    expect(swap).toContain('::view-transition-new(history-pattern)');
+    await expect(page.getByRole('heading', { name: 'Daily pattern' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('prediction can be switched on, up to two hours, with a disclaimer', async ({ page }) => {
+    // Fresh readings every 5 minutes, so there is a basis for a prediction.
+    await control('reset');
+    await login(page);
+    await expect(page.getByTestId('prediction-note')).toHaveCount(0);
+    await openSettings(page, 'Glucose & data');
+    const sw = page.getByRole('switch', { name: 'Show prediction' });
+    await expect(sw).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText(/estimate .* Do not use it for treatment decisions/)).toBeVisible();
+    await sw.click();
+    const windows = page.getByRole('group', { name: /Prediction window/ });
+    await expect(windows.getByRole('button')).toHaveText(['30 min', '1 h', '1.5 h', '2 h']);
+    await windows.getByRole('button', { name: '2 h' }).click();
+
+    await page.getByRole('link', { name: 'Dashboard' }).first().click();
+    const note = page.getByTestId('prediction-note');
+    await expect(note).toContainText('Prediction for the next 2 hours', { timeout: 15_000 });
+    await expect(note).toContainText('Do not use it for treatment decisions');
+    await expect(page.getByRole('img', { name: /readings from/ })).toHaveAccessibleName(
+      /Prediction, an estimate that is not for treatment decisions: about [\d.,]+ mmol\/L/,
+    );
+
+    // Off again, and saved to the account before the next test.
+    await openSettings(page, 'Glucose & data');
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/preferences') && r.request().method() === 'PUT' && r.ok(),
+    );
+    await page.getByRole('switch', { name: 'Show prediction' }).click();
+    await saved;
+    await page.getByRole('link', { name: 'Dashboard' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Current glucose' })).toBeVisible();
+    await expect(page.getByTestId('prediction-note')).toHaveCount(0);
+  });
+
   test('upstream failure is shown and recovery is automatic', async ({ page }) => {
     await login(page);
     await control('mode?m=500');
@@ -556,6 +633,8 @@ test.describe.serial('Nightscout Companion', () => {
     const pseudo = await animatedDuringNav();
     expect(pseudo).toContain('::view-transition-new(page)');
     expect(pseudo).toContain('::view-transition-old(page)');
+    // On a page change the history cards move with the page, not on their own.
+    expect(pseudo.filter((p) => p.includes('history-'))).toEqual([]);
     // The rest of the window is not cross-faded (the root group itself always exists).
     expect(pseudo).not.toContain('::view-transition-old(root)');
     expect(pseudo).not.toContain('::view-transition-new(root)');

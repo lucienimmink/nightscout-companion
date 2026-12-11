@@ -212,6 +212,16 @@ See [widgets.md](widgets.md).
 - Periods of 7 days or more show the pattern and statistics instead of a chart of every
   reading; 1 and 3 days keep that chart. On phones the six period buttons wrap into two rows.
 
+### Prediction and history transitions ✅
+
+- **Prediction** (Settings → Glucose & data, off by default): the AR2 forecast that Nightscout
+  uses, on the dashboard chart as a dashed line in a widening band, for 30 minutes to 2 hours.
+  The setting and the chart say it is an estimate not to be used for treatment decisions; there
+  is none from stale data or an offline copy.
+- **History transitions:** a new period morphs the cards in a view transition (the cards move,
+  resize, fade in or out). This also fixed a race where a transition that was still finishing
+  removed the next one's direction.
+
 ### Polish ✅
 
 - Dates, times and numbers follow the browser's language list (`navigator.languages`), not the
@@ -225,15 +235,15 @@ See [widgets.md](widgets.md).
 
 ## Test results
 
-Run on 2026-12-11 on `a483c4f` plus the insights and stored history changes (not yet
-committed).
+Run on 2026-12-11 on `a483c4f` plus the insights and stored history, prediction and history
+transition changes (not yet committed).
 
 | Suite                                       | Result                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/contracts` (unit conversion)      | 4 / 4 passed                                                             |
-| `apps/server` (unit + integration)          | 169 / 169 passed                                                         |
-| `apps/web` (unit)                           | 30 / 30 passed                                                           |
-| Playwright E2E (Chromium, production build) | 23 / 23 passed                                                           |
+| `apps/server` (unit + integration)          | 170 / 170 passed                                                         |
+| `apps/web` (unit)                           | 36 / 36 passed                                                           |
+| Playwright E2E (Chromium, production build) | 25 / 25 passed                                                           |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | clean                                                                    |
 | `pnpm audit --prod`                         | no known vulnerabilities                                                 |
 | Docker image                                | builds; healthy; settings survive container replacement; stops in ~0.5 s |
@@ -268,7 +278,9 @@ The E2E suite runs against the real server build and a mock Nightscout. It cover
 - 404 pages, page titles and no indexing
 - the settings layout on desktop and phone
 - mobile layout with the bottom view switcher
-- view transitions, and none with reduced motion
+- view transitions, and none with reduced motion; a new history period morphs the cards
+- prediction: switched on with a 2-hour window, the disclaimer in settings and under the chart,
+  named in the chart summary, and off again
 - adding a passkey, signing in with it, and removing it
 - logout, which also removes the offline copy
 

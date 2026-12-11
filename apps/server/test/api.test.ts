@@ -1127,6 +1127,8 @@ describe('preferences', () => {
       { ...PREFS, thresholds: { urgentLow: 80, low: 70, high: 180, urgentHigh: 250 } },
       { ...PREFS, thresholds: { ...PREFS.thresholds, urgentHigh: 900 } },
       { ...PREFS, unit: undefined },
+      { ...PREFS, showPrediction: true, predictionMinutes: 45 },
+      { ...PREFS, showPrediction: true, predictionMinutes: 180 },
     ]) {
       const res = await app.inject({
         method: 'PUT',
@@ -1143,7 +1145,28 @@ describe('preferences', () => {
       headers: as(auth),
       payload: { ...PREFS, keepOfflineCopy: false },
     });
-    expect(res.json().preferences).toEqual(PREFS);
+    // Fields added later get their defaults when left out.
+    expect(res.json().preferences).toEqual({
+      ...PREFS,
+      showPrediction: false,
+      predictionMinutes: 60,
+    });
+  });
+
+  it('reads preferences saved before the prediction fields existed, with their defaults', async () => {
+    const auth = await setupAdmin();
+    const user = services.users.listAll()[0]!;
+    services.db
+      .prepare(
+        'INSERT INTO user_preferences (user_id, data, revision, updated_at) VALUES (?, ?, 1, ?)',
+      )
+      .run(user.id, JSON.stringify(PREFS), new Date().toISOString());
+    const res = await app.inject({ url: '/api/v1/preferences', headers: { cookie: auth.cookie } });
+    expect(res.json().preferences).toEqual({
+      ...PREFS,
+      showPrediction: false,
+      predictionMinutes: 60,
+    });
   });
 
   it('survive a restart', async () => {

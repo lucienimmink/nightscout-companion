@@ -78,10 +78,13 @@ their own password here (400 `own_password`; use `POST /session/password`). Afte
 name change, that user's open streams get `resync.required` with reason `session_changed`, so
 their app reloads the session.
 
-`Preferences` is `{ theme, accent, unit, periodHours, thresholds, showTreatments }`: `theme` is
-`system | light | dark`, `accent` is `blue | teal | purple | slate`, `periodHours` is
-`3 | 6 | 12 | 24`, and `thresholds` is `{ urgentLow, low, high, urgentHigh }` in whole mg/dL
-between 39 and 400, each higher than the one before. Unknown fields are dropped. Any signed-in
+`Preferences` is
+`{ theme, accent, unit, periodHours, thresholds, showTreatments, showPrediction, predictionMinutes }`:
+`theme` is `system | light | dark`, `accent` is `blue | teal | purple | slate`, `periodHours` is
+`3 | 6 | 12 | 24`, `thresholds` is `{ urgentLow, low, high, urgentHigh }` in whole mg/dL
+between 39 and 400, each higher than the one before, and `predictionMinutes` is
+`30 | 60 | 90 | 120`. `showPrediction` (default false) and `predictionMinutes` (default 60) may
+be left out; preferences saved before they existed read with those defaults. Unknown fields are dropped. Any signed-in
 user (not only an admin) may save their own preferences.
 
 ### Widget endpoint

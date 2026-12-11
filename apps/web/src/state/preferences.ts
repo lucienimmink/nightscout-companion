@@ -1,6 +1,7 @@
 import {
   ACCENTS,
   PERIOD_HOURS,
+  PREDICTION_MINUTES,
   THEMES,
   THRESHOLD_BOUNDS,
   type GlucoseUnit,
@@ -15,6 +16,8 @@ export type ThemePreference = (typeof THEMES)[number];
 export type Accent = (typeof ACCENTS)[number];
 export const PERIODS = PERIOD_HOURS;
 export type PeriodHours = (typeof PERIODS)[number];
+export { PREDICTION_MINUTES };
+export type PredictionMinutes = (typeof PREDICTION_MINUTES)[number];
 
 /** Display thresholds in mg/dL. They only affect presentation, never the data. */
 export interface Thresholds {
@@ -32,6 +35,10 @@ export interface Preferences {
   thresholds: Thresholds;
   /** Show carbs, insulin and other treatments on charts. */
   showTreatments: boolean;
+  /** Show a short-term prediction on the dashboard chart (not for treatment decisions). */
+  showPrediction: boolean;
+  /** How far ahead the prediction looks: at most 2 hours. */
+  predictionMinutes: PredictionMinutes;
   /**
    * Keep the last received data on this device so it can be shown (marked as old) offline.
    * The only preference that is per device; the others are saved to the account.
@@ -53,6 +60,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   periodHours: 6,
   thresholds: DEFAULT_THRESHOLDS,
   showTreatments: true,
+  showPrediction: false,
+  predictionMinutes: 60,
   keepOfflineCopy: true,
 };
 
@@ -84,6 +93,10 @@ export function sanitize(raw: unknown): Preferences {
       : d.periodHours,
     thresholds: validThresholds(thresholds) ? thresholds : d.thresholds,
     showTreatments: typeof p.showTreatments === 'boolean' ? p.showTreatments : d.showTreatments,
+    showPrediction: typeof p.showPrediction === 'boolean' ? p.showPrediction : d.showPrediction,
+    predictionMinutes: PREDICTION_MINUTES.includes(p.predictionMinutes as PredictionMinutes)
+      ? (p.predictionMinutes as PredictionMinutes)
+      : d.predictionMinutes,
     keepOfflineCopy: typeof p.keepOfflineCopy === 'boolean' ? p.keepOfflineCopy : d.keepOfflineCopy,
   };
 }
