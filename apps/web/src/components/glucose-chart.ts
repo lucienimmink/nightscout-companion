@@ -19,6 +19,7 @@ import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import type { PredictionPoint } from '../lib/prediction.ts';
 import { shared } from '../styles/shared.ts';
 import { LOCALES } from '../lib/locale.ts';
+import { placeAnchor } from '../lib/chart-anchor.ts';
 
 const PAD = { top: 12, right: 12, bottom: 28, left: 44 };
 const HEIGHT = 280;
@@ -26,8 +27,6 @@ const HEIGHT = 280;
 const MARKER_SNAP_MS = 15 * 60_000;
 /** Above this many visible treatments the amount labels are left out to avoid clutter. */
 const MAX_LABELLED_TREATMENTS = 40;
-/** Above this many readings, changes are not animated (too many elements to move smoothly). */
-const MAX_ANIMATED_POINTS = 1500;
 /** A treatment belongs to a reading in the tooltip when within half a sensor interval or so. */
 const TOOLTIP_TREATMENT_WINDOW_MS = 7.5 * 60_000;
 
@@ -170,20 +169,6 @@ export class GlucoseChart extends LitElement {
         stroke: var(--view-fg-color);
         stroke-width: 2.5;
       }
-      .tooltip {
-        position: absolute;
-        top: 4px;
-        transform: translateX(-50%);
-        pointer-events: none;
-        background: var(--popover-bg-color);
-        color: var(--view-fg-color);
-        box-shadow: var(--shadow-card);
-        border-radius: 8px;
-        padding: 6px 10px;
-        font-size: 0.85rem;
-        white-space: nowrap;
-        z-index: 1;
-      }
       .empty {
         height: ${HEIGHT}px;
         display: grid;
@@ -267,7 +252,7 @@ export class GlucoseChart extends LitElement {
       .treatments-table {
         margin-top: 16px;
       }
-      .tooltip .treatment {
+      .chart-tooltip .treatment {
         display: block;
         font-size: 0.8rem;
       }
@@ -286,37 +271,6 @@ export class GlucoseChart extends LitElement {
         text-align: left;
         padding: 6px 8px;
         border-bottom: 1px solid var(--border-color);
-      }
-      /*
-       * Changing the period (or new data sliding the window) moves every element to its new
-       * place instead of jumping. Elements are keyed (repeat), so a reading keeps its dot.
-       * Only when the user has not asked for reduced motion.
-       */
-      @media (prefers-reduced-motion: no-preference) {
-        svg.animate circle {
-          transition:
-            cx 0.45s ease,
-            cy 0.45s ease,
-            r 0.15s ease;
-          animation: fade-in 0.45s ease;
-        }
-        svg.animate .move {
-          transition: transform 0.45s ease;
-        }
-        svg.animate .tick,
-        svg.animate .tr-mark {
-          animation: fade-in 0.45s ease;
-        }
-        svg.animate .band {
-          transition:
-            y 0.45s ease,
-            height 0.45s ease;
-        }
-      }
-      @keyframes fade-in {
-        from {
-          opacity: 0;
-        }
       }
       th {
         position: sticky;
@@ -511,7 +465,7 @@ export class GlucoseChart extends LitElement {
                 svg`<text class="tr-label tr-insulin" x="0" y=${Math.max(my - 10, PAD.top + 9 - cy)} text-anchor="middle">${fmt.format(tr.insulinUnits)} U</text>`,
               );
           }
-          return svg`<g class="tr-mark move" transform="translate(${cx} ${cy})"><title>${formatDateTime(tr.timestamp)}: ${describeTreatment(tr)}</title><line class="tr-guide" x1="0" x2="0" y1=${PAD.top - cy} y2=${HEIGHT - PAD.bottom - cy}></line>${marks}</g>`;
+          return svg`<g class="tr-mark" transform="translate(${cx} ${cy})"><title>${formatDateTime(tr.timestamp)}: ${describeTreatment(tr)}</title><line class="tr-guide" x1="0" x2="0" y1=${PAD.top - cy} y2=${HEIGHT - PAD.bottom - cy}></line>${marks}</g>`;
         },
       )}
     </g>`;
@@ -602,7 +556,6 @@ export class GlucoseChart extends LitElement {
         <svg
           viewBox="0 0 ${this.width} ${totalH}"
           preserveAspectRatio="none"
-          class=${points.length <= MAX_ANIMATED_POINTS ? 'animate' : ''}
           role="img"
           tabindex="0"
           aria-label=${summary}
@@ -625,7 +578,7 @@ export class GlucoseChart extends LitElement {
               (tick) => tick,
               (
                 tick,
-              ) => svg`<g class="tick move" transform="translate(${x(tick)} 0)"><line class="grid" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
+              ) => svg`<g class="tick" transform="translate(${x(tick)} 0)"><line class="grid" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
                 <text x="0" y=${totalH - 8} text-anchor=${tickAnchor(x(tick))}>${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString(LOCALES, { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
             )}
             ${repeat(
@@ -633,13 +586,13 @@ export class GlucoseChart extends LitElement {
               (l) => l.key,
               (
                 l,
-              ) => svg`<g class="move" transform="translate(0 ${y(l.v)})"><line class="threshold ${l.cls}" x1=${PAD.left} x2=${this.width - PAD.right} y1="0" y2="0"></line>
+              ) => svg`<g transform="translate(0 ${y(l.v)})"><line class="threshold ${l.cls}" x1=${PAD.left} x2=${this.width - PAD.right} y1="0" y2="0"></line>
                 <text x=${PAD.left - 6} y="4" text-anchor="end">${formatGlucose(l.v, this.unit)}</text></g>`,
             )}
           </g>
           ${
             this.showNow && Date.now() <= this.toMs
-              ? svg`<g class="move" transform="translate(${x(Date.now())} 0)"><line class="now" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line></g>`
+              ? svg`<g transform="translate(${x(Date.now())} 0)"><line class="now" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line></g>`
               : nothing
           }
           ${
@@ -660,17 +613,21 @@ export class GlucoseChart extends LitElement {
         </svg>
         ${
           sel
-            ? html`<div
-                class="tooltip"
-                role="status"
-                aria-live="polite"
-                ${ref((el) => {
-                  // CSSOM writes are allowed by the strict CSP; style attributes are not.
-                  const pct = (x(Date.parse(sel.timestamp)) / this.width) * 100;
-                  if (el instanceof HTMLElement)
-                    el.style.left = `${Math.min(Math.max(pct, 12), 88)}%`;
-                })}
-              >
+            ? html`<span
+                class="chart-anchor"
+                ${ref((el) =>
+                  placeAnchor(
+                    el,
+                    x(Date.parse(sel.timestamp)) / this.width,
+                    y(sel.valueMgDl) / totalH,
+                  ),
+                )}
+              ></span>`
+            : nothing
+        }
+        ${
+          sel
+            ? html`<div class="chart-tooltip" role="status" aria-live="polite">
                 <strong class="numeric">${formatGlucose(sel.valueMgDl, this.unit)}</strong>
                 ${this.unit} · ${RANGE_LABEL[classify(sel.valueMgDl, t)].text} ·
                 ${formatDateTime(sel.timestamp)}

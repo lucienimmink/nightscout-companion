@@ -61,11 +61,19 @@ app-shell::part(bottom-bar) {
 }
 
 /*
- * A new period on the history page: each card is its own group, so it moves and resizes to its
- * new place (the stats card slides down when the chart grows), and a card that comes or goes
- * fades. Only during that transition: on a page change the cards slide with the page. The names
- * go through ::part (exported by app-shell) for the same reason as the page above.
+ * A new period on the dashboard or the history page: each card is its own group, so it moves and
+ * resizes to its new place (the stats card slides down when the chart grows), a card that comes
+ * or goes fades, and a chart cross-fades from the old drawing to the new one. That replaces
+ * animating each of a chart's hundreds of elements, which was heavy. Only during that
+ * transition: on a page change the cards slide with the page. The names go through ::part
+ * (exported by app-shell) for the same reason as the page above.
  */
+html[data-nav-direction='period'] app-shell::part(dashboard-chart) {
+  view-transition-name: dashboard-chart;
+}
+html[data-nav-direction='period'] app-shell::part(dashboard-tir) {
+  view-transition-name: dashboard-tir;
+}
 html[data-nav-direction='period'] app-shell::part(history-readings) {
   view-transition-name: history-readings;
 }

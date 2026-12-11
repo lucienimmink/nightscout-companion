@@ -415,7 +415,7 @@ describe('glucose data', () => {
     expect(again.json().treatments).toEqual(body.treatments);
     const treatmentRequests = mock.requests
       .slice(before)
-      .filter((r) => r.path.endsWith('treatments.json'));
+      .filter((r) => r.path.endsWith('treatments.json') && !r.query.has('find[eventType]'));
     expect(treatmentRequests).toHaveLength(1);
 
     for (const q of [
@@ -428,6 +428,67 @@ describe('glucose data', () => {
       });
       expect(bad.statusCode, q).toBe(400);
     }
+  });
+
+  it('works out the basal from the profile and temp basals', async () => {
+    const now = Date.now();
+    const iso = (ms: number) => new Date(ms).toISOString();
+    mock.profiles = [
+      {
+        startDate: '2025-01-01T00:00:00.000Z',
+        defaultProfile: 'Default',
+        store: { Default: { basal: [{ time: '00:00', value: 1 }], timezone: 'UTC' } },
+      },
+    ];
+    mock.treatments = [
+      {
+        _id: 'tb1',
+        eventType: 'Temp Basal',
+        created_at: iso(now - 2 * 3600_000),
+        absolute: 0,
+        duration: 60,
+      },
+      {
+        _id: 'c1',
+        eventType: 'Meal Bolus',
+        created_at: iso(now - 3600_000),
+        carbs: 30,
+        insulin: 3,
+      },
+    ];
+    // Set before connecting: the latest day of treatments is fetched with the first poll.
+    const auth = await withActiveConnection();
+    const url = `/api/v1/glucose/history?from=${iso(now - 3 * 3600_000)}&to=${iso(now)}`;
+    const before = mock.requests.length;
+    const res = await app.inject({ url, headers: { cookie: auth.cookie } });
+    const body = res.json();
+    // 3 h at 1 U/h, of which 1 h suspended.
+    expect(body.basalUnits).toBeCloseTo(2, 2);
+    expect(body.basalError).toBeNull();
+    // The meal is not mistaken for a temp basal; boluses stay in the treatments.
+    expect(body.treatments.map((t: { id: string }) => t.id)).toEqual(['c1']);
+    // Asked for by event type, and once a minute at most.
+    const basalRequests = () =>
+      mock.requests.slice(before).filter((r) => r.query.get('find[eventType]') === 'Temp Basal')
+        .length;
+    const first = basalRequests();
+    expect(first).toBeGreaterThan(0);
+    await app.inject({ url, headers: { cookie: auth.cookie } });
+    expect(basalRequests()).toBe(first);
+
+    // (A zero schedule without temp basals, as with injections, gives no basal: basal.test.ts.)
+
+    // Without permission: an error to show, and the glucose data is still there.
+    mock.treatmentsMode = 'denied';
+    const denied = await app.inject({
+      url: `/api/v1/glucose/history?from=${iso(now - 7200_000)}&to=${iso(now)}`,
+      headers: { cookie: auth.cookie },
+    });
+    expect(denied.statusCode).toBe(200);
+    expect(denied.json().basalUnits).toBeNull();
+    expect(denied.json().basalError).toBe('No permission to read the basal data.');
+    expect(denied.json().readings.length).toBeGreaterThan(0);
+    mock.treatmentsMode = 'ok';
   });
 
   it('refuses series without an active connection', async () => {

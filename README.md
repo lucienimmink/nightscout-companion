@@ -12,7 +12,8 @@ site. You don't need to change Nightscout.
 - **Configured from the UI.** The Nightscout URL and credentials are stored server-side in
   SQLite, and the credentials are encrypted.
 - **Read-only treatments** (carbs and insulin) as markers in the charts, and **Time in Range**
-  statistics with the formulas spelled out.
+  statistics with the formulas spelled out, including carbs, bolus, basal and total insulin per
+  day (basal worked out from the Nightscout profile and temp basals, like Nightscout does).
 - **Insights over up to 90 days:** a daily pattern (median and percentile bands by time of
   day) and GMI, the estimated HbA1c. The server keeps its own encrypted copy of the readings, so
   long periods don't depend on Nightscout answering.

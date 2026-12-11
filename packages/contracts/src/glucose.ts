@@ -91,6 +91,16 @@ export const HistoryQuerySchema = z
   });
 export type HistoryQuery = z.infer<typeof HistoryQuerySchema>;
 
+/**
+ * Basal insulin of a period (up to now), worked out from the Nightscout profile and temp basals.
+ * null with no error: no pump basal to speak of (no temp basals, scheduled rate zero).
+ */
+const basalFields = {
+  basalUnits: z.number().nonnegative().nullable(),
+  /** Why the basal could not be worked out, or null. */
+  basalError: z.string().nullable(),
+};
+
 export const HistoryResponseSchema = z.object({
   from: z.iso.datetime(),
   to: z.iso.datetime(),
@@ -100,6 +110,7 @@ export const HistoryResponseSchema = z.object({
   treatments: z.array(TreatmentSchema),
   /** Why treatments could not be loaded for this range, or null. */
   treatmentsError: z.string().nullable(),
+  ...basalFields,
 });
 export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;
 
@@ -137,6 +148,7 @@ export const SeriesResponseSchema = z
     treatments: z.array(TreatmentSchema),
     /** Why treatments could not be loaded for this range, or null. */
     treatmentsError: z.string().nullable(),
+    ...basalFields,
   })
   .refine((r) => r.times.length === r.values.length, {
     message: '`times` and `values` must have the same length',

@@ -16,8 +16,10 @@ import { NightscoutClient, type ClientOptions } from '../nightscout/client.ts';
 import { withDeltas } from '../nightscout/normalize.ts';
 import { UpstreamError } from '../nightscout/http.ts';
 import { ReadingCache } from './cache.ts';
+import { BasalLoader, type BasalSummary } from '../history/basal-loader.ts';
 
 const DAY_MS = 24 * 3600_000;
+const NO_BASAL: BasalSummary = { basalUnits: null, basalError: null };
 const OVERLAP_MS = 15 * 60_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
 const HISTORY_MAX_COUNT = 10_000;
@@ -73,6 +75,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
   private readonly cache = new ReadingCache(DAY_MS + OVERLAP_MS, 5000);
   private connection: { id: string; name: string; baseUrl: string } | null = null;
   private client: NightscoutClient | null = null;
+  private basal: BasalLoader | null = null;
   private generation = 0;
   private timer: NodeJS.Timeout | undefined;
   private inflight: AbortController | undefined;
@@ -139,6 +142,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.treatmentsKey = '';
     this.connection = null;
     this.client = null;
+    this.basal = null;
     this.lastLiveAt = null;
     this.forceLive = false;
     this.importRetryAt = 0;
@@ -156,6 +160,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
           },
           this.opts.client,
         );
+        this.basal = new BasalLoader(this.client, this.now);
         this.connection = { id: active.id, name: active.name, baseUrl: active.baseUrl };
       } catch (err) {
         this.connection = { id: active.id, name: active.name, baseUrl: active.baseUrl };
@@ -596,6 +601,11 @@ export class SyncService extends EventEmitter<SyncEvents> {
     }
   }
 
+  /** Basal of a period, from the Nightscout profile and temp basals (see history/basal.ts). */
+  private basalSummary(fromMs: number, toMs: number): Promise<BasalSummary> {
+    return this.basal ? this.basal.summary(fromMs, toMs) : Promise.resolve(NO_BASAL);
+  }
+
   hasActiveConnection(): boolean {
     return this.client !== null;
   }
@@ -610,25 +620,42 @@ export class SyncService extends EventEmitter<SyncEvents> {
     const cov = conn ? this.opts.store.coverage(conn.id) : null;
     if (conn && cov && fromMs >= cov.fromMs) {
       const client = this.client;
-      const t = client
-        ? await this.historyTreatments(client, fromMs, toMs)
-        : { treatments: [], treatmentsError: null };
+      const [t, b] = await Promise.all([
+        client
+          ? this.historyTreatments(client, fromMs, toMs)
+          : { treatments: [], treatmentsError: null },
+        this.basalSummary(fromMs, toMs),
+      ]);
       const readings = this.opts.store.range(conn.id, fromMs, toMs);
-      return { ...range, readings, truncated: false, ...t };
+      return { ...range, readings, truncated: false, ...t, ...b };
     }
     const client = this.client;
     if (!client)
-      return { ...range, readings: [], truncated: false, treatments: [], treatmentsError: null };
+      return {
+        ...range,
+        readings: [],
+        truncated: false,
+        treatments: [],
+        treatmentsError: null,
+        ...NO_BASAL,
+      };
 
     const key = `${this.generation}:${Math.floor(fromMs / 60_000)}:${Math.floor(toMs / 60_000)}`;
     const hit = this.historyCache.get(key);
     if (hit && this.now() - hit.at < HISTORY_CACHE_TTL_MS) return hit.value;
 
-    const [{ readings, truncated }, t] = await Promise.all([
+    const [{ readings, truncated }, t, b] = await Promise.all([
       client.fetchEntries({ count: HISTORY_MAX_COUNT, fromMs, toMs }),
       this.historyTreatments(client, fromMs, toMs),
+      this.basalSummary(fromMs, toMs),
     ]);
-    const value: HistoryResponse = { ...range, readings: withDeltas(readings), truncated, ...t };
+    const value: HistoryResponse = {
+      ...range,
+      readings: withDeltas(readings),
+      truncated,
+      ...t,
+      ...b,
+    };
     this.historyCache.set(key, { at: this.now(), value });
     while (this.historyCache.size > HISTORY_CACHE_SIZE) {
       this.historyCache.delete(this.historyCache.keys().next().value!);
@@ -653,16 +680,21 @@ export class SyncService extends EventEmitter<SyncEvents> {
 
   /**
    * Values only, for long periods (insights): the readings straight from the database, never
-   * from Nightscout; only the treatments come from Nightscout (cached for a minute). `storedFrom` says where the stored readings start, so a period before it is
+   * from Nightscout; only the treatments and the basal come from Nightscout (cached for a
+   * minute). `storedFrom` says where the stored readings start, so a period before it is
    * reported as not available instead of looking like missing data.
    */
   async getSeries(fromMs: number, toMs: number): Promise<SeriesResponse> {
     const conn = this.connection;
     const cov = conn ? this.opts.store.coverage(conn.id) : null;
     const { t, v } = conn ? this.opts.store.values(conn.id, fromMs, toMs) : { t: [], v: [] };
-    const t2 = await this.seriesTreatments(fromMs, toMs);
+    const [t2, b] = await Promise.all([
+      this.seriesTreatments(fromMs, toMs),
+      this.basalSummary(fromMs, toMs),
+    ]);
     return {
       ...t2,
+      ...b,
       from: new Date(fromMs).toISOString(),
       to: new Date(toMs).toISOString(),
       times: t.map((ms) => Math.round(ms / 1000)),

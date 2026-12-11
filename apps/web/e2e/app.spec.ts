@@ -158,6 +158,71 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('img', { name: /Time in range, last 3 hours/ })).toBeVisible();
   });
 
+  test('a new dashboard period cross-fades the chart instead of moving every dot', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await login(page);
+    await expect(page.getByRole('img', { name: /readings from/ })).toBeVisible();
+    const animated = await page.evaluate(async () => {
+      const dash = document
+        .querySelector('app-shell')!
+        .shadowRoot!.querySelector('glucose-dashboard')!;
+      const buttons = [...dash.shadowRoot!.querySelectorAll('button')];
+      const current = buttons.find((b) => b.getAttribute('aria-pressed') === 'true')!;
+      buttons.find((b) => b !== current && /^\d+h$/.test(b.textContent!.trim()))!.click();
+      const pseudo = new Set<string>();
+      let elements = 0;
+      for (let i = 0; i < 150; i++) {
+        for (const a of document.getAnimations()) {
+          const p = (a.effect as KeyframeEffect | null)?.pseudoElement;
+          if (p) pseudo.add(p);
+        }
+        // Animations of the chart's own elements live in its shadow root.
+        const chart = dash.shadowRoot!.querySelector('glucose-chart')!;
+        elements += chart.shadowRoot!.getAnimations().length;
+        if (pseudo.size > 0 && document.documentElement.dataset.navDirection === undefined) break;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return { pseudo: [...pseudo], elements };
+    });
+    expect(animated.pseudo).toContain('::view-transition-old(dashboard-chart)');
+    expect(animated.pseudo).toContain('::view-transition-new(dashboard-chart)');
+    expect(animated.elements).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('the chart tooltip stays inside a narrow window and adds no scrollbar', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await login(page);
+    const chart = page.getByRole('img', { name: /readings from/ });
+    await chart.scrollIntoViewIfNeeded();
+    const size = () =>
+      page.evaluate(() => ({
+        w: document.documentElement.scrollWidth,
+        h: document.documentElement.scrollHeight,
+      }));
+    const before = await size();
+    const tooltip = page.locator('glucose-chart .chart-tooltip');
+    for (const key of ['End', 'Home']) {
+      await chart.focus();
+      await page.keyboard.press(key);
+      await expect(tooltip).toBeVisible();
+      const box = (await tooltip.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(360);
+      expect(box.y + box.height).toBeLessThanOrEqual(740);
+      // Anchored to the selected point: right above or below it, not at a fixed place.
+      const point = await page
+        .locator('glucose-chart .chart-anchor')
+        .evaluate((el) => el.getBoundingClientRect().y);
+      const gap = Math.min(Math.abs(point - (box.y + box.height)), Math.abs(box.y - point));
+      expect(gap).toBeLessThanOrEqual(16);
+      expect(await size()).toEqual(before);
+    }
+  });
+
   test('chart is keyboard accessible and has a table alternative', async ({ page }) => {
     await login(page);
     const chart = page.getByRole('img', { name: /readings from/ });
@@ -204,15 +269,26 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Time in range and statistics' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Time in range' })).toContainText('In range');
-    // The mock has a meal bolus (30 g, 3 U) and a correction (1.5 U) today.
+    // The mock has a meal bolus (30 g, 3 U) and a correction (1.5 U) today, a pump profile and
+    // temp basals: insulin is split into bolus, basal and their total.
     const metrics = page.locator('glucose-stats dl');
     await expect(metrics).toContainText(/Carbs per day\s*\d+ g/);
-    await expect(metrics).toContainText(/Insulin per day\s*\d+[.,]\d U/);
+    await expect(metrics).toContainText(/Total insulin per day\s*\d+[.,]\d U/);
+    const perDay = async (label: string) => {
+      const text = await metrics.getByText(label, { exact: true }).locator('..').innerText();
+      return Number(/([\d.,]+) U/.exec(text)![1]!.replace(',', '.'));
+    };
+    const bolus = await perDay('Bolus per day');
+    const basal = await perDay('Basal per day');
+    expect(basal).toBeGreaterThan(0);
+    expect(Math.abs((await perDay('Total insulin per day')) - (bolus + basal))).toBeLessThan(0.15);
     await page.getByText('How is this calculated?').click();
     await expect(page.getByText(/Standard deviation.*square root/)).toBeVisible();
-    await expect(
-      page.getByText(/Carbs and insulin per day[\s\S]*length of the period/),
-    ).toBeVisible();
+    const explained = page.locator('glucose-stats details li');
+    await expect(explained.filter({ hasText: 'length of the period' })).toContainText(
+      'Carbs and bolus per day',
+    );
+    await expect(explained.filter({ hasText: 'temp basals' })).toContainText('Basal per day');
     await page.getByRole('button', { name: '3 days' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
     await page.getByRole('button', { name: 'Earlier' }).click();
@@ -241,6 +317,7 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByText('Not enough data')).toBeVisible();
     // Treatments for long periods come along with the stored values.
     await expect(page.locator('glucose-stats dl')).toContainText(/Carbs per day\s*\d+ g/);
+    await expect(page.locator('glucose-stats dl')).toContainText(/Basal per day\s*\d+[.,]\d U/);
 
     await pattern.focus();
     await page.keyboard.press('ArrowRight');
@@ -281,7 +358,6 @@ test.describe.serial('Nightscout Companion', () => {
         [...view.shadowRoot!.querySelectorAll('button')]
           .find((b) => b.textContent?.trim() === label)!
           .click();
-        // The transition starts when the period's data has arrived; collect what animates.
         // The transition starts when the period's data has arrived; collect what animates.
         const seen = new Set<string>();
         for (let i = 0; i < 150; i++) {

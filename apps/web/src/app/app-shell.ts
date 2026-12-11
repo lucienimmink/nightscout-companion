@@ -14,6 +14,9 @@ import '../pages/settings-page.ts';
  * Symbolic icons on a 16×16 grid, drawn with currentColor like GNOME's symbolic icons, so
  * they share one size and baseline (Unicode glyphs come from different fonts and don't).
  */
+/** Cards of the dashboard that cross-fade on their own when the period changes. */
+const DASHBOARD_PARTS = 'dashboard-chart, dashboard-tir';
+
 const ICONS = {
   // Gauge
   dashboard: svg`<path d="M2.5 12a5.5 5.5 0 1 1 11 0" /><path d="M8 12l2.75-4.25" /><circle cx="8" cy="12" r="1.25" class="fill" />`,
@@ -265,7 +268,7 @@ export class AppShell extends LitElement {
           <p><a class="button" href="/">Go to the dashboard</a></p>
         </section>`;
       default:
-        return html`<glucose-dashboard></glucose-dashboard>`;
+        return html`<glucose-dashboard exportparts=${DASHBOARD_PARTS}></glucose-dashboard>`;
     }
   }
 
@@ -319,7 +322,7 @@ export class AppShell extends LitElement {
           >
           <button @click=${() => store.refreshSession()}>Retry</button>
         </div>
-        <glucose-dashboard></glucose-dashboard>
+        <glucose-dashboard exportparts=${DASHBOARD_PARTS}></glucose-dashboard>
       </div>`;
     } else if (!session) {
       content = s.sessionError

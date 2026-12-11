@@ -83,6 +83,44 @@ function demoValue(ms: number): number {
   return Math.round(Math.min(400, Math.max(45, v)));
 }
 
+/** A pump profile: three basal rates a day, in a real timezone. */
+const profiles = [
+  {
+    _id: 'e2e-profile',
+    defaultProfile: 'Default',
+    startDate: '2024-01-01T00:00:00.000Z',
+    store: {
+      Default: {
+        timezone: 'Europe/Amsterdam',
+        units: 'mmol',
+        basal: [
+          { time: '00:00', timeAsSeconds: 0, value: 0.8 },
+          { time: '06:00', timeAsSeconds: 21_600, value: 1.1 },
+          { time: '22:00', timeAsSeconds: 79_200, value: 0.9 },
+        ],
+      },
+    },
+  },
+];
+
+/** A loop's temp basals: one every 30 minutes for 20 of them, the scheduled rate in between. */
+let tempBasals: Record<string, unknown>[] = [];
+function seedTempBasals(endMs: number, days: number) {
+  tempBasals = [];
+  const step = 30 * 60_000;
+  for (let ms = Math.floor((endMs - days * 86_400_000) / step) * step; ms <= endMs; ms += step) {
+    const absolute = Math.round((0.3 + 1.4 * dayNoise(ms, 90 + ((ms / step) % 48))) * 100) / 100;
+    tempBasals.push({
+      _id: `e2e-tb${ms}`,
+      eventType: 'Temp Basal',
+      created_at: new Date(ms).toISOString(),
+      absolute,
+      rate: absolute,
+      duration: 20,
+    });
+  }
+}
+
 /** Days of demo data: enough for the daily pattern and GMI over 30 days. */
 const DEMO_DAYS = 30;
 
@@ -127,6 +165,7 @@ function seedDemo(endMs: number) {
   }
 }
 if (process.env.MOCK_SCENARIO === 'demo') seedDemo(Date.now() - 60_000);
+seedTempBasals(Date.now() - 60_000, process.env.MOCK_SCENARIO === 'demo' ? DEMO_DAYS : SEED_DAYS);
 
 http
   .createServer((req, res) => {
@@ -175,15 +214,24 @@ http
       const count = Number(url.searchParams.get('count') ?? 10);
       return json(200, entries.filter((e) => e.date >= gte && e.date <= lte).slice(0, count));
     }
+    if (url.pathname === '/api/v1/profile.json') return json(200, profiles);
     if (url.pathname === '/api/v1/treatments.json') {
-      const gte = Date.parse(url.searchParams.get('find[created_at][$gte]') ?? '') || -Infinity;
-      const lte = Date.parse(url.searchParams.get('find[created_at][$lte]') ?? '') || Infinity;
+      const q = (k: string) => Date.parse(url.searchParams.get(`find[created_at][${k}]`) ?? '');
+      const gte = q('$gte') || -Infinity;
+      const lte = q('$lte') || Infinity;
+      const lt = q('$lt') || Infinity;
+      const type = url.searchParams.get('find[eventType]');
+      const count = Number(url.searchParams.get('count') ?? 100);
+      // Like Nightscout: newest first, at most `count`.
       return json(
         200,
-        treatments.filter((t) => {
-          const ms = Date.parse(String(t.created_at));
-          return ms >= gte && ms <= lte;
-        }),
+        [...treatments, ...tempBasals]
+          .filter((t) => {
+            const ms = Date.parse(String(t.created_at));
+            return ms >= gte && ms <= lte && ms < lt && (type === null || t.eventType === type);
+          })
+          .sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at)))
+          .slice(0, count),
       );
     }
     json(404, { status: 404 });

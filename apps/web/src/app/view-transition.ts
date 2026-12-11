@@ -2,8 +2,8 @@
  * Runs a DOM update inside a View Transition when the browser supports it and the user has not
  * asked for reduced motion; otherwise just runs the update. `direction` is exposed to CSS as
  * `html[data-nav-direction]` while the transition runs (styles in styles/view-transitions.css):
- * forward/back/none for page changes, `period` for a new period on the history page, where the
- * cards morph on their own instead of the page moving.
+ * forward/back/none for page changes, `period` for a new period on the dashboard or the history
+ * page, where the cards morph and the charts cross-fade on their own instead of the page moving.
  */
 export function withViewTransition(
   update: () => Promise<unknown> | void,

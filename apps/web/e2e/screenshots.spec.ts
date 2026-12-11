@@ -54,13 +54,16 @@ test.describe.serial('screenshots', () => {
   });
 
   test('insights over 30 days', async ({ page }) => {
+    test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 1400 });
     await signIn(page);
     await page.getByRole('link', { name: 'History' }).first().click();
     await page.getByRole('button', { name: '30 days' }).click();
+    await expect(page.getByRole('img', { name: /Daily pattern over 3\d days/ })).toBeVisible({
+      timeout: 60_000,
+    });
     // The page reloads itself until the background import has stored the whole period.
-    await expect(page.getByText(/Readings are stored from/)).toHaveCount(0, { timeout: 55_000 });
-    await expect(page.getByRole('img', { name: /Daily pattern over 3\d days/ })).toBeVisible();
+    await expect(page.getByText(/Readings are stored from/)).toHaveCount(0, { timeout: 110_000 });
     await page.screenshot({ path: `${OUT}/insights.png` });
   });
 

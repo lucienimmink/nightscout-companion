@@ -40,6 +40,10 @@ export class UserSettings extends LitElement {
   static override styles = [
     shared,
     css`
+      /* Space between the users list and the form below it. */
+      .add-section {
+        margin-top: 32px;
+      }
       form.add {
         display: grid;
         gap: 12px;
@@ -414,7 +418,7 @@ export class UserSettings extends LitElement {
         }
       </section>
 
-      <section class="stack" aria-labelledby="add-user-h">
+      <section class="stack add-section" aria-labelledby="add-user-h">
         <h3 id="add-user-h" class="heading">Add a user</h3>
         <form class="add" @submit=${this.create} novalidate>
           <ul class="boxed-list">

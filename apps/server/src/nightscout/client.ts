@@ -138,4 +138,47 @@ export class NightscoutClient {
     }
     return { treatments: normalizeTreatments(body), truncated: body.length >= query.count };
   }
+
+  /**
+   * GET /api/v1/profile.json: the profile documents (basal schedules), raw; parsed by
+   * history/basal.ts. Same permission as treatments ("readable" role).
+   */
+  async fetchProfiles(signal?: AbortSignal): Promise<unknown[]> {
+    const body = await this.get('api/v1/profile.json', {}, signal);
+    if (!Array.isArray(body)) {
+      throw new UpstreamError(
+        'invalid_response',
+        'Nightscout returned an unexpected profile format',
+      );
+    }
+    return body;
+  }
+
+  /**
+   * Treatments of one event type (temp basals, profile switches), raw, newest first (the
+   * Nightscout default order). `beforeMs` asks for the ones before a time instead of a range.
+   */
+  async fetchTreatmentsOfType(
+    query: { eventType: string; count: number; fromMs?: number; toMs?: number; beforeMs?: number },
+    signal?: AbortSignal,
+  ): Promise<{ items: unknown[]; truncated: boolean }> {
+    const params: Record<string, string> = {
+      count: String(query.count),
+      'find[eventType]': query.eventType,
+    };
+    if (query.fromMs !== undefined)
+      params['find[created_at][$gte]'] = new Date(query.fromMs).toISOString();
+    if (query.toMs !== undefined)
+      params['find[created_at][$lte]'] = new Date(query.toMs).toISOString();
+    if (query.beforeMs !== undefined)
+      params['find[created_at][$lt]'] = new Date(query.beforeMs).toISOString();
+    const body = await this.get('api/v1/treatments.json', params, signal);
+    if (!Array.isArray(body)) {
+      throw new UpstreamError(
+        'invalid_response',
+        'Nightscout returned an unexpected treatments format',
+      );
+    }
+    return { items: body, truncated: body.length >= query.count };
+  }
 }

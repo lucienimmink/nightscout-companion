@@ -8,8 +8,8 @@ followed by the follow-ups listed below.
 The MVP (WP1–WP7) is done, and so are these follow-ups: password change and reset, treatments,
 statistics, the PWA with an offline copy, widgets (device tokens, pop-out window, Cinnamon
 desklet), passkeys, display preferences saved to the account, user management, quieter
-logging, and insights over up to 90 days (GMI and a daily pattern) from an encrypted copy of the
-readings on the server. All tests, lint, typecheck and `pnpm audit` pass. The main open items are
+logging, insights over up to 90 days (GMI and a daily pattern) from an encrypted copy of the
+readings on the server, and basal per day from the Nightscout profile and temp basals. All tests, lint, typecheck and `pnpm audit` pass. The main open items are
 in [Known limitations and open risks](#known-limitations-and-open-risks); options for later
 versions are in [Options for future versions](#options-for-future-versions).
 
@@ -222,6 +222,18 @@ See [widgets.md](widgets.md).
   resize, fade in or out). This also fixed a race where a transition that was still finishing
   removed the next one's direction.
 
+### Basal, tooltips and chart motion ✅
+
+- **Basal per day** in the history statistics, with bolus and total insulin per day next to it.
+  The server works it out like Nightscout does: the profile's basal schedule (in its timezone,
+  with AAPS profile switches) replaced by temp basals while they run. Without a pump basal
+  (injections) the card shows one "Insulin per day" figure, as before.
+- **Chart tooltips** are placed by CSS anchor positioning: they stay inside the window and can't
+  add a scrollbar. Same for the daily pattern.
+- **Chart motion:** the per-element animations (every dot gliding) are gone; a new period on the
+  dashboard or the history page cross-fades the chart in a view transition.
+- The "Add a user" heading has room above it.
+
 ### Polish ✅
 
 - Dates, times and numbers follow the browser's language list (`navigator.languages`), not the
@@ -235,15 +247,15 @@ See [widgets.md](widgets.md).
 
 ## Test results
 
-Run on 2026-12-11 on `a483c4f` plus the insights and stored history, prediction and history
-transition changes (not yet committed).
+Run on 2026-12-11 on `9ae52eb` plus the basal, tooltip and chart motion changes (not yet
+committed).
 
 | Suite                                       | Result                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/contracts` (unit conversion)      | 4 / 4 passed                                                             |
-| `apps/server` (unit + integration)          | 170 / 170 passed                                                         |
+| `apps/server` (unit + integration)          | 179 / 179 passed                                                         |
 | `apps/web` (unit)                           | 36 / 36 passed                                                           |
-| Playwright E2E (Chromium, production build) | 25 / 25 passed                                                           |
+| Playwright E2E (Chromium, production build) | 27 / 27 passed                                                           |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | clean                                                                    |
 | `pnpm audit --prod`                         | no known vulnerabilities                                                 |
 | Docker image                                | builds; healthy; settings survive container replacement; stops in ~0.5 s |
@@ -257,10 +269,13 @@ The E2E suite runs against the real server build and a mock Nightscout. It cover
 - SSE delivering the same reading to two browsers
 - preferences: unit, theme and period
 - preferences following the account to a fresh browser, and live to a second open browser
-- time in range on the dashboard
-- keyboard chart exploration and the table view
+- time in range on the dashboard, and a new period cross-fading the chart without animating
+  its elements
+- keyboard chart exploration and the table view; the tooltip anchored to the point, inside a
+  narrow window and without changing the page size
 - treatments in the chart and table, and the preference to hide them
-- history, including the statistics card, carbs and insulin per day, and the explanation
+- history, including the statistics card, carbs, bolus, basal and total insulin per day (the
+  total matching the sum), and the explanation
 - upstream failure and automatic recovery
 - stale data from another Nightscout URL (the stored readings are dropped), never shown as in
   range
@@ -297,13 +312,21 @@ The suite also fails on any CSP violation or console error.
 4. **Stored readings are not re-checked.** A reading deleted or corrected in Nightscout after the
    server copied it stays in the copy, and so in history and statistics. Only a changed URL or a
    deleted connection clears it.
-5. **No push source.** The server polls Nightscout. Nightscout's socket.io or the v3 API could
+5. **Basal not checked against real pump data.** The calculation follows Nightscout's
+   (profile, profile switches, temp basals) and is tested on synthetic data, including a
+   daylight saving day, but not yet against a real Loop or AAPS history and its pump totals.
+6. **Long periods can hit the treatments limit with a loop.** The carbs and insulin of 30 and 90
+   days come from one treatments request of at most 20,000 items, and Nightscout returns temp
+   basals in it too: 288 a day with a loop is about 26,000 for 90 days, which shows "too many
+   treatments". Asking for carbs and insulin by field would avoid it, but Nightscout's handling
+   of such filters has not been verified.
+7. **No push source.** The server polls Nightscout. Nightscout's socket.io or the v3 API could
    push changes instead, which would mean fewer requests and faster updates.
-6. **Session store and rate limiter are in-process.** That is fine for a single container.
+8. **Session store and rate limiter are in-process.** That is fine for a single container.
    Running several replicas would need shared state.
-7. **Offline copy is per browser and in `localStorage`.** Anyone with access to that browser
+9. **Offline copy is per browser and in `localStorage`.** Anyone with access to that browser
    profile can read it until sign-out. It can be turned off in Settings.
-8. **Not a medical device.** No alarms. The existing systems remain primary.
+10. **Not a medical device.** No alarms. The existing systems remain primary.
 
 ## Options for future versions
 
@@ -328,7 +351,7 @@ Grouped by theme, with a rough size (S, M, L). Nothing here is planned yet.
 
 | Option                                                                                       | Size | Why                                              |
 | -------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------ |
-| Push source: Nightscout socket.io, or v3 `lastModified` polling                              | L    | Fewer requests, faster updates (risk 5)          |
+| Push source: Nightscout socket.io, or v3 `lastModified` polling                              | L    | Fewer requests, faster updates (risk 7)          |
 | Read-only `devicestatus`: IOB, COB, pump and loop status                                     | M    | Context next to the glucose value for loop users |
 | More treatment types (temp basals, notes, site and sensor changes) as optional chart markers | M    | Completes the picture on the history page        |
 | Watch several connections at once (e.g. a caregiver following two people)                    | L    | Today only one connection is active              |

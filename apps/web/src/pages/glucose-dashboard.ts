@@ -9,6 +9,7 @@ import '../components/sync-status.ts';
 import '../components/tir-donut.ts';
 import '../components/connection-form.ts';
 import { predict } from '../lib/prediction.ts';
+import { withViewTransition } from '../app/view-transition.ts';
 
 /** "30 minutes", "1 hour", "1.5 hours", "2 hours". */
 function windowLabel(minutes: number): string {
@@ -113,6 +114,20 @@ export class GlucoseDashboard extends LitElement {
     </section>`;
   }
 
+  /**
+   * A new period redraws the whole chart (hundreds of dots, ticks and markers at once). Instead
+   * of animating each element, the old and new chart cross-fade in a View Transition.
+   */
+  private choosePeriod(hours: (typeof PERIODS)[number]) {
+    if (hours === preferences.get().periodHours) return;
+    withViewTransition(async () => {
+      preferences.update({ periodHours: hours });
+      await this.updateComplete;
+      const children = this.renderRoot.querySelectorAll<LitElement>('glucose-chart, tir-donut');
+      await Promise.all([...children].map((c) => c.updateComplete));
+    }, 'period');
+  }
+
   override render() {
     // Every page has one h1; here the cards speak for themselves, so it is for screen
     // readers and the document outline only.
@@ -197,7 +212,7 @@ export class GlucoseDashboard extends LitElement {
           .thresholds=${p.thresholds}
           .now=${now}
         ></glucose-reading>
-        <section class="card a-chart" aria-labelledby="chart-h">
+        <section class="card a-chart" part="dashboard-chart" aria-labelledby="chart-h">
           <div class="chart-head">
             <h2 id="chart-h" class="heading">Last ${p.periodHours} hours</h2>
             <div class="linked" role="group" aria-label="Period" ?hidden=${offline}>
@@ -205,7 +220,7 @@ export class GlucoseDashboard extends LitElement {
                 (h) =>
                   html`<button
                     aria-pressed=${p.periodHours === h}
-                    @click=${() => preferences.update({ periodHours: h })}
+                    @click=${() => this.choosePeriod(h)}
                   >
                     ${h}h
                   </button>`,
@@ -238,7 +253,7 @@ export class GlucoseDashboard extends LitElement {
               : nothing
           }
         </section>
-        <section class="card a-tir" aria-label="Time in range">
+        <section class="card a-tir" part="dashboard-tir" aria-label="Time in range">
           <tir-donut
             .readings=${d.snapshot.history}
             .unit=${p.unit}

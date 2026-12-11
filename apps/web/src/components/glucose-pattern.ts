@@ -9,6 +9,7 @@ import {
   type PatternBin,
 } from '../lib/pattern.ts';
 import { LOCALES } from '../lib/locale.ts';
+import { placeAnchor } from '../lib/chart-anchor.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
 
@@ -117,21 +118,7 @@ export class GlucosePattern extends LitElement {
         stroke: var(--card-bg-color);
         stroke-width: 2;
       }
-      .tooltip {
-        position: absolute;
-        top: 4px;
-        transform: translateX(-50%);
-        pointer-events: none;
-        background: var(--popover-bg-color);
-        color: var(--view-fg-color);
-        box-shadow: var(--shadow-card);
-        border-radius: 8px;
-        padding: 6px 10px;
-        font-size: 0.85rem;
-        white-space: nowrap;
-        z-index: 1;
-      }
-      .tooltip span {
+      .chart-tooltip span {
         display: block;
       }
       .empty {
@@ -420,17 +407,21 @@ export class GlucosePattern extends LitElement {
         </svg>
         ${
           sel
-            ? html`<div
-                class="tooltip"
-                role="status"
-                aria-live="polite"
-                ${ref((el) => {
-                  // CSSOM writes are allowed by the strict CSP; style attributes are not.
-                  const pct = (x(sel.startMinute + p.binMinutes / 2) / this.width) * 100;
-                  if (el instanceof HTMLElement)
-                    el.style.left = `${Math.min(Math.max(pct, 16), 84)}%`;
-                })}
-              >
+            ? html`<span
+                class="chart-anchor"
+                ${ref((el) =>
+                  placeAnchor(
+                    el,
+                    x(sel.startMinute + p.binMinutes / 2) / this.width,
+                    y(sel.p50) / HEIGHT,
+                  ),
+                )}
+              ></span>`
+            : nothing
+        }
+        ${
+          sel
+            ? html`<div class="chart-tooltip" role="status" aria-live="polite">
                 <strong
                   >${clock(sel.startMinute)}–${clock((sel.startMinute + p.binMinutes) % 1440)}</strong
                 >

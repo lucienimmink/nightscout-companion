@@ -428,4 +428,51 @@ export const shared = css`
       transform: rotate(360deg);
     }
   }
+
+  /*
+   * Chart tooltips. A zero-size anchor sits on the selected point (its two coordinates are the
+   * only thing set from script, see the charts); the tooltip is placed against it purely by CSS
+   * anchor positioning. Fixed positioning takes it out of the page's scrollable area, so it can
+   * never add a scrollbar, and the fallbacks keep it inside the window: above the point, centred
+   * when there is room, otherwise shifted to one side, otherwise below.
+   */
+  .chart-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    anchor-name: --chart-point;
+  }
+  .chart-tooltip {
+    position: fixed;
+    position-anchor: --chart-point;
+    position-area: top;
+    position-try-fallbacks:
+      top span-right,
+      top span-left,
+      bottom,
+      bottom span-right,
+      bottom span-left;
+    margin: 12px;
+    max-width: min(320px, calc(100vw - 24px));
+    pointer-events: none;
+    background: var(--popover-bg-color);
+    color: var(--view-fg-color);
+    box-shadow: var(--shadow-card);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    z-index: 10;
+  }
+  /* Browsers without anchor positioning: a fixed place at the top of the plot. */
+  @supports not (anchor-name: --a) {
+    .chart-tooltip {
+      position: absolute;
+      top: 4px;
+      left: 50%;
+      translate: -50% 0;
+      margin: 0;
+      max-width: calc(100% - 8px);
+    }
+  }
 `;

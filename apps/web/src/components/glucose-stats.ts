@@ -46,6 +46,8 @@ export class GlucoseStatsCard extends LitElement {
     showGmi: { type: Boolean },
     treatments: { attribute: false },
     treatmentsError: {},
+    basalUnits: { attribute: false },
+    basalError: {},
   };
   declare readings: GlucoseReading[];
   declare unit: GlucoseUnit;
@@ -58,6 +60,10 @@ export class GlucoseStatsCard extends LitElement {
   declare treatments: Treatment[] | null;
   /** Why treatments could not be loaded, or null. */
   declare treatmentsError: string | null;
+  /** Basal insulin of the period up to now (server-side, from the profile); null: none. */
+  declare basalUnits: number | null;
+  /** Why the basal could not be worked out, or null. */
+  declare basalError: string | null;
 
   static override styles = [
     shared,
@@ -157,29 +163,57 @@ export class GlucoseStatsCard extends LitElement {
     this.showGmi = false;
     this.treatments = null;
     this.treatmentsError = null;
+    this.basalUnits = null;
+    this.basalError = null;
   }
 
+  /** Whether there is a pump basal to show (a value, or a reason it is missing). */
+  private get hasBasal(): boolean {
+    return this.basalUnits !== null || this.basalError !== null;
+  }
+
+  /**
+   * Carbs and insulin per day. With a pump basal the insulin is split into bolus, basal and
+   * total; without one (injections) it is one figure, as recorded.
+   */
   private renderTreatmentMetrics() {
     if (this.treatments === null) return nothing;
-    if (this.treatmentsError) {
-      return html`<div>
-          <dt>Carbs per day</dt>
-          <dd><span class="dim" title=${this.treatmentsError}>Not available</span></dd>
-        </div>
-        <div>
-          <dt>Insulin per day</dt>
-          <dd><span class="dim" title=${this.treatmentsError}>Not available</span></dd>
-        </div>`;
-    }
-    const t = treatmentTotals(this.treatments, this.fromMs, this.toMs);
-    return html`<div>
-        <dt>Carbs per day</dt>
-        <dd>${GRAMS.format(t.carbsPerDay)} g</dd>
-      </div>
-      <div>
-        <dt>Insulin per day</dt>
-        <dd>${UNITS.format(t.insulinPerDay)} U</dd>
+    const na = (why: string) => html`<span class="dim" title=${why}>Not available</span>`;
+    const t = this.treatmentsError
+      ? null
+      : treatmentTotals(this.treatments, this.fromMs, this.toMs);
+    const days = Math.max(0, this.toMs - this.fromMs) / 86_400_000;
+    const basalPerDay = this.basalUnits !== null && days > 0 ? this.basalUnits / days : null;
+    const metric = (label: string, value: unknown) =>
+      html`<div>
+        <dt>${label}</dt>
+        <dd>${value}</dd>
       </div>`;
+    return html`
+      ${metric('Carbs per day', t ? `${GRAMS.format(t.carbsPerDay)} g` : na(this.treatmentsError!))}
+      ${metric(
+        this.hasBasal ? 'Bolus per day' : 'Insulin per day',
+        t ? `${UNITS.format(t.insulinPerDay)} U` : na(this.treatmentsError!),
+      )}
+      ${
+        this.hasBasal
+          ? metric(
+              'Basal per day',
+              basalPerDay !== null
+                ? `${UNITS.format(basalPerDay)} U`
+                : na(this.basalError ?? 'No basal in this period.'),
+            )
+          : nothing
+      }
+      ${
+        basalPerDay !== null
+          ? metric(
+              'Total insulin per day',
+              t ? `${UNITS.format(t.insulinPerDay + basalPerDay)} U` : na(this.treatmentsError!),
+            )
+          : nothing
+      }
+    `;
   }
 
   private g(mg: number): string {
@@ -326,11 +360,25 @@ export class GlucoseStatsCard extends LitElement {
           ${
             this.treatments !== null
               ? html`<li>
-                  <strong>Carbs and insulin per day</strong>: all carbs and all insulin recorded as
-                  treatments in Nightscout in the period, divided by the length of the period in
-                  days (a period that ends now counts the part that has passed). A day without
-                  entries counts as zero. Only amounts recorded as treatments count: boluses and
-                  logged injections, not a pump's basal rate.
+                  <strong>Carbs and ${this.hasBasal ? 'bolus' : 'insulin'} per day</strong>: all
+                  carbs and all insulin recorded as treatments in Nightscout in the period (boluses,
+                  including automatic ones, and logged injections), divided by the length of the
+                  period in days (a period that ends now counts the part that has passed). A day
+                  without entries counts as zero.
+                </li>`
+              : nothing
+          }
+          ${
+            this.treatments !== null && this.hasBasal
+              ? html`<li>
+                  <strong>Basal per day</strong>: the basal your pump delivered, worked out like
+                  Nightscout does from the basal schedule in the Nightscout profile (in the
+                  profile's time zone, including profile switches) and the temp basals your pump or
+                  loop uploaded. A temp basal replaces the scheduled rate while it runs. A pump
+                  suspension counts only when it was uploaded as a temp basal of zero, and times
+                  without data in Nightscout count at the scheduled rate. So it is an estimate; your
+                  pump's own history is exact. <strong>Total insulin per day</strong> is bolus plus
+                  basal.
                 </li>`
               : nothing
           }

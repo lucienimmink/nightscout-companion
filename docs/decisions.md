@@ -128,12 +128,31 @@ statistics charts are needed in a later phase.
 - The formulas are shown in the UI under "How is this calculated?".
 - Carbs and insulin per day: the sum of the treatment amounts in the period divided by its
   length in days (a period that ends now counts the part that has passed), so a day without
-  entries counts as zero rather than being left out. Only amounts recorded as treatments count;
-  a pump's basal rate is not in the treatments and is not included. Shown only with "Show
-  treatments" on; "Not available" when treatments can't be loaded. For 30 and 90 days the
-  treatments come with `/glucose/series` from Nightscout (cached a minute, so the reload during
-  an import doesn't repeat the request); they are small and can change upstream, so they are
-  not stored.
+  entries counts as zero rather than being left out. Shown only with "Show treatments" on;
+  "Not available" when treatments can't be loaded.
+- Basal per day: a pump's basal is not a treatment amount, so the server works it out
+  (`history/basal.ts`) the way Nightscout's own basal display does: the scheduled rate from the
+  profile (`api/v1/profile.json`; the document with the latest `startDate`, its basal schedule in
+  the profile's IANA timezone, UTC without one), AAPS profile switches (another profile or
+  `profileJson`, percentage, timeshift, duration with fallback to the previous switch), and temp
+  basals (`absolute`, else `percent` of the scheduled rate; a newer one ends the one before,
+  duration 0 cancels). Integrated per minute at mid-minute: well under a percent off, without
+  working out every schedule boundary in local time.
+  - With a basal, insulin shows as bolus, basal and total per day; the history and series
+    responses carry `basalUnits` and `basalError`.
+  - No temp basal in the period and a scheduled rate of zero (or no profile) means injections:
+    `basalUnits` is null without an error, and the card shows one "Insulin per day" figure as
+    recorded, as before. A non-zero profile basal without a pump would be counted; the
+    explanation in the card says what it is based on.
+  - Times without data in Nightscout count at the scheduled rate, and a suspension counts only
+    when uploaded as a zero temp basal: an estimate, which the card says.
+  - Temp basals (288 a day with a loop) are fetched by event type in blocks of a week, in
+    parallel (3); blocks that ended over an hour ago are kept an hour, recent ones a minute.
+    Profiles are kept 10 minutes, a result a minute. A block at the 10,000-item limit gives
+    an error rather than a wrong total. Nothing of it is stored. For 30 and 90 days the
+    treatments come with `/glucose/series` from Nightscout (cached a minute, so the reload during
+    an import doesn't repeat the request); they are small and can change upstream, so they are
+    not stored.
 - The dashboard donut uses the same `computeStats` over the selected chart period, so its
   numbers always match the history card for the same span. Its list repeats every percentage
   as text; the donut alone never carries the information.
@@ -212,29 +231,44 @@ statistics charts are needed in a later phase.
 
 ## Motion
 
-- Changing the period, and new data sliding the window, animate the chart (dots glide via
-  `cx`/`cy` transitions, gridlines, thresholds, the target band and treatment markers via
-  `transform`), the dashboard donut (`stroke-dasharray`) and the history bar (`width`).
-- Plain CSS transitions on keyed elements (Lit `repeat`), so a reading keeps its dot; no
-  animation library and nothing that conflicts with the strict CSP.
-- Only inside `@media (prefers-reduced-motion: no-preference)`: with reduced motion, changes
-  are instant. Above 1,500 readings in view the chart does not animate, to stay smooth.
+- The glucose chart itself does not animate its elements. Moving hundreds of dots, ticks and
+  markers at once (each with its own CSS transition) was heavy. A new period cross-fades the
+  chart from the old drawing to the new one in a View Transition instead (see below); new data
+  arriving just redraws.
+- The dashboard donut (`stroke-dasharray`) and the history bar (`width`) keep their cheap CSS
+  transitions, only inside `@media (prefers-reduced-motion: no-preference)`.
 - Switching pages uses the View Transitions API (`app/view-transition.ts`): only the page
   content (`<main part="page">`) slides, in the order of the navigation tabs; the header and
   bottom bar stay put. The transition name is set from the document stylesheet through
   `app-shell::part(page)`, because a name declared inside a shadow tree is not captured by
   `document.startViewTransition`. With reduced motion, or in a browser without the API, the page
   just switches.
-- A new period on the history page is a view transition too (direction `period`): each card
-  (`history-readings`, `history-pattern`, `history-stats`, exported by app-shell through
-  `exportparts`) is its own group, so it moves and resizes to its new place and a card that
-  comes or goes fades. The names only apply during that transition, so on a page change the
+- A new period on the dashboard or the history page is a view transition too (direction
+  `period`): each card (`dashboard-chart`, `dashboard-tir`, `history-readings`,
+  `history-pattern`, `history-stats`, exported by app-shell through `exportparts`) is its own
+  group, so it moves and resizes to its new place, a chart cross-fades between its old and new
+  drawing, and a card that comes or goes fades. The browser animates two snapshots, whatever
+  the number of readings. The names only apply during that transition, so on a page change the
   cards slide with the page. The transition runs when the new data arrives, and the cards follow
   the period of the data they show, not the button just pressed, so nothing jumps at the click.
   The automatic reload during an import has no transition.
 - A transition that is skipped because a new one starts (e.g. a period chosen while the page
   change into History is still running) finishes at once; only the latest transition may clear
   `data-nav-direction`, or it would take the new one's card names away.
+
+## Chart tooltips
+
+- Placed by CSS anchor positioning (`.chart-anchor` and `.chart-tooltip` in
+  `styles/shared.ts`): above the selected point, centred when there is room, otherwise shifted
+  to one side or flipped below (`position-try-fallbacks`), so it stays inside the window.
+- `position: fixed` takes it out of the page's scrollable area, so a tooltip can never add a
+  scrollbar. Nothing above the charts creates a containing block for fixed elements
+  (`transform`, `filter`, `contain`, `container-type`); one would break this.
+- The anchor is a zero-size HTML element on the selected point. SVG elements, and HTML inside an
+  SVG `foreignObject`, are not accepted as anchors (Chromium). The anchor's two coordinates are
+  set by CSSOM (`lib/chart-anchor.ts`), because the strict CSP refuses style attributes; that is
+  the only script involved.
+- A browser without anchor positioning shows the tooltip at the top centre of the plot.
 
 ## Prediction
 

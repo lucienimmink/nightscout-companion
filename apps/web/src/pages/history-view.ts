@@ -41,6 +41,8 @@ interface PeriodData {
   readings: GlucoseReading[];
   treatments: Treatment[];
   treatmentsError: string | null;
+  basalUnits: number | null;
+  basalError: string | null;
   truncated: boolean;
   /** Long periods only: where the stored history starts, and whether it is still importing. */
   storedFrom: number | null;
@@ -52,6 +54,8 @@ function fromHistory(h: HistoryResponse): Omit<PeriodData, 'span' | 'fromMs' | '
     readings: h.readings,
     treatments: h.treatments,
     treatmentsError: h.treatmentsError,
+    basalUnits: h.basalUnits,
+    basalError: h.basalError,
     truncated: h.truncated,
     storedFrom: null,
     importing: false,
@@ -67,6 +71,8 @@ function fromSeries(s: SeriesResponse): Omit<PeriodData, 'span' | 'fromMs' | 'to
     })),
     treatments: s.treatments,
     treatmentsError: s.treatmentsError,
+    basalUnits: s.basalUnits,
+    basalError: s.basalError,
     truncated: false,
     storedFrom: s.storedFrom === null ? null : Date.parse(s.storedFrom),
     importing: s.importing,
@@ -358,6 +364,8 @@ export class HistoryView extends LitElement {
           ?showGmi=${span >= GMI_MIN_DAYS}
           .treatments=${p.showTreatments ? data.treatments : null}
           .treatmentsError=${data.treatmentsError}
+          .basalUnits=${data.basalUnits}
+          .basalError=${data.basalError}
         ></glucose-stats>
       </section>
     `;
