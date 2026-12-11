@@ -31,7 +31,9 @@ function flatten(node: Record<string, Node>, prefix = ''): Map<string, Node> {
 }
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-const tags = (s: string) => s.match(/<\/?strong>/g) ?? [];
+const bold = (s: string) => (s.match(/\*\*/g) ?? []).length;
+/** An HTML tag such as `<b>` or `</strong>` (a lone `<` in `low < high` is fine). */
+const HTML_TAG = /<\/?[a-z][^>]*>/i;
 const texts = (n: Node) =>
   typeof n === 'string' ? [n] : Object.values(n as Record<string, string>);
 
@@ -47,6 +49,11 @@ describe('translation catalogs', () => {
     expect(files).toEqual(LANGUAGES.map((l) => l.code).sort());
   });
 
+  it('English uses **bold**, never HTML', () => {
+    const html = [...english].filter(([, m]) => texts(m).some((x) => HTML_TAG.test(x)));
+    expect(html.map(([k]) => k)).toEqual([]);
+  });
+
   for (const { code } of LANGUAGES.filter((l) => l.code !== 'en')) {
     describe(code, () => {
       const messages = flatten(read(code));
@@ -56,13 +63,13 @@ describe('translation catalogs', () => {
         expect([...english.keys()].filter((k) => !messages.has(k))).toEqual([]);
       });
 
-      it('keeps placeholders and <strong> tags', () => {
+      it('keeps placeholders and **bold**, and uses no HTML', () => {
         const problems: string[] = [];
         for (const [key, source] of english) {
           const target = messages.get(key);
           if (target === undefined) continue;
           const want = placeholders(texts(source)[0]!);
-          const wantTags = tags(texts(source)[0]!).join('');
+          const wantBold = bold(texts(source)[0]!);
           for (const text of texts(target)) {
             if (placeholders(text).join() !== want.join()) {
               // Plural forms may leave out {count} (e.g. "one day ago"), but nothing else.
@@ -72,7 +79,8 @@ describe('translation catalogs', () => {
                 problems.push(`${key}: placeholders ${placeholders(text)} ≠ ${want}`);
               }
             }
-            if (tags(text).join('') !== wantTags) problems.push(`${key}: <strong> tags differ`);
+            if (bold(text) !== wantBold) problems.push(`${key}: **bold** differs from English`);
+            if (HTML_TAG.test(text)) problems.push(`${key}: contains HTML; use **bold**`);
             if (text.trim() === '') problems.push(`${key}: empty`);
           }
         }

@@ -89,14 +89,18 @@ zh.json   "reading": "{time} {value} {unit}，{range}"
 Never translate the word inside the braces. Numbers are formatted for the language
 automatically (for example `1.234,5` in Dutch).
 
-### Emphasis: `<strong>…</strong>`
+### Bold: `**…**`
 
-Some texts have a part in bold. Keep the tags and put them around the matching words in your
-language. Every `<strong>` needs a closing `</strong>`.
+Some texts have a part in bold, marked with two asterisks on each side, as in Markdown. Put them
+around the matching words in your language, and keep the same number of bold parts as the
+English.
 
 ```json
-"prediction": "<strong>Prediction</strong> for the next {window}: … <strong>Do not use it for treatment decisions.</strong>"
+"prediction": "**Prediction** for the next {window}: … **Do not use it for treatment decisions.**"
 ```
+
+Never use HTML tags such as `<b>` or `<strong>`: the test rejects them. Bold is the only
+formatting there is.
 
 ### Plurals
 
@@ -146,7 +150,7 @@ If you are unsure about a term, say so in the pull request; a reviewer can help.
 ## Checking your work
 
 A test checks every language file against `en.json`: the same texts, the same placeholders and
-`<strong>` tags, and the plural forms the language needs. It runs automatically on every pull
+bold parts, no HTML, and the plural forms the language needs. It runs automatically on every pull
 request.
 
 To run it yourself, with [Node.js](https://nodejs.org/) 26 and [pnpm](https://pnpm.io/)

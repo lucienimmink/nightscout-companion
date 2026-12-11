@@ -18,7 +18,7 @@ export { LANGUAGES, isLanguage, type LanguageCode, type LanguagePreference };
  * - `{name}` placeholders; numbers are formatted for the language.
  * - Plurals: an object with Intl.PluralRules categories (`zero`, `one`, `two`, `few`, `many`,
  *   `other`; `other` is required), chosen by the `count` parameter.
- * - `<strong>…</strong>` for emphasis; `tr()` renders it, `t()` drops the tags.
+ * - Markdown `**bold**` for emphasis, never HTML; `tr()` renders it, `t()` drops the asterisks.
  */
 
 type Plural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
@@ -133,13 +133,13 @@ function value(v: string | number): string {
 /** A message as plain text (emphasis tags dropped), with its placeholders filled in. */
 export function t(key: MessageKey, params?: Params): string {
   return message(key, params)
-    .replace(/<\/?strong>/g, '')
+    .replace(/\*\*/g, '')
     .replace(/\{(\w+)\}/g, (all, name: string) =>
       params && name in params ? value(params[name]!) : all,
     );
 }
 
-/** A message as a template: `<strong>` is rendered, and placeholders may be templates. */
+/** A message as a template: `**bold**` is rendered, and placeholders may be templates. */
 export function tr(key: MessageKey, params?: RichParams): TemplateResult {
   const fill = (text: string) =>
     text.split(/(\{\w+\})/).map((part) => {
@@ -148,7 +148,7 @@ export function tr(key: MessageKey, params?: RichParams): TemplateResult {
       const v = params[name]!;
       return typeof v === 'string' || typeof v === 'number' ? value(v) : v;
     });
-  const segments = message(key, params).split(/<strong>([\s\S]*?)<\/strong>/);
+  const segments = message(key, params).split(/\*\*([\s\S]*?)\*\*/);
   return html`${segments.map((s, i) => (i % 2 === 1 ? html`<strong>${fill(s)}</strong>` : fill(s)))}`;
 }
 

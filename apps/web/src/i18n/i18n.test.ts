@@ -6,6 +6,7 @@ import {
   serverText,
   setLanguage,
   t,
+  tr,
   upstreamMessage,
 } from './index.ts';
 
@@ -54,7 +55,16 @@ describe('t', () => {
     expect(t('history.days', { count: 5 })).toBe('5 дней');
   });
 
-  it('drops emphasis tags in plain text', () => {
+  it('renders **bold** as <strong> in templates', () => {
+    const parts = tr('pattern.medianValue', { value: 5.4, unit: 'mmol/L' }).values[0] as {
+      strings?: readonly string[];
+    }[];
+    const bold = parts.filter((p) => p.strings?.join('') === '<strong></strong>');
+    expect(bold).toHaveLength(1);
+    expect(JSON.stringify(parts)).not.toContain('**');
+  });
+
+  it('drops the **bold** markers in plain text', () => {
     expect(t('pattern.medianValue', { value: 5.4, unit: 'mmol/L' })).toBe('Median 5.4 mmol/L');
   });
 

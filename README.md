@@ -487,4 +487,5 @@ packages/contracts  Shared Zod schemas and DTO types (+ a zod-free browser entry
 - [docs/widgets.md](docs/widgets.md): widgets, device tokens and the widget endpoint
 - [docs/decisions.md](docs/decisions.md): design decisions and their rationale
 - [docs/progress.md](docs/progress.md): work package status, test results, known limitations
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version, with upgrade notes
 - [TRANSLATING.md](TRANSLATING.md): fixing a translation or adding a language

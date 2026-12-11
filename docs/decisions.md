@@ -317,7 +317,10 @@ statistics charts are needed in a later phase.
 - The UI texts live in one JSON file per language (`apps/web/src/i18n/locales/`), nested by part
   of the app. English is the source and the fallback for anything missing; the other languages
   load on demand, so they don't grow the first download. No i18n library: placeholders,
-  `Intl.PluralRules` plurals and `<strong>` emphasis cover every text, in about 150 lines.
+  `Intl.PluralRules` plurals and Markdown `**bold**` cover every text, in about 150 lines.
+- Translations never contain HTML. Emphasis is `**bold**`, rendered as `<strong>` by Lit
+  templates, so a translation can't inject markup and translators don't have to balance tags.
+  A unit test rejects any HTML tag in a catalog.
 - The setting is part of the display preferences, so it follows the account. `auto` (the
   default) uses the first language in `navigator.languages` that has a translation, else
   English. Dates and numbers keep following the browser's own list when on `auto`, so `en-GB`
@@ -334,7 +337,7 @@ statistics charts are needed in a later phase.
 - The translations were written by an AI model, not by native speakers. The settings page says
   translations may contain mistakes, and [TRANSLATING.md](../TRANSLATING.md) asks for reviews
   through pull requests. A unit test checks every catalog against English (same messages,
-  placeholders, tags and the plural forms the language needs).
+  placeholders, bold parts and the plural forms the language needs).
 
 ## Logging
 
