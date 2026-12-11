@@ -36,6 +36,8 @@ const HISTORY_CACHE_SIZE = 20;
 /** Treatments can be edited or deleted upstream, so the 24 h window is re-read, not appended. */
 const TREATMENTS_REFRESH_MS = 60_000;
 const TREATMENTS_MAX_COUNT = 1000;
+/** Treatments for long periods (series): enough for 90 days of frequent logging. */
+const SERIES_TREATMENTS_MAX_COUNT = 20_000;
 
 export interface SyncServiceOptions {
   repo: ConnectionRepository;
@@ -76,6 +78,11 @@ export class SyncService extends EventEmitter<SyncEvents> {
   private inflight: AbortController | undefined;
   private running: Promise<void> | undefined;
   private historyCache = new Map<string, { at: number; value: HistoryResponse }>();
+  /** Series treatments per range, so the page reloading during an import doesn't re-fetch. */
+  private seriesTreatmentsCache = new Map<
+    string,
+    { at: number; value: { treatments: Treatment[]; treatmentsError: string | null } }
+  >();
   private status: {
     state: ConnectionState;
     lastSuccessAt: number | null;
@@ -124,6 +131,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.stopLoop();
     this.cache.clear();
     this.historyCache.clear();
+    this.seriesTreatmentsCache.clear();
     this.status = this.initialStatus();
     this.treatments = [];
     this.treatmentsFetchedAt = null;
@@ -557,17 +565,24 @@ export class SyncService extends EventEmitter<SyncEvents> {
   }
 
   /** Treatments for a history range; errors are reported, not thrown. */
-  private async historyTreatments(client: NightscoutClient, fromMs: number, toMs: number) {
+  private async historyTreatments(
+    client: NightscoutClient,
+    fromMs: number,
+    toMs: number,
+    count = TREATMENTS_MAX_COUNT * 5,
+  ): Promise<{ treatments: Treatment[]; treatmentsError: string | null }> {
     const cachedFrom = this.treatmentsFetchedAt === null ? null : this.treatmentsFetchedAt - DAY_MS;
     if (cachedFrom !== null && fromMs >= cachedFrom && this.treatmentsError === null) {
       return { treatments: this.treatmentsInRange(fromMs, toMs), treatmentsError: null };
     }
     try {
-      const { treatments } = await client.fetchTreatments({
-        count: TREATMENTS_MAX_COUNT * 5,
-        fromMs,
-        toMs,
-      });
+      const { treatments, truncated } = await client.fetchTreatments({ count, fromMs, toMs });
+      if (truncated) {
+        return {
+          treatments: [],
+          treatmentsError: 'There are too many treatments in this period to show them all.',
+        };
+      }
       return { treatments, treatmentsError: null };
     } catch (err) {
       const e = err instanceof UpstreamError ? err : undefined;
@@ -621,16 +636,33 @@ export class SyncService extends EventEmitter<SyncEvents> {
     return value;
   }
 
+  /** Treatments of a long period, at most one Nightscout request per range and minute. */
+  private async seriesTreatments(fromMs: number, toMs: number) {
+    const client = this.client;
+    if (!client) return { treatments: [], treatmentsError: null };
+    const key = `${this.generation}:${Math.floor(fromMs / 60_000)}:${Math.floor(toMs / 60_000)}`;
+    const hit = this.seriesTreatmentsCache.get(key);
+    if (hit && this.now() - hit.at < HISTORY_CACHE_TTL_MS) return hit.value;
+    const value = await this.historyTreatments(client, fromMs, toMs, SERIES_TREATMENTS_MAX_COUNT);
+    this.seriesTreatmentsCache.set(key, { at: this.now(), value });
+    while (this.seriesTreatmentsCache.size > HISTORY_CACHE_SIZE) {
+      this.seriesTreatmentsCache.delete(this.seriesTreatmentsCache.keys().next().value!);
+    }
+    return value;
+  }
+
   /**
-   * Values only, for long periods (insights): straight from the database, never from
-   * Nightscout. `storedFrom` says where the stored readings start, so a period before it is
+   * Values only, for long periods (insights): the readings straight from the database, never
+   * from Nightscout; only the treatments come from Nightscout (cached for a minute). `storedFrom` says where the stored readings start, so a period before it is
    * reported as not available instead of looking like missing data.
    */
-  getSeries(fromMs: number, toMs: number): SeriesResponse {
+  async getSeries(fromMs: number, toMs: number): Promise<SeriesResponse> {
     const conn = this.connection;
     const cov = conn ? this.opts.store.coverage(conn.id) : null;
     const { t, v } = conn ? this.opts.store.values(conn.id, fromMs, toMs) : { t: [], v: [] };
+    const t2 = await this.seriesTreatments(fromMs, toMs);
     return {
+      ...t2,
       from: new Date(fromMs).toISOString(),
       to: new Date(toMs).toISOString(),
       times: t.map((ms) => Math.round(ms / 1000)),

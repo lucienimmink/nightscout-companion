@@ -40,7 +40,10 @@ export async function glucoseRoutes(app: FastifyInstance, { s }: { s: Services }
         'No active Nightscout connection is configured',
       );
     }
-    return reply(SeriesResponseSchema, s.sync.getSeries(Date.parse(q.from), Date.parse(q.to)));
+    return reply(
+      SeriesResponseSchema,
+      await s.sync.getSeries(Date.parse(q.from), Date.parse(q.to)),
+    );
   });
 
   app.get('/api/v1/glucose/history', async (req) => {

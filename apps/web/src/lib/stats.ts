@@ -1,4 +1,4 @@
-import type { GlucoseReading } from '@nsc/contracts/client';
+import type { GlucoseReading, Treatment } from '@nsc/contracts/client';
 import type { Thresholds } from '../state/preferences.ts';
 import { classify, type RangeClass } from './glucose.ts';
 
@@ -118,4 +118,53 @@ export function roundedPercentages(shares: Record<RangeClass, number>): Record<R
     }
   }
   return Object.fromEntries(keys.map((k, i) => [k, floored[i]!])) as Record<RangeClass, number>;
+}
+
+export interface TreatmentTotals {
+  /** Length of the period in days (fractional when it ends now). */
+  days: number;
+  carbsGrams: number;
+  insulinUnits: number;
+  carbsPerDay: number;
+  insulinPerDay: number;
+  /** Treatments with an amount of carbs or insulin in the period. */
+  carbEntries: number;
+  insulinEntries: number;
+}
+
+/**
+ * Carbs and insulin recorded as treatments in [fromMs, toMs], in total and per day. Per day is
+ * the total divided by the length of the period, so a day without entries counts as zero.
+ */
+export function treatmentTotals(
+  treatments: Treatment[],
+  fromMs: number,
+  toMs: number,
+): TreatmentTotals {
+  let carbsGrams = 0;
+  let insulinUnits = 0;
+  let carbEntries = 0;
+  let insulinEntries = 0;
+  for (const t of treatments) {
+    const ms = Date.parse(t.timestamp);
+    if (ms < fromMs || ms > toMs) continue;
+    if (t.carbsGrams !== undefined) {
+      carbsGrams += t.carbsGrams;
+      carbEntries++;
+    }
+    if (t.insulinUnits !== undefined) {
+      insulinUnits += t.insulinUnits;
+      insulinEntries++;
+    }
+  }
+  const days = Math.max(0, toMs - fromMs) / 86_400_000;
+  return {
+    days,
+    carbsGrams,
+    insulinUnits,
+    carbsPerDay: days > 0 ? carbsGrams / days : 0,
+    insulinPerDay: days > 0 ? insulinUnits / days : 0,
+    carbEntries,
+    insulinEntries,
+  };
 }

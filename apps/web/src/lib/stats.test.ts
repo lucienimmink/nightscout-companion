@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { computeStats, gmiMmolMol, gmiPercent, roundedPercentages } from './stats.ts';
+import {
+  computeStats,
+  gmiMmolMol,
+  gmiPercent,
+  roundedPercentages,
+  treatmentTotals,
+} from './stats.ts';
 
 const T = { urgentLow: 54, low: 70, high: 180, urgentHigh: 250 };
 const START = Date.parse('2026-01-01T00:00:00Z');
@@ -76,5 +82,35 @@ describe('GMI', () => {
     expect(gmiMmolMol(150)).toBeCloseTo(51.87, 1);
     const s = computeStats(series([140, 160]), T, START, START + 10 * 60_000)!;
     expect(s.gmiPercent).toBeCloseTo(gmiPercent(150), 10);
+  });
+});
+
+describe('treatmentTotals', () => {
+  const at = (h: number) => new Date(START + h * 3600_000).toISOString();
+  it('adds up carbs and insulin in the period and divides by its length in days', () => {
+    const t = treatmentTotals(
+      [
+        { id: 'a', timestamp: at(8), carbsGrams: 45, insulinUnits: 4.5 },
+        { id: 'b', timestamp: at(13), carbsGrams: 60 },
+        { id: 'c', timestamp: at(30), insulinUnits: 1.5, eventType: 'Correction Bolus' },
+        { id: 'd', timestamp: at(-1), carbsGrams: 500 }, // before the period
+        { id: 'e', timestamp: at(20), eventType: 'Note' },
+      ],
+      START,
+      START + 2 * 86_400_000,
+    );
+    expect(t).toMatchObject({ days: 2, carbsGrams: 105, insulinUnits: 6, carbEntries: 2 });
+    expect(t.carbsPerDay).toBe(52.5);
+    expect(t.insulinPerDay).toBe(3);
+    expect(t.insulinEntries).toBe(2);
+  });
+
+  it('counts a period that ends now by the part that has passed', () => {
+    const t = treatmentTotals(
+      [{ id: 'a', timestamp: at(1), carbsGrams: 30 }],
+      START,
+      START + 12 * 3600_000,
+    );
+    expect(t.carbsPerDay).toBe(60);
   });
 });

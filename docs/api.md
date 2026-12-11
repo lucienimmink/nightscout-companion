@@ -17,42 +17,42 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 
 ## Endpoints
 
-| Method & path                           | Auth           | Description                                                                     |
-| --------------------------------------- | -------------- | ------------------------------------------------------------------------------- |
-| `GET /api/v1/health`                    | public         | `{ status: "ok", version }`. No data, no configuration.                         |
-| `GET /api/v1/session`                   | public         | `{ authenticated, setupRequired, user, csrfToken }`                             |
-| `POST /api/v1/session/setup`            | setup token    | Create the first admin `{ setupToken, username, password }`                     |
-| `POST /api/v1/session/login`            | public         | `{ username, password }`, rate limited                                          |
-| `POST /api/v1/session/passkey/options`  | public         | WebAuthn sign-in options; sets a 5-minute `nsc_webauthn` challenge cookie       |
-| `POST /api/v1/session/passkey`          | challenge      | `{ response }` (WebAuthn assertion) → `SessionResponse`, rate limited           |
-| `POST /api/v1/session/logout`           | session + CSRF | Ends the session and its event streams                                          |
-| `POST /api/v1/session/password`         | session + CSRF | `{ currentPassword, newPassword }` → 204. Ends all other sessions of the user   |
-| `GET /api/v1/connections`               | session        | `{ connections: Connection[] }`. Never includes secrets                         |
-| `POST /api/v1/connections`              | admin          | `{ name, baseUrl, authType, secret?, activate? }`. Activates if none is active  |
-| `PATCH /api/v1/connections/:id`         | admin          | Partial update; omit `secret` to keep it                                        |
-| `DELETE /api/v1/connections/:id`        | admin          | Removes the connection and its encrypted secret                                 |
-| `POST /api/v1/connections/:id/test`     | session + CSRF | Test the stored configuration (also for viewers; 20 a minute per IP address)    |
-| `POST /api/v1/connections/test`         | admin          | Test an unsaved draft `{ baseUrl, authType, secret?, connectionId? }`           |
-| `POST /api/v1/connections/:id/activate` | admin          | Make this the single active connection                                          |
-| `GET /api/v1/dashboard`                 | session        | `{ connection, snapshot: GlucoseSnapshot, sync: SyncStatus }`                   |
-| `GET /api/v1/glucose/current`           | session        | `{ current, latestReadingAt, stale, connectionStatus }`                         |
-| `GET /api/v1/glucose/history?from&to`   | session        | Up to 15 days. `{ readings, treatments, truncated, treatmentsError }`           |
-| `GET /api/v1/glucose/series?from&to`    | session        | Up to 92 days, stored values only. `{ times, values, storedFrom, importing }`   |
-| `GET /api/v1/events`                    | session        | Server-Sent Events stream                                                       |
-| `GET /api/v1/passkeys`                  | session        | `{ passkeys: Passkey[] }` of the own user                                       |
-| `POST /api/v1/passkeys/options`         | session + CSRF | WebAuthn registration options (resident key and user verification required)     |
-| `POST /api/v1/passkeys`                 | session + CSRF | `{ name, response }` (WebAuthn attestation) → `Passkey`                         |
-| `DELETE /api/v1/passkeys/:id`           | session + CSRF | Removes the passkey → 204                                                       |
-| `GET /api/v1/users`                     | admin          | `{ users: User[] }` (`{ id, username, role, createdAt, updatedAt }`)            |
-| `POST /api/v1/users`                    | admin          | `{ username, password, role }` → `User`; 409 if the name is taken               |
-| `PATCH /api/v1/users/:id`               | admin          | `{ username?, role?, password? }` → `User`; a new password ends their sessions  |
-| `DELETE /api/v1/users/:id`              | admin          | Deletes the user and their sessions, passkeys, tokens and preferences → 204     |
-| `GET /api/v1/preferences`               | session        | `{ preferences, revision, updatedAt }`; `preferences` is null until first saved |
-| `PUT /api/v1/preferences`               | session + CSRF | Replace own `Preferences` → `{ preferences, revision, updatedAt }`              |
-| `GET /api/v1/device-tokens`             | session        | `{ tokens: DeviceToken[] }` of the own user. Never includes the token           |
-| `POST /api/v1/device-tokens`            | admin          | `{ name }` → `DeviceToken & { token }`. The only time the token is returned     |
-| `DELETE /api/v1/device-tokens/:id`      | session + CSRF | Revokes the token → 204                                                         |
-| `GET /api/v1/widget?unit`               | device token   | Current value for widgets, see below. A session does not open it                |
+| Method & path                           | Auth           | Description                                                                            |
+| --------------------------------------- | -------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`                    | public         | `{ status: "ok", version }`. No data, no configuration.                                |
+| `GET /api/v1/session`                   | public         | `{ authenticated, setupRequired, user, csrfToken }`                                    |
+| `POST /api/v1/session/setup`            | setup token    | Create the first admin `{ setupToken, username, password }`                            |
+| `POST /api/v1/session/login`            | public         | `{ username, password }`, rate limited                                                 |
+| `POST /api/v1/session/passkey/options`  | public         | WebAuthn sign-in options; sets a 5-minute `nsc_webauthn` challenge cookie              |
+| `POST /api/v1/session/passkey`          | challenge      | `{ response }` (WebAuthn assertion) → `SessionResponse`, rate limited                  |
+| `POST /api/v1/session/logout`           | session + CSRF | Ends the session and its event streams                                                 |
+| `POST /api/v1/session/password`         | session + CSRF | `{ currentPassword, newPassword }` → 204. Ends all other sessions of the user          |
+| `GET /api/v1/connections`               | session        | `{ connections: Connection[] }`. Never includes secrets                                |
+| `POST /api/v1/connections`              | admin          | `{ name, baseUrl, authType, secret?, activate? }`. Activates if none is active         |
+| `PATCH /api/v1/connections/:id`         | admin          | Partial update; omit `secret` to keep it                                               |
+| `DELETE /api/v1/connections/:id`        | admin          | Removes the connection and its encrypted secret                                        |
+| `POST /api/v1/connections/:id/test`     | session + CSRF | Test the stored configuration (also for viewers; 20 a minute per IP address)           |
+| `POST /api/v1/connections/test`         | admin          | Test an unsaved draft `{ baseUrl, authType, secret?, connectionId? }`                  |
+| `POST /api/v1/connections/:id/activate` | admin          | Make this the single active connection                                                 |
+| `GET /api/v1/dashboard`                 | session        | `{ connection, snapshot: GlucoseSnapshot, sync: SyncStatus }`                          |
+| `GET /api/v1/glucose/current`           | session        | `{ current, latestReadingAt, stale, connectionStatus }`                                |
+| `GET /api/v1/glucose/history?from&to`   | session        | Up to 15 days. `{ readings, treatments, truncated, treatmentsError }`                  |
+| `GET /api/v1/glucose/series?from&to`    | session        | Up to 92 days. `{ times, values, storedFrom, importing, treatments, treatmentsError }` |
+| `GET /api/v1/events`                    | session        | Server-Sent Events stream                                                              |
+| `GET /api/v1/passkeys`                  | session        | `{ passkeys: Passkey[] }` of the own user                                              |
+| `POST /api/v1/passkeys/options`         | session + CSRF | WebAuthn registration options (resident key and user verification required)            |
+| `POST /api/v1/passkeys`                 | session + CSRF | `{ name, response }` (WebAuthn attestation) → `Passkey`                                |
+| `DELETE /api/v1/passkeys/:id`           | session + CSRF | Removes the passkey → 204                                                              |
+| `GET /api/v1/users`                     | admin          | `{ users: User[] }` (`{ id, username, role, createdAt, updatedAt }`)                   |
+| `POST /api/v1/users`                    | admin          | `{ username, password, role }` → `User`; 409 if the name is taken                      |
+| `PATCH /api/v1/users/:id`               | admin          | `{ username?, role?, password? }` → `User`; a new password ends their sessions         |
+| `DELETE /api/v1/users/:id`              | admin          | Deletes the user and their sessions, passkeys, tokens and preferences → 204            |
+| `GET /api/v1/preferences`               | session        | `{ preferences, revision, updatedAt }`; `preferences` is null until first saved        |
+| `PUT /api/v1/preferences`               | session + CSRF | Replace own `Preferences` → `{ preferences, revision, updatedAt }`                     |
+| `GET /api/v1/device-tokens`             | session        | `{ tokens: DeviceToken[] }` of the own user. Never includes the token                  |
+| `POST /api/v1/device-tokens`            | admin          | `{ name }` → `DeviceToken & { token }`. The only time the token is returned            |
+| `DELETE /api/v1/device-tokens/:id`      | session + CSRF | Revokes the token → 204                                                                |
+| `GET /api/v1/widget?unit`               | device token   | Current value for widgets, see below. A session does not open it                       |
 
 `POST /session/password` answers 403 when the current password is wrong and 400 when the new
 password is the same or shorter than 12 characters. The history limit is 15 days so that 14
@@ -60,8 +60,10 @@ local days still fit across a daylight saving change. History readings come from
 readings when they cover the range, otherwise from Nightscout (cached 60 s).
 
 `/glucose/series` is for statistics over long periods (90 local days fit in its 92). It never
-asks Nightscout: `times` (seconds since the epoch, ascending) and `values` (mg/dL) are the stored
-readings in the range, as two parallel arrays to keep 90 days small. `storedFrom` is where the
+asks Nightscout for readings: `times` (seconds since the epoch, ascending) and `values` (mg/dL)
+are the stored readings in the range, as two parallel arrays to keep 90 days small.
+`treatments` and `treatmentsError` are as in `/glucose/history`, fetched from Nightscout and
+cached per range for a minute (treatments are not stored). `storedFrom` is where the
 stored readings start (null when nothing is stored yet): before it nothing is known, after it a
 gap is a real gap in the Nightscout data. `importing` is true while older history is still being
 imported.

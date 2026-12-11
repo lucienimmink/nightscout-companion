@@ -57,8 +57,8 @@ function fromSeries(s: SeriesResponse): PeriodData {
       timestamp: new Date(t * 1000).toISOString(),
       valueMgDl: s.values[i]!,
     })),
-    treatments: [],
-    treatmentsError: null,
+    treatments: s.treatments,
+    treatmentsError: s.treatmentsError,
     truncated: false,
     storedFrom: s.storedFrom === null ? null : Date.parse(s.storedFrom),
     importing: s.importing,
@@ -324,6 +324,8 @@ export class HistoryView extends LitElement {
           .fromMs=${from.getTime()}
           .toMs=${to.getTime()}
           ?showGmi=${this.span >= GMI_MIN_DAYS}
+          .treatments=${p.showTreatments ? data.treatments : null}
+          .treatmentsError=${data.treatmentsError}
         ></glucose-stats>
       </section>
     `;

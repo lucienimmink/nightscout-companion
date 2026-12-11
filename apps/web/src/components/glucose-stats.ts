@@ -1,6 +1,11 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { ref } from 'lit/directives/ref.js';
-import { formatGlucose, type GlucoseReading, type GlucoseUnit } from '@nsc/contracts/client';
+import {
+  formatGlucose,
+  type GlucoseReading,
+  type GlucoseUnit,
+  type Treatment,
+} from '@nsc/contracts/client';
 import { RANGE_LABEL, type RangeClass } from '../lib/glucose.ts';
 import {
   computeStats,
@@ -8,6 +13,7 @@ import {
   MIN_COVERAGE,
   RANGE_ORDER,
   roundedPercentages,
+  treatmentTotals,
   type GlucoseStats,
 } from '../lib/stats.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
@@ -15,6 +21,11 @@ import { shared } from '../styles/shared.ts';
 import { LOCALES } from '../lib/locale.ts';
 
 const PCT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
+const GRAMS = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
+const UNITS = new Intl.NumberFormat(LOCALES, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 const GMI_PCT = new Intl.NumberFormat(LOCALES, {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
@@ -33,6 +44,8 @@ export class GlucoseStatsCard extends LitElement {
     fromMs: { type: Number },
     toMs: { type: Number },
     showGmi: { type: Boolean },
+    treatments: { attribute: false },
+    treatmentsError: {},
   };
   declare readings: GlucoseReading[];
   declare unit: GlucoseUnit;
@@ -41,6 +54,10 @@ export class GlucoseStatsCard extends LitElement {
   declare toMs: number;
   /** Set by the page when the selected period is at least GMI_MIN_DAYS long. */
   declare showGmi: boolean;
+  /** Treatments of the period; null hides carbs and insulin (the "Show treatments" setting). */
+  declare treatments: Treatment[] | null;
+  /** Why treatments could not be loaded, or null. */
+  declare treatmentsError: string | null;
 
   static override styles = [
     shared,
@@ -138,6 +155,31 @@ export class GlucoseStatsCard extends LitElement {
     this.fromMs = 0;
     this.toMs = 0;
     this.showGmi = false;
+    this.treatments = null;
+    this.treatmentsError = null;
+  }
+
+  private renderTreatmentMetrics() {
+    if (this.treatments === null) return nothing;
+    if (this.treatmentsError) {
+      return html`<div>
+          <dt>Carbs per day</dt>
+          <dd><span class="dim" title=${this.treatmentsError}>Not available</span></dd>
+        </div>
+        <div>
+          <dt>Insulin per day</dt>
+          <dd><span class="dim" title=${this.treatmentsError}>Not available</span></dd>
+        </div>`;
+    }
+    const t = treatmentTotals(this.treatments, this.fromMs, this.toMs);
+    return html`<div>
+        <dt>Carbs per day</dt>
+        <dd>${GRAMS.format(t.carbsPerDay)} g</dd>
+      </div>
+      <div>
+        <dt>Insulin per day</dt>
+        <dd>${UNITS.format(t.insulinPerDay)} U</dd>
+      </div>`;
   }
 
   private g(mg: number): string {
@@ -237,6 +279,7 @@ export class GlucoseStatsCard extends LitElement {
               </div>`
             : nothing
         }
+        ${this.renderTreatmentMetrics()}
         <div>
           <dt>Lowest – highest</dt>
           <dd>${this.g(stats.minMgDl)} – ${this.g(stats.maxMgDl)} ${u}</dd>
@@ -280,6 +323,17 @@ export class GlucoseStatsCard extends LitElement {
             with at least ${MIN_COVERAGE * 100}% data coverage. A lab HbA1c can differ from it, for
             example with anaemia or a recent change in glucose levels.
           </li>
+          ${
+            this.treatments !== null
+              ? html`<li>
+                  <strong>Carbs and insulin per day</strong>: all carbs and all insulin recorded as
+                  treatments in Nightscout in the period, divided by the length of the period in
+                  days (a period that ends now counts the part that has passed). A day without
+                  entries counts as zero. Only amounts recorded as treatments count: boluses and
+                  logged injections, not a pump's basal rate.
+                </li>`
+              : nothing
+          }
           <li>These numbers describe the data; they are not medical advice.</li>
         </ul>
       </details>

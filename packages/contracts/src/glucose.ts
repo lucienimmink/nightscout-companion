@@ -133,6 +133,10 @@ export const SeriesResponseSchema = z
     storedFrom: z.iso.datetime().nullable(),
     /** True while older history is still being imported from Nightscout. */
     importing: z.boolean(),
+    /** Treatments in the range, from Nightscout (not stored); empty when unavailable. */
+    treatments: z.array(TreatmentSchema),
+    /** Why treatments could not be loaded for this range, or null. */
+    treatmentsError: z.string().nullable(),
   })
   .refine((r) => r.times.length === r.values.length, {
     message: '`times` and `values` must have the same length',

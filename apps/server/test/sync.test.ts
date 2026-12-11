@@ -238,14 +238,14 @@ describe('SyncService', () => {
       await sync.pollNow();
       const first = store.coverage(connectionId)!;
       expect(clock - first.fromMs).toBeLessThan(DAY + 20 * 60_000);
-      expect(sync.getSeries(clock - 5 * DAY, clock)).toMatchObject({ importing: true });
+      expect(await sync.getSeries(clock - 5 * DAY, clock)).toMatchObject({ importing: true });
 
-      for (let i = 0; i < 10 && sync.getSeries(clock - DAY, clock).importing; i++) {
+      for (let i = 0; i < 10 && (await sync.getSeries(clock - DAY, clock)).importing; i++) {
         await sync.importNow();
       }
       const done = store.coverage(connectionId)!;
       expect(done.fromMs).toBeLessThanOrEqual(clock - 5 * DAY);
-      const series = sync.getSeries(clock - 5 * DAY, clock);
+      const series = await sync.getSeries(clock - 5 * DAY, clock);
       expect(series.importing).toBe(false);
       expect(series.times.length).toBeGreaterThanOrEqual(5 * 288 - 1);
       expect(series.times.length).toBe(series.values.length);
@@ -345,10 +345,10 @@ describe('SyncService', () => {
       await sync.importNow();
       expect(sync.getSyncStatus()).toMatchObject({ state: 'connected', lastError: null });
       expect(store.coverage(connectionId)!.fromMs).toBe(from);
-      expect(sync.getSeries(clock - DAY, clock).importing).toBe(false); // waiting to retry
+      expect((await sync.getSeries(clock - DAY, clock)).importing).toBe(false); // waiting to retry
       clock += 5 * 60_000 + 1;
       mock.mode = 'ok';
-      expect(sync.getSeries(clock - DAY, clock).importing).toBe(true);
+      expect((await sync.getSeries(clock - DAY, clock)).importing).toBe(true);
       await sync.importNow();
       expect(store.coverage(connectionId)!.fromMs).toBeLessThan(from);
     });

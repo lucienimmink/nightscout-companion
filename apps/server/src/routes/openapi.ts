@@ -130,7 +130,7 @@ export function buildOpenApi() {
       },
       '/api/v1/glucose/series': {
         get: op(
-          'Stored values in a range (max 92 days), for statistics and the daily pattern',
+          'Stored values and treatments in a range (max 92 days), for statistics and the daily pattern',
           c.SeriesResponseSchema,
           {
             parameters: [

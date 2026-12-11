@@ -350,7 +350,8 @@ until Nightscout answers), and after downtime the server fetches everything it m
 
 - History and insights are read from this copy wherever it is complete; a 1–14 day period that
   it doesn't cover yet is fetched from Nightscout as before. The 30 and 90 day periods use only
-  the copy, and say from which date it starts while the import is still running; the page then reloads itself every 3 seconds until it is done.
+  the copy for readings (treatments are always fetched from Nightscout, at most once a minute),
+  and say from which date it starts while the import is still running; the page then reloads itself every 3 seconds until it is done.
 - Readings older than `NSC_HISTORY_DAYS` are removed, once an hour.
 - Deleting a connection deletes its readings. Changing its Nightscout URL removes them too, and
   imports again from the new site.

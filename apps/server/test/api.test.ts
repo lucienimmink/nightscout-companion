@@ -403,8 +403,20 @@ describe('glucose data', () => {
     expect(body.times[49] * 1000).toBeLessThanOrEqual(now);
     expect(Date.parse(body.storedFrom)).toBeLessThan(now - 86400_000);
     expect(body.importing).toBe(true);
-    // Straight from the database: never a request to Nightscout.
-    expect(mock.requests.length).toBe(before);
+    // Readings straight from the database: never a request for them to Nightscout.
+    const sgv = mock.requests.slice(before).filter((r) => r.path.endsWith('sgv.json'));
+    expect(sgv).toHaveLength(0);
+    // Treatments do come from Nightscout, once per range and minute.
+    expect(body.treatmentsError).toBeNull();
+    const again = await app.inject({
+      url: `/api/v1/glucose/series?from=${new Date(now - 90 * 86400_000).toISOString()}&to=${new Date(now).toISOString()}`,
+      headers: { cookie: auth.cookie },
+    });
+    expect(again.json().treatments).toEqual(body.treatments);
+    const treatmentRequests = mock.requests
+      .slice(before)
+      .filter((r) => r.path.endsWith('treatments.json'));
+    expect(treatmentRequests).toHaveLength(1);
 
     for (const q of [
       'from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z',

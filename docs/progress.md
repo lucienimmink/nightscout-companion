@@ -207,6 +207,8 @@ See [widgets.md](widgets.md).
   tooltip and a table view.
 - **GMI** (estimated HbA1c, in % and mmol/mol) for periods of 14 days or more with at least
   70 % coverage, with the formula under "How is this calculated?".
+- **Carbs and insulin per day** in the statistics for every period: the treatment amounts
+  divided by the length of the period, hidden when "Show treatments" is off.
 - Periods of 7 days or more show the pattern and statistics instead of a chart of every
   reading; 1 and 3 days keep that chart. On phones the six period buttons wrap into two rows.
 
@@ -230,7 +232,7 @@ committed).
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/contracts` (unit conversion)      | 4 / 4 passed                                                             |
 | `apps/server` (unit + integration)          | 169 / 169 passed                                                         |
-| `apps/web` (unit)                           | 28 / 28 passed                                                           |
+| `apps/web` (unit)                           | 30 / 30 passed                                                           |
 | Playwright E2E (Chromium, production build) | 23 / 23 passed                                                           |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | clean                                                                    |
 | `pnpm audit --prod`                         | no known vulnerabilities                                                 |
@@ -248,7 +250,7 @@ The E2E suite runs against the real server build and a mock Nightscout. It cover
 - time in range on the dashboard
 - keyboard chart exploration and the table view
 - treatments in the chart and table, and the preference to hide them
-- history, including the statistics card and its explanation
+- history, including the statistics card, carbs and insulin per day, and the explanation
 - upstream failure and automatic recovery
 - stale data from another Nightscout URL (the stored readings are dropped), never shown as in
   range

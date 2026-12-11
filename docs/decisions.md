@@ -126,6 +126,14 @@ statistics charts are needed in a later phase.
   Up to 14 days the readings still come from `/glucose/history`, which falls back to Nightscout
   while the import hasn't reached that far.
 - The formulas are shown in the UI under "How is this calculated?".
+- Carbs and insulin per day: the sum of the treatment amounts in the period divided by its
+  length in days (a period that ends now counts the part that has passed), so a day without
+  entries counts as zero rather than being left out. Only amounts recorded as treatments count;
+  a pump's basal rate is not in the treatments and is not included. Shown only with "Show
+  treatments" on; "Not available" when treatments can't be loaded. For 30 and 90 days the
+  treatments come with `/glucose/series` from Nightscout (cached a minute, so the reload during
+  an import doesn't repeat the request); they are small and can change upstream, so they are
+  not stored.
 - The dashboard donut uses the same `computeStats` over the selected chart period, so its
   numbers always match the history card for the same span. Its list repeats every percentage
   as text; the donut alone never carries the information.

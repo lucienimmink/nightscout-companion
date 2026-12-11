@@ -190,7 +190,12 @@ test.describe.serial('Nightscout Companion', () => {
       /treatment/,
     );
     await page.getByRole('link', { name: 'Settings' }).first().click();
+    // Wait until the account has it again: later tests rely on treatments being shown.
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/preferences') && r.request().method() === 'PUT' && r.ok(),
+    );
     await page.getByRole('switch', { name: 'Show treatments' }).click();
+    await saved;
   });
 
   test('history page loads a chosen period', async ({ page }) => {
@@ -199,8 +204,15 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Time in range and statistics' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Time in range' })).toContainText('In range');
+    // The mock has a meal bolus (30 g, 3 U) and a correction (1.5 U) today.
+    const metrics = page.locator('glucose-stats dl');
+    await expect(metrics).toContainText(/Carbs per day\s*\d+ g/);
+    await expect(metrics).toContainText(/Insulin per day\s*\d+[.,]\d U/);
     await page.getByText('How is this calculated?').click();
     await expect(page.getByText(/Standard deviation.*square root/)).toBeVisible();
+    await expect(
+      page.getByText(/Carbs and insulin per day[\s\S]*length of the period/),
+    ).toBeVisible();
     await page.getByRole('button', { name: '3 days' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
     await page.getByRole('button', { name: 'Earlier' }).click();
@@ -227,6 +239,8 @@ test.describe.serial('Nightscout Companion', () => {
     // 20 of 30 days have data: below 70 % coverage, so no GMI value.
     await expect(page.getByText('GMI (estimated HbA1c)')).toBeVisible();
     await expect(page.getByText('Not enough data')).toBeVisible();
+    // Treatments for long periods come along with the stored values.
+    await expect(page.locator('glucose-stats dl')).toContainText(/Carbs per day\s*\d+ g/);
 
     await pattern.focus();
     await page.keyboard.press('ArrowRight');
