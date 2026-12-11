@@ -9,7 +9,20 @@ export const SSE_EVENTS = {
   heartbeat: 'heartbeat',
   resyncRequired: 'resync.required',
   treatmentsUpdated: 'treatments.updated',
+  preferencesUpdated: 'preferences.updated',
 } as const;
+
+/** Display preferences: the options the web app offers, shared with the server's validation. */
+export const THEMES = ['system', 'light', 'dark'] as const;
+/**
+ * Accent colors. Green, yellow, orange, red and pink are left out on purpose: they are (or
+ * resemble) the glucose range colors, and an accent in those hues could be mistaken for a
+ * glucose status.
+ */
+export const ACCENTS = ['blue', 'teal', 'purple', 'slate'] as const;
+export const PERIOD_HOURS = [3, 6, 12, 24] as const;
+/** Range limits (mg/dL) must lie within this span. */
+export const THRESHOLD_BOUNDS = { min: 39, max: 400 } as const;
 
 /** Nightscout trend arrows that carry an actual trend meaning. */
 export const TREND_DIRECTIONS = [

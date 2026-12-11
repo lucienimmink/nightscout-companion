@@ -16,7 +16,9 @@ import { glucoseRoutes } from './routes/glucose.ts';
 import { healthRoutes } from './routes/health.ts';
 import { openApiRoutes } from './routes/openapi.ts';
 import { passkeyRoutes } from './routes/passkeys.ts';
+import { preferenceRoutes } from './routes/preferences.ts';
 import { sessionRoutes } from './routes/session.ts';
+import { userRoutes } from './routes/users.ts';
 import { widgetRoutes } from './routes/widget.ts';
 import { createServices, type Services } from './services.ts';
 
@@ -152,6 +154,8 @@ export async function buildApp(
   await app.register(eventRoutes, { s });
   await app.register(widgetRoutes, { s });
   await app.register(passkeyRoutes, { s });
+  await app.register(preferenceRoutes, { s });
+  await app.register(userRoutes, { s });
   await app.register(openApiRoutes);
 
   const webDir = config.webDir;

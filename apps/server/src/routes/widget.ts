@@ -11,7 +11,14 @@ import {
   type WidgetResponse,
 } from '@nsc/contracts';
 import { AppError, unauthorized } from '../errors.ts';
-import { noContent, parse, reply, requireCsrf, requireSession } from '../http-helpers.ts';
+import {
+  noContent,
+  parse,
+  reply,
+  requireAdmin,
+  requireCsrf,
+  requireSession,
+} from '../http-helpers.ts';
 import type { Services } from '../services.ts';
 
 function bearer(req: FastifyRequest): string | undefined {
@@ -25,9 +32,9 @@ export async function widgetRoutes(app: FastifyInstance, { s }: { s: Services })
     return reply(DeviceTokenListResponseSchema, { tokens: s.deviceTokens.list(user.id) });
   });
 
+  /** Only administrators create tokens; everyone can list and revoke their own. */
   app.post('/api/v1/device-tokens', async (req) => {
-    const { session, user } = requireSession(req);
-    requireCsrf(req, session);
+    const { user } = requireAdmin(req);
     const body = parse(CreateDeviceTokenRequestSchema, req.body);
     const created = s.deviceTokens.create(user.id, body.name);
     req.log.info({ tokenId: created.id }, 'device token created');

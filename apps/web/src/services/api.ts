@@ -11,9 +11,15 @@ import {
   type HistoryResponse,
   type Passkey,
   type PasskeyListResponse,
+  type PreferencesDto,
+  type PreferencesResponse,
   type SessionResponse,
   type TestDraftRequest,
   type UpdateConnectionRequest,
+  type CreateUserRequest,
+  type UpdateUserRequest,
+  type User,
+  type UserListResponse,
 } from '@nsc/contracts/client';
 
 export class ApiError extends Error {
@@ -110,6 +116,16 @@ export const api = {
     request<ConnectionTestResult>('POST', `/connections/${encodeURIComponent(id)}/test`),
   testDraft: (body: TestDraftRequest) =>
     request<ConnectionTestResult>('POST', '/connections/test', body),
+
+  users: () => request<UserListResponse>('GET', '/users'),
+  createUser: (body: CreateUserRequest) => request<User>('POST', '/users', body),
+  updateUser: (id: string, body: UpdateUserRequest) =>
+    request<User>('PATCH', `/users/${encodeURIComponent(id)}`, body),
+  deleteUser: (id: string) => request<void>('DELETE', `/users/${encodeURIComponent(id)}`),
+
+  preferences: () => request<PreferencesResponse>('GET', '/preferences'),
+  savePreferences: (body: PreferencesDto) =>
+    request<PreferencesResponse>('PUT', '/preferences', body),
 
   deviceTokens: () => request<DeviceTokenListResponse>('GET', '/device-tokens'),
   createDeviceToken: (name: string) =>

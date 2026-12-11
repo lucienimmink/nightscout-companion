@@ -40,6 +40,15 @@ async function setupAdmin() {
 type Auth = { cookie: string; csrf: string };
 const as = (auth: Auth) => ({ cookie: auth.cookie, 'x-csrf-token': auth.csrf });
 
+const PREFS = {
+  theme: 'dark',
+  accent: 'teal',
+  unit: 'mg/dL',
+  periodHours: 12,
+  thresholds: { urgentLow: 55, low: 72, high: 170, urgentHigh: 240 },
+  showTreatments: false,
+};
+
 beforeEach(async () => {
   mock = await startMockNightscout();
   mock.entries = syntheticEntries(50, Date.now() - 60_000);
@@ -661,6 +670,52 @@ describe('server-sent events', () => {
     await waitFor(() => s.events.some((e) => e.event === 'resync.required'));
     s.close();
   });
+  it('limits stream opens per session, not per address', async () => {
+    const auth = await setupAdmin();
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username: 'admin', password: PASSWORD },
+    });
+    const other = `nsc_session=${login.cookies.find((c) => c.name === 'nsc_session')!.value}`;
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const port = (app.server.address() as AddressInfo).port;
+    const status = (cookie: string) =>
+      new Promise<number>((resolve) => {
+        const req = http.get(
+          { host: '127.0.0.1', port, path: '/api/v1/events', headers: { cookie } },
+          (res) => {
+            resolve(res.statusCode ?? 0);
+            req.destroy();
+          },
+        );
+        req.on('error', () => undefined);
+      });
+    for (let i = 0; i < 30; i++) expect(await status(auth.cookie)).toBe(200);
+    expect(await status(auth.cookie)).toBe(429);
+    // Another session from the same address is not affected.
+    expect(await status(other)).toBe(200);
+  });
+
+  it('sends saved preferences to the streams of that user', async () => {
+    const auth = await setupAdmin();
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const port = (app.server.address() as AddressInfo).port;
+    const s = openStream(port, auth.cookie);
+    await waitFor(() => s.events.length > 0);
+    await app.inject({
+      method: 'PUT',
+      url: '/api/v1/preferences',
+      headers: as(auth),
+      payload: PREFS,
+    });
+    await waitFor(() => s.events.some((e) => e.event === 'preferences.updated'));
+    expect(s.events.find((e) => e.event === 'preferences.updated')!.data).toMatchObject({
+      preferences: PREFS,
+      revision: 1,
+    });
+    s.close();
+  });
 });
 
 describe('device tokens and the widget endpoint', () => {
@@ -700,6 +755,44 @@ describe('device tokens and the widget endpoint', () => {
     expect(list.body).not.toContain(created.token);
     const rows = services.db.prepare('SELECT * FROM device_tokens').all();
     expect(JSON.stringify(rows)).not.toContain(created.token);
+  });
+
+  it('lets only administrators create tokens; viewers list and revoke their own', async () => {
+    const admin = await setupAdmin();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/users',
+      headers: as(admin),
+      payload: { username: 'viewer', password: 'viewer-password-123', role: 'viewer' },
+    });
+    const viewerId = created.json().id as string;
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username: 'viewer', password: 'viewer-password-123' },
+    });
+    const viewer = {
+      cookie: `nsc_session=${login.cookies.find((c) => c.name === 'nsc_session')!.value}`,
+      csrf: login.json().csrfToken as string,
+    };
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/v1/device-tokens',
+      headers: as(viewer),
+      payload: { name: 'Desk' },
+    });
+    expect(create.statusCode).toBe(403);
+
+    // A token from before (e.g. made while an administrator) can still be seen and revoked.
+    const old = services.deviceTokens.create(viewerId, 'Old desk');
+    const list = await app.inject({ url: '/api/v1/device-tokens', headers: as(viewer) });
+    expect(list.json().tokens.map((t: { name: string }) => t.name)).toEqual(['Old desk']);
+    const revoke = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/device-tokens/${old.id}`,
+      headers: as(viewer),
+    });
+    expect(revoke.statusCode).toBe(204);
   });
 
   it('requires a session and CSRF to manage tokens', async () => {
@@ -893,5 +986,279 @@ describe('passkeys', () => {
     expect(bogus.json().code).toBe('invalid_passkey');
     const list = await app.inject({ url: '/api/v1/passkeys', headers: { cookie: auth.cookie } });
     expect(list.json().passkeys).toEqual([]);
+  });
+});
+
+describe('preferences', () => {
+  it('are empty until saved, and need a session to read', async () => {
+    expect((await app.inject('/api/v1/preferences')).statusCode).toBe(401);
+    const auth = await setupAdmin();
+    const res = await app.inject({ url: '/api/v1/preferences', headers: as(auth) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ preferences: null, revision: 0, updatedAt: null });
+  });
+
+  it('are saved per user, shared by every session, and count revisions', async () => {
+    const auth = await setupAdmin();
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/preferences',
+      headers: as(auth),
+      payload: PREFS,
+    });
+    expect(put.statusCode).toBe(200);
+    expect(put.json()).toMatchObject({ preferences: PREFS, revision: 1 });
+
+    // A second device signs in and sees the same preferences.
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username: 'admin', password: PASSWORD },
+    });
+    const other = `nsc_session=${login.cookies.find((c) => c.name === 'nsc_session')!.value}`;
+    const get = await app.inject({ url: '/api/v1/preferences', headers: { cookie: other } });
+    expect(get.json()).toMatchObject({ preferences: PREFS, revision: 1 });
+
+    const again = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/preferences',
+      headers: { cookie: other, 'x-csrf-token': login.json().csrfToken as string },
+      payload: { ...PREFS, unit: 'mmol/L' },
+    });
+    expect(again.json()).toMatchObject({ preferences: { unit: 'mmol/L' }, revision: 2 });
+  });
+
+  it('require CSRF and valid values, and drop per-device fields', async () => {
+    const auth = await setupAdmin();
+    const noCsrf = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/preferences',
+      headers: { cookie: auth.cookie },
+      payload: PREFS,
+    });
+    expect(noCsrf.statusCode).toBe(403);
+
+    for (const bad of [
+      { ...PREFS, accent: 'red' },
+      { ...PREFS, periodHours: 5 },
+      { ...PREFS, thresholds: { urgentLow: 80, low: 70, high: 180, urgentHigh: 250 } },
+      { ...PREFS, thresholds: { ...PREFS.thresholds, urgentHigh: 900 } },
+      { ...PREFS, unit: undefined },
+    ]) {
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/api/v1/preferences',
+        headers: as(auth),
+        payload: bad,
+      });
+      expect(res.statusCode).toBe(400);
+    }
+
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/preferences',
+      headers: as(auth),
+      payload: { ...PREFS, keepOfflineCopy: false },
+    });
+    expect(res.json().preferences).toEqual(PREFS);
+  });
+
+  it('survive a restart', async () => {
+    const auth = await setupAdmin();
+    await app.inject({
+      method: 'PUT',
+      url: '/api/v1/preferences',
+      headers: as(auth),
+      payload: PREFS,
+    });
+    await app.close();
+    await start();
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username: 'admin', password: PASSWORD },
+    });
+    const cookie = `nsc_session=${login.cookies.find((c) => c.name === 'nsc_session')!.value}`;
+    const get = await app.inject({ url: '/api/v1/preferences', headers: { cookie } });
+    expect(get.json()).toMatchObject({ preferences: PREFS, revision: 1 });
+  });
+});
+
+describe('user management', () => {
+  async function loginAs(username: string, password: string) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session/login',
+      payload: { username, password },
+    });
+    expect(res.statusCode).toBe(200);
+    const cookie = res.cookies.find((c) => c.name === 'nsc_session')!;
+    return { cookie: `nsc_session=${cookie.value}`, csrf: res.json().csrfToken as string };
+  }
+  const createUser = (auth: Auth, payload: Record<string, unknown>) =>
+    app.inject({ method: 'POST', url: '/api/v1/users', headers: as(auth), payload });
+  const VIEWER = { username: 'viewer', password: 'viewer-password-123', role: 'viewer' };
+
+  it('lists users for admins only, without password hashes', async () => {
+    expect((await app.inject('/api/v1/users')).statusCode).toBe(401);
+    const admin = await setupAdmin();
+    const res = await app.inject({ url: '/api/v1/users', headers: { cookie: admin.cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().users).toEqual([
+      expect.objectContaining({ username: 'admin', role: 'admin' }),
+    ]);
+    expect(res.body).not.toMatch(/scrypt|password/i);
+
+    await createUser(admin, VIEWER);
+    const viewer = await loginAs('viewer', VIEWER.password);
+    expect((await app.inject({ url: '/api/v1/users', headers: as(viewer) })).statusCode).toBe(403);
+    expect((await createUser(viewer, { ...VIEWER, username: 'other' })).statusCode).toBe(403);
+    // Viewers see the data but cannot manage connections.
+    const conn = await app.inject({
+      method: 'POST',
+      url: '/api/v1/connections',
+      headers: as(viewer),
+      payload: { name: 'X', baseUrl: mock.url, authType: 'none' },
+    });
+    expect(conn.statusCode).toBe(403);
+    const session = await app.inject({
+      url: '/api/v1/session',
+      headers: { cookie: viewer.cookie },
+    });
+    expect(session.json().user).toEqual({ username: 'viewer', role: 'viewer' });
+  });
+
+  it('creates users with valid, unique names and requires CSRF', async () => {
+    const admin = await setupAdmin();
+    const noCsrf = await app.inject({
+      method: 'POST',
+      url: '/api/v1/users',
+      headers: { cookie: admin.cookie },
+      payload: VIEWER,
+    });
+    expect(noCsrf.statusCode).toBe(403);
+    const created = await createUser(admin, VIEWER);
+    expect(created.statusCode).toBe(200);
+    expect(created.json()).toMatchObject({ username: 'viewer', role: 'viewer' });
+    expect((await createUser(admin, { ...VIEWER, username: 'VIEWER' })).statusCode).toBe(409);
+    expect((await createUser(admin, { ...VIEWER, password: 'short' })).statusCode).toBe(400);
+    expect((await createUser(admin, { ...VIEWER, role: 'root' })).statusCode).toBe(400);
+    expect((await createUser(admin, { ...VIEWER, username: 'a b' })).statusCode).toBe(400);
+  });
+
+  it('renames, changes roles and resets passwords, signing the user out', async () => {
+    const admin = await setupAdmin();
+    const id = (await createUser(admin, VIEWER)).json().id as string;
+    const viewer = await loginAs('viewer', VIEWER.password);
+    const patch = (payload: Record<string, unknown>, target = id) =>
+      app.inject({ method: 'PATCH', url: `/api/v1/users/${target}`, headers: as(admin), payload });
+
+    expect((await patch({ username: 'family', role: 'admin' })).json()).toMatchObject({
+      username: 'family',
+      role: 'admin',
+    });
+    // The role applies at once, also to the open session.
+    const s1 = await app.inject({ url: '/api/v1/session', headers: { cookie: viewer.cookie } });
+    expect(s1.json().user).toEqual({ username: 'family', role: 'admin' });
+    expect((await patch({ role: 'viewer' })).statusCode).toBe(200);
+    expect((await patch({})).statusCode).toBe(400);
+    expect((await patch({ username: 'ADMIN' })).statusCode).toBe(409);
+
+    expect((await patch({ password: 'a-new-password-456' })).statusCode).toBe(200);
+    const s2 = await app.inject({ url: '/api/v1/session', headers: { cookie: viewer.cookie } });
+    expect(s2.json().authenticated).toBe(false);
+    await loginAs('family', 'a-new-password-456');
+
+    expect((await patch({ role: 'viewer' }, 'no-such-user')).statusCode).toBe(404);
+  });
+
+  it('does not let admins change their own role or password here', async () => {
+    const admin = await setupAdmin();
+    const me = (
+      await app.inject({ url: '/api/v1/users', headers: { cookie: admin.cookie } })
+    ).json().users[0].id as string;
+    const patch = (payload: Record<string, unknown>) =>
+      app.inject({ method: 'PATCH', url: `/api/v1/users/${me}`, headers: as(admin), payload });
+    // Even with a second admin around: no accidental lock-out.
+    await createUser(admin, { ...VIEWER, username: 'admin2', role: 'admin' });
+    expect((await patch({ role: 'viewer' })).json().code).toBe('own_role');
+    expect((await patch({ password: 'another-password-1' })).json().code).toBe('own_password');
+    expect((await patch({ username: 'owner' })).json()).toMatchObject({ username: 'owner' });
+  });
+
+  it('deletes other users with everything they own, but never yourself', async () => {
+    const admin = await setupAdmin();
+    const me = (
+      await app.inject({ url: '/api/v1/users', headers: { cookie: admin.cookie } })
+    ).json().users[0].id as string;
+    const del = (target: string) =>
+      app.inject({ method: 'DELETE', url: `/api/v1/users/${target}`, headers: as(admin) });
+
+    expect((await del(me)).json().code).toBe('own_account');
+
+    const id = (await createUser(admin, VIEWER)).json().id as string;
+    const viewer = await loginAs('viewer', VIEWER.password);
+    services.deviceTokens.create(id, 'Desk'); // e.g. made while they were an administrator
+    expect((await del(id)).statusCode).toBe(204);
+    const s = await app.inject({ url: '/api/v1/session', headers: { cookie: viewer.cookie } });
+    expect(s.json().authenticated).toBe(false);
+    const left = services.db.prepare('SELECT COUNT(*) AS n FROM device_tokens').get() as {
+      n: number;
+    };
+    expect(left.n).toBe(0);
+    expect((await del(id)).statusCode).toBe(404);
+  });
+
+  it('lets viewers test a connection, but not add, change, activate or delete one', async () => {
+    const admin = await setupAdmin();
+    const conn = await app.inject({
+      method: 'POST',
+      url: '/api/v1/connections',
+      headers: as(admin),
+      payload: { name: 'Mock', baseUrl: mock.url, authType: 'none' },
+    });
+    const id = conn.json().id as string;
+    await createUser(admin, VIEWER);
+    const viewer = await loginAs('viewer', VIEWER.password);
+
+    const list = await app.inject({ url: '/api/v1/connections', headers: as(viewer) });
+    expect(list.json().connections).toHaveLength(1);
+    const test = await app.inject({
+      method: 'POST',
+      url: `/api/v1/connections/${id}/test`,
+      headers: as(viewer),
+    });
+    expect(test.statusCode).toBe(200);
+    expect(test.json().status).toBe('ok');
+    const noCsrf = await app.inject({
+      method: 'POST',
+      url: `/api/v1/connections/${id}/test`,
+      headers: { cookie: viewer.cookie },
+    });
+    expect(noCsrf.statusCode).toBe(403);
+
+    for (const [method, url, payload] of [
+      ['POST', '/api/v1/connections', { name: 'X', baseUrl: mock.url, authType: 'none' }],
+      ['PATCH', `/api/v1/connections/${id}`, { name: 'Renamed' }],
+      ['POST', `/api/v1/connections/${id}/activate`, undefined],
+      ['DELETE', `/api/v1/connections/${id}`, undefined],
+      ['POST', '/api/v1/connections/test', { baseUrl: mock.url, authType: 'none' }],
+    ] as const) {
+      const res = await app.inject({ method, url, headers: as(viewer), payload });
+      expect(res.statusCode, `${method} ${url}`).toBe(403);
+    }
+    expect(services.connections.get(id)?.name).toBe('Mock');
+  });
+
+  it('always keeps at least one administrator', async () => {
+    await setupAdmin();
+    const [admin] = services.users.listAll();
+    expect(() => services.users.update(admin!.id, { role: 'viewer' })).toThrow(
+      /at least one administrator/,
+    );
+    expect(() => services.users.delete(admin!.id)).toThrow(/at least one administrator/);
+    const other = services.users.create('second', 'x', 'admin');
+    expect(services.users.update(admin!.id, { role: 'viewer' })?.role).toBe('viewer');
+    expect(() => services.users.delete(other.id)).toThrow(/at least one administrator/);
   });
 });

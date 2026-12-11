@@ -35,10 +35,13 @@ export function requireSession(req: FastifyRequest): { session: Session; user: U
   return { session: req.session, user: req.user };
 }
 
-/** Admin role plus a valid CSRF token: required for every mutation. */
-export function requireAdmin(req: FastifyRequest): { session: Session; user: User } {
+/** Admin role plus a valid CSRF token: required for every mutation. Reads may skip the CSRF check. */
+export function requireAdmin(
+  req: FastifyRequest,
+  { csrf = true }: { csrf?: boolean } = {},
+): { session: Session; user: User } {
   const ctx = requireSession(req);
-  requireCsrf(req, ctx.session);
+  if (csrf) requireCsrf(req, ctx.session);
   if (ctx.user.role !== 'admin') throw forbidden('Administrator rights required');
   return ctx;
 }

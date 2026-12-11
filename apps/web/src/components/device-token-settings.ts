@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import type { CreateDeviceTokenResponse, DeviceToken } from '@nsc/contracts/client';
 import { formatDateTime } from '../lib/glucose.ts';
 import { api, ApiError } from '../services/api.ts';
+import { StoreController } from '../state/controllers.ts';
 import { shared } from '../styles/shared.ts';
 
 /**
@@ -9,6 +10,7 @@ import { shared } from '../styles/shared.ts';
  * current value; it is shown once, after creation, and can be revoked here.
  */
 export class DeviceTokenSettings extends LitElement {
+  private store = new StoreController(this);
   static override properties = {
     tokens: { state: true },
     created: { state: true },
@@ -183,8 +185,29 @@ export class DeviceTokenSettings extends LitElement {
     </div>`;
   }
 
+  private renderCreateForm() {
+    return html`<form class="add" @submit=${this.create} novalidate>
+      <ul class="boxed-list">
+        <li class="entry-row">
+          <input
+            id="dev-name"
+            name="name"
+            placeholder=" "
+            maxlength="100"
+            autocomplete="off"
+            aria-describedby="dev-d"
+          />
+          <label for="dev-name">Device name</label>
+        </li>
+      </ul>
+      <button type="submit" ?disabled=${this.busy}>Create token</button>
+    </form>`;
+  }
+
   override render() {
     const list = this.tokens;
+    // Only administrators create tokens (the server enforces it); viewers can revoke their own.
+    const canCreate = this.store.value.session?.user?.role === 'admin';
     return html`<section class="stack" aria-labelledby="dev-h">
       <div class="group-header">
         <h2 id="dev-h" class="title-4">Widgets and devices</h2>
@@ -231,22 +254,11 @@ export class DeviceTokenSettings extends LitElement {
               }
             </ul>`
       }
-      <form class="add" @submit=${this.create} novalidate>
-        <ul class="boxed-list">
-          <li class="entry-row">
-            <input
-              id="dev-name"
-              name="name"
-              placeholder=" "
-              maxlength="100"
-              autocomplete="off"
-              aria-describedby="dev-d"
-            />
-            <label for="dev-name">Device name</label>
-          </li>
-        </ul>
-        <button type="submit" ?disabled=${this.busy}>Create token</button>
-      </form>
+      ${
+        canCreate
+          ? this.renderCreateForm()
+          : html`<p class="caption dim">Only an administrator can create device tokens.</p>`
+      }
       ${
         this.confirmRevoke
           ? html`<dialog aria-labelledby="rev-h" @close=${() => (this.confirmRevoke = null)}>

@@ -90,6 +90,19 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX passkeys_user ON passkeys(user_id);
     `,
   },
+  {
+    version: 4,
+    name: 'user_preferences',
+    sql: `
+      -- Display preferences per user (JSON, validated against the contract on read and write).
+      CREATE TABLE user_preferences (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        data TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

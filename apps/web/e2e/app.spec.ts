@@ -116,6 +116,39 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('heading', { name: 'Last 24 hours' })).toBeVisible();
   });
 
+  test('preferences are saved to the account and follow to other browsers, live', async ({
+    browser,
+  }) => {
+    // A fresh browser (no local storage) gets the choices of the previous test from the account.
+    const a = await browser.newPage();
+    const errors = watchErrors(a);
+    await login(a);
+    await expect(a.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(a.getByRole('heading', { name: 'Last 24 hours' })).toBeVisible();
+    await expect(a.getByTestId('current-value')).toHaveText(/^\d{2,3}$/);
+
+    const b = await browser.newPage();
+    await login(b);
+    await expect(b.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(b.getByRole('heading', { name: 'Last 24 hours' })).toBeVisible();
+
+    // Changes in one browser reach the other without a reload (and reset the defaults).
+    await openSettings(a, 'Appearance');
+    await expect(a.getByText('Saved to your account')).toBeVisible();
+    await a.getByRole('button', { name: 'Follow system' }).click();
+    await openSettings(a, 'Glucose & data');
+    await a.getByRole('button', { name: 'mmol/L' }).click();
+    await a.getByRole('link', { name: 'Dashboard' }).first().click();
+    await a.getByRole('button', { name: '6h' }).click();
+
+    await expect(b.locator('html')).not.toHaveAttribute('data-theme', /.*/);
+    await expect(b.getByTestId('current-value')).toHaveText(/^\d{1,2}\.\d$/);
+    await expect(b.getByRole('heading', { name: 'Last 6 hours' })).toBeVisible();
+    expect(errors).toEqual([]);
+    await a.close();
+    await b.close();
+  });
+
   test('dashboard shows time in range for the selected period', async ({ page }) => {
     await login(page);
     await expect(
@@ -229,6 +262,84 @@ test.describe.serial('Nightscout Companion', () => {
     await context.setOffline(false);
     await expect(page.getByTestId('sync-status')).toContainText('Live', { timeout: 15_000 });
     await expect(page.getByText('Showing data saved on this device')).toBeHidden();
+  });
+
+  test('admins manage users: add, change role, reset password and delete; never themselves', async ({
+    page,
+    browser,
+  }) => {
+    const errors = watchErrors(page);
+    await login(page);
+    await openSettings(page, 'Users');
+    const users = page.getByRole('list', { name: 'Users' });
+    await expect(users).toContainText('admin (you)');
+    // No way to delete yourself.
+    await expect(page.getByRole('button', { name: 'Delete admin' })).toHaveCount(0);
+
+    await page.getByLabel('Username').fill('family');
+    await page.getByLabel('Password', { exact: true }).fill('family-password-1');
+    await page.getByLabel('Repeat password').fill('family-password-1');
+    await page.getByRole('button', { name: 'Add user' }).click();
+    await expect(page.getByRole('status')).toContainText('family can now sign in as viewer');
+    await expect(users).toContainText('Viewer');
+
+    // The viewer sees data, but not the connection or user management.
+    const other = await browser.newContext();
+    const viewer = await other.newPage();
+    await viewer.goto('/');
+    await viewer.getByLabel('Username').fill('family');
+    await viewer.getByLabel('Password', { exact: true }).fill('family-password-1');
+    await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(viewer.getByTestId('current-value')).toBeVisible();
+    await viewer.getByRole('link', { name: 'Settings' }).first().click();
+    const categories = viewer.getByRole('navigation', { name: 'Settings categories' });
+    await expect(categories.getByRole('link', { name: 'Security' })).toBeVisible();
+    await expect(categories.getByRole('link', { name: 'Users' })).toHaveCount(0);
+    // The connection can be tested, not changed.
+    await categories.getByRole('link', { name: 'Connection' }).click();
+    await viewer.getByRole('button', { name: 'Test' }).click();
+    await expect(viewer.getByRole('status').filter({ hasText: '✓' })).toBeVisible();
+    for (const name of ['Edit', 'Make active', 'Add connection…']) {
+      await expect(viewer.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
+    await expect(viewer.getByRole('button', { name: /^Delete / })).toHaveCount(0);
+    // Nor create device tokens.
+    await categories.getByRole('link', { name: 'Connected apps' }).click();
+    await expect(viewer.getByText('Only an administrator can create device tokens.')).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Create token' })).toHaveCount(0);
+
+    // Making them an administrator applies to their open app right away.
+    await page.getByRole('button', { name: 'Edit family' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit family' });
+    await dialog.getByRole('button', { name: 'Administrator' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('status')).toContainText('family saved');
+    await expect(categories.getByRole('link', { name: 'Users' })).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Create token' })).toBeVisible();
+
+    // Your own role cannot be changed.
+    await page.getByRole('button', { name: 'Edit admin' }).click();
+    const own = page.getByRole('dialog', { name: 'Edit admin' });
+    await expect(own.getByRole('button', { name: 'Viewer' })).toBeDisabled();
+    await own.getByRole('button', { name: 'Cancel' }).click();
+
+    // A new password signs them out.
+    await page.getByRole('button', { name: 'Edit family' }).click();
+    await dialog.getByLabel('New password (optional)').fill('family-password-2');
+    await dialog.getByLabel('Repeat password').fill('family-password-2');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('status')).toContainText('signed out everywhere');
+    expect((await viewer.request.get('/api/v1/dashboard')).status()).toBe(401);
+
+    await page.getByRole('button', { name: 'Delete family' }).click();
+    await page
+      .getByRole('dialog', { name: 'Delete family?' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await expect(page.getByRole('status')).toContainText('family was deleted');
+    await expect(users).not.toContainText('family');
+    await other.close();
+    expect(errors).toEqual([]);
   });
 
   test('changing the password signs out other sessions', async ({ page, browser }) => {

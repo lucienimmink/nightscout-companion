@@ -14,8 +14,9 @@ import { shared } from '../styles/shared.ts';
 import '../components/connection-settings.ts';
 import '../components/device-token-settings.ts';
 import '../components/passkey-settings.ts';
+import '../components/user-settings.ts';
 
-type SectionId = 'glucose' | 'appearance' | 'connection' | 'security' | 'apps' | 'about';
+type SectionId = 'glucose' | 'appearance' | 'connection' | 'users' | 'security' | 'apps' | 'about';
 
 /**
  * Settings categories, most used first (GNOME HIG). Like AdwNavigationSplitView: a sidebar
@@ -25,12 +26,8 @@ type SectionId = 'glucose' | 'appearance' | 'connection' | 'security' | 'apps' |
 const SECTIONS: { id: SectionId; label: string; subtitle: string; adminOnly?: boolean }[] = [
   { id: 'glucose', label: 'Glucose & data', subtitle: 'Unit, range limits, treatments' },
   { id: 'appearance', label: 'Appearance', subtitle: 'Style and accent color' },
-  {
-    id: 'connection',
-    label: 'Connection',
-    subtitle: 'Your Nightscout site',
-    adminOnly: true,
-  },
+  { id: 'connection', label: 'Connection', subtitle: 'Your Nightscout site' },
+  { id: 'users', label: 'Users', subtitle: 'Accounts and roles', adminOnly: true },
   { id: 'security', label: 'Security', subtitle: 'Password and passkeys' },
   { id: 'apps', label: 'Connected apps', subtitle: 'Widgets and devices' },
   { id: 'about', label: 'About', subtitle: 'What this app is, and is not' },
@@ -338,6 +335,23 @@ export class SettingsPage extends LitElement {
     </li>`;
   }
 
+  /** Where these settings live: the account (all devices), unless saving it failed. */
+  private syncNote() {
+    switch (preferences.syncState) {
+      case 'unsaved':
+        return html`<p class="caption" role="status">
+          Not saved to your account yet; this device uses your changes for now. They are saved when
+          the server can be reached again.
+        </p>`;
+      case 'off':
+        return nothing;
+      default:
+        return html`<p class="caption dim">
+          Saved to your account: all your devices use the same settings.
+        </p>`;
+    }
+  }
+
   private setThreshold(key: keyof Thresholds, raw: string, unit: GlucoseUnit) {
     const n = Number(raw.replace(',', '.'));
     if (!Number.isFinite(n)) return;
@@ -374,6 +388,7 @@ export class SettingsPage extends LitElement {
         return html`
           <section class="stack" aria-labelledby="units-h">
             <h2 id="units-h" class="title-4">Glucose display</h2>
+            ${this.syncNote()}
             <ul class="boxed-list">
               <li>
                 <span class="row-title" id="unit-l"
@@ -444,6 +459,7 @@ export class SettingsPage extends LitElement {
         return html`
           <section class="stack" aria-labelledby="look-h">
             <h2 id="look-h" class="title-4">Appearance</h2>
+            ${this.syncNote()}
             <ul class="boxed-list">
               <li>
                 <span class="row-title" id="theme-l">Style</span>
@@ -480,6 +496,10 @@ export class SettingsPage extends LitElement {
         `;
       case 'connection':
         return html`<connection-settings></connection-settings>`;
+      case 'users':
+        return html`<user-settings
+          .me=${this.store.value.session?.user?.username ?? ''}
+        ></user-settings>`;
       case 'security':
         return html`
           <section class="stack" aria-labelledby="account-h">

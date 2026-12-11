@@ -23,7 +23,8 @@ the dashboard, follows your theme, unit and range limits, and updates live.
 ## Device tokens
 
 Desklets and other widgets can't use your browser login, so they use a device token instead.
-Create one per device under **Settings → Widgets and devices**:
+An administrator creates one per device under **Settings → Widgets and devices**; viewers can
+see and revoke their own tokens there, but not create new ones:
 
 - The token is shown **once**, when it is created. Only a hash is stored on the server.
 - It opens only `GET /api/v1/widget`: the current value. Not the history, the connection or the

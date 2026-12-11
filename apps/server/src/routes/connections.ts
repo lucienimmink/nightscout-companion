@@ -10,10 +10,18 @@ import {
 import { toDto } from '../connections/repository.ts';
 import { testConnection } from '../connections/tester.ts';
 import { AppError, notFound } from '../errors.ts';
-import { noContent, parse, reply, requireAdmin, requireSession } from '../http-helpers.ts';
+import {
+  noContent,
+  parse,
+  reply,
+  requireAdmin,
+  requireCsrf,
+  requireSession,
+} from '../http-helpers.ts';
 import { UrlPolicyError } from '../nightscout/ssrf.ts';
 import type { Services } from '../services.ts';
 
+/** Per address on purpose: it protects the Nightscout server from all users together. */
 const testRateLimit = { rateLimit: { max: 20, timeWindow: '1 minute' } };
 
 export async function connectionRoutes(app: FastifyInstance, { s }: { s: Services }) {
@@ -94,7 +102,9 @@ export async function connectionRoutes(app: FastifyInstance, { s }: { s: Service
     '/api/v1/connections/:id/test',
     { config: testRateLimit },
     async (req) => {
-      requireAdmin(req);
+      // Anyone signed in may test a stored connection; changing connections is for admins.
+      const { session } = requireSession(req);
+      requireCsrf(req, session);
       const c = getOr404(req.params.id);
       const result = await testConnection(
         { baseUrl: c.baseUrl, authType: c.authType, secret: s.connections.readSecret(c) },

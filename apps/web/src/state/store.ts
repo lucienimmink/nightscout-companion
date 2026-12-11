@@ -2,6 +2,7 @@ import {
   SSE_EVENTS,
   type DashboardResponse,
   type GlucoseUpdatedEvent,
+  type PreferencesResponse,
   type SessionResponse,
   type SyncStatus,
 } from '@nsc/contracts/client';
@@ -124,9 +125,11 @@ class Store {
     setCsrfToken(session.csrfToken);
     if (session.authenticated) {
       this.set({ session, sessionError: null });
+      void preferences.startSync();
       this.connectStream(false);
     } else {
       // No valid session: this device must not keep showing data.
+      preferences.stopSync();
       clearOfflineCopy();
       this.disconnectStream();
       this.set({ session, sessionError: null, dashboard: null, offlineCopy: null });
@@ -179,6 +182,13 @@ class Store {
         this.setDashboard(d);
         this.set({ stream: 'open' });
       }
+      // After a reconnect: catch up on preference changes missed while disconnected.
+      void preferences.pull();
+      this.kickWatchdog();
+    });
+    source.addEventListener(SSE_EVENTS.preferencesUpdated, (e) => {
+      const d = parse<PreferencesResponse>(e);
+      if (d) preferences.receive(d);
       this.kickWatchdog();
     });
     source.addEventListener(SSE_EVENTS.glucoseUpdated, (e) => {
@@ -204,7 +214,9 @@ class Store {
       this.kickWatchdog();
     });
     source.addEventListener(SSE_EVENTS.heartbeat, () => this.kickWatchdog());
-    source.addEventListener(SSE_EVENTS.resyncRequired, () => {
+    source.addEventListener(SSE_EVENTS.resyncRequired, (e) => {
+      // An administrator changed this account (e.g. its role): reload the session too.
+      if (parse<{ reason: string }>(e)?.reason === 'session_changed') void this.refreshSession();
       void this.reloadDashboard();
       this.kickWatchdog();
     });

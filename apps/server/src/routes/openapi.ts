@@ -128,6 +128,28 @@ export function buildOpenApi() {
           ],
         }),
       },
+      '/api/v1/users': {
+        get: op('List users (admin)', c.UserListResponseSchema),
+        post: op('Create a user (admin)', c.UserSchema, {
+          ...mutation,
+          ...body(c.CreateUserRequestSchema),
+        }),
+      },
+      '/api/v1/users/{id}': {
+        patch: op(
+          'Change username, role or password of a user (admin); a new password signs them out',
+          c.UserSchema,
+          { ...mutation, ...body(c.UpdateUserRequestSchema) },
+        ),
+        delete: op('Delete a user (admin); not yourself, not the last admin', null, mutation),
+      },
+      '/api/v1/preferences': {
+        get: op('Own display preferences (null until first saved)', c.PreferencesResponseSchema),
+        put: op('Replace own display preferences', c.PreferencesResponseSchema, {
+          ...mutation,
+          ...body(c.PreferencesSchema),
+        }),
+      },
       '/api/v1/device-tokens': {
         get: op('List own device tokens (tokens never included)', c.DeviceTokenListResponseSchema),
         post: op(
@@ -156,7 +178,7 @@ export function buildOpenApi() {
       '/api/v1/events': {
         get: {
           summary:
-            'Server-Sent Events: snapshot, glucose.updated, treatments.updated, connection.status, heartbeat, resync.required',
+            'Server-Sent Events: snapshot, glucose.updated, treatments.updated, preferences.updated, connection.status, heartbeat, resync.required',
           responses: { '200': { description: 'text/event-stream' }, default: err },
         },
       },

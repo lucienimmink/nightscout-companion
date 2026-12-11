@@ -10,6 +10,7 @@ import { EventBroadcaster } from './events/broadcaster.ts';
 import type { ClientOptions } from './nightscout/client.ts';
 import { UpstreamPolicy, UrlPolicyError } from './nightscout/ssrf.ts';
 import { openDatabase, type Db } from './persistence/db.ts';
+import { PreferenceRepository } from './preferences/repository.ts';
 import { SecretStore } from './persistence/secrets.ts';
 import { SyncService } from './sync/service.ts';
 import { SSE_EVENTS } from '@nsc/contracts';
@@ -21,6 +22,7 @@ export interface Services {
   sessions: SessionStore;
   deviceTokens: DeviceTokenStore;
   passkeys: PasskeyStore;
+  preferences: PreferenceRepository;
   challenges: ChallengeStore;
   setupGuard: SetupTokenGuard;
   secrets: SecretStore;
@@ -95,6 +97,7 @@ export function createServices(config: AppConfig, logger: FastifyBaseLogger): Se
     sessions,
     deviceTokens: new DeviceTokenStore(db),
     passkeys: new PasskeyStore(db),
+    preferences: new PreferenceRepository(db),
     challenges: new ChallengeStore(),
     setupGuard: new SetupTokenGuard(config.setupToken),
     secrets,

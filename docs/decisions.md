@@ -16,7 +16,10 @@ Each one is a simple default that can be reversed later.
   over tokens so that native `EventSource` works without tokens in query strings.
 - **CSRF:** a per-session synchronizer token in the `x-csrf-token` header for every mutation,
   plus an `Origin` / `Sec-Fetch-Site` same-origin check. `SameSite=Strict` is defence in depth.
-- **Roles:** `admin` and `viewer` exist in the schema. The MVP UI only creates the admin.
+- **Roles:** `admin` (everything) and `viewer` (sees the data; manages only their own
+  password, passkeys and preferences, and can list and revoke device tokens they already have,
+  but not create new ones). Viewers see the connections and can test a stored one, but not
+  add, edit, activate or delete one, or test an unsaved draft. See [Users](#users).
 
 ## Nightscout versions, endpoints and auth
 
@@ -127,6 +130,29 @@ statistics charts are needed in a later phase.
   automatically.
 - Registered only in production builds, so Vite's dev server is unaffected.
 
+## Users
+
+- Administrators manage users under _Settings → Users_ (`/api/v1/users`).
+- **Always at least one administrator.** Demoting or deleting the last one is refused. The
+  check and the change run in one SQLite transaction (`BEGIN IMMEDIATE`), so two requests at
+  once cannot both pass it.
+- **No self-lockout:** administrators cannot delete themselves or change their own role, even
+  when another administrator exists; another administrator has to do that. Their own password
+  is changed under Security, which asks for the current one.
+- An administrator can set a new password for someone else (no current password needed); that
+  ends all of that user's sessions and streams, like the CLI reset.
+- Deleting a user removes their sessions, passkeys, device tokens and preferences through
+  `ON DELETE CASCADE`, and closes their open streams.
+- Roles are read from the database on every request, so a change applies at once. The user's
+  open app gets `resync.required` (`session_changed`) and reloads its session, so its menus
+  match the new role.
+- **Device tokens are created by administrators only.** A token keeps a widget reading the
+  value without a sign-in, so handing them out is an administrator's decision. Viewers can
+  still list and revoke their own tokens (e.g. ones made while they were an administrator), and
+  those tokens keep working until revoked.
+- Stream opens are rate limited per session instead of per IP address: the people in one
+  household usually share an address.
+
 ## Password reset
 
 - Change in the UI requires the current password and ends all other sessions of that user.
@@ -160,6 +186,22 @@ statistics charts are needed in a later phase.
 - Still good hygiene: a meta description, `application-name`, one `h1` per page, page names in
   the title, and a real 404 status for unknown paths (the app shows "Page not found").
 
+## Display preferences
+
+- Saved per user on the server (`user_preferences`, one JSON document validated against
+  `PreferencesSchema`), so all devices show the same. They only affect presentation, never data.
+- The browser keeps a copy in `localStorage`, so the app starts with the right theme and unit
+  before the server answers, and works offline.
+- "Keep last data on this device" stays per device: it is about what this browser stores.
+- Sync: a save goes out 300 ms after the last change (`PUT /preferences`, one request at a time).
+  The server sends `preferences.updated` to the user's other streams; after a reconnect the
+  client fetches them again. Every save increases `revision`, so an older update is ignored.
+- Conflicts: last write wins. A change made on a device that could not be saved yet (offline)
+  wins over the account's copy and is saved on the next reconnect. Signing out drops it, so it
+  can't end up in someone else's account.
+- The first time a device signs in to an account without saved preferences, that device's
+  choices become the account's. That migrates the earlier per-browser preferences.
+
 ## Other choices
 
 - **Node.js 26 LTS** with built-in `node:sqlite`: no native module to compile on Alpine or ARM
@@ -168,8 +210,8 @@ statistics charts are needed in a later phase.
 - **TypeScript 6.0:** TypeScript 7 (native) is not yet supported by typescript-eslint.
 - **Display units:** stored and transported in mg/dL. mmol/L uses Nightscout's factor of 18,
   rounded to one decimal, so values match the Nightscout UI exactly.
-- **Display preferences** (unit, thresholds, theme, accent, period) live in `localStorage`. They
-  only affect presentation, never data, and are not server-side state in the MVP.
+- **Display preferences** (unit, thresholds, theme, accent, period, treatments): see
+  [Display preferences](#display-preferences).
 - **Valid readings:** `type = sgv` with 39 ≤ sgv ≤ 600 mg/dL. Values below 39 are Dexcom error
   codes. A reading must also not be more than 5 minutes in the future. Everything else is
   dropped, not guessed.

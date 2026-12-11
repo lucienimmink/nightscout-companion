@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import type { Connection, ConnectionTestResult } from '@nsc/contracts/client';
 import { api, ApiError } from '../services/api.ts';
+import { StoreController } from '../state/controllers.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
 import './connection-form.ts';
@@ -11,8 +12,12 @@ const AUTH_LABEL = {
   'api-secret': 'API secret',
 };
 
-/** Manage connections: edit, test, activate, delete. MVP: one active connection. */
+/**
+ * Manage connections: edit, test, activate, delete. MVP: one active connection. Viewers only
+ * see the connections and can test them; the server enforces this too.
+ */
 export class ConnectionSettings extends LitElement {
+  private store = new StoreController(this);
   static override properties = {
     connections: { state: true },
     editing: { state: true },
@@ -224,9 +229,14 @@ export class ConnectionSettings extends LitElement {
     </dialog>`;
   }
 
+  private get canManage() {
+    return this.store.value.session?.user?.role === 'admin';
+  }
+
   private renderRow(c: Connection) {
     const r = this.results[c.id];
     const busy = this.pending === c.id;
+    const manage = this.canManage;
     return html`<li>
       <div class="row-title">
         <strong>${c.name}</strong>${c.active ? html`<span class="tag">Active</span>` : nothing}
@@ -243,16 +253,20 @@ export class ConnectionSettings extends LitElement {
       </div>
       <div class="row-actions">
         <button @click=${() => this.test(c)} ?disabled=${busy}>Test</button>
-        ${c.active ? nothing : html`<button @click=${() => this.activate(c)} ?disabled=${busy}>Make active</button>`}
-        <button @click=${() => this.openForm(c.id)} ?disabled=${busy}>Edit</button>
-        <button
-          class="flat error-text"
-          @click=${() => this.askDelete(c)}
-          ?disabled=${busy}
-          aria-label="Delete ${c.name}"
-        >
-          Delete
-        </button>
+        ${
+          manage
+            ? html`${c.active ? nothing : html`<button @click=${() => this.activate(c)} ?disabled=${busy}>Make active</button>`}
+                <button @click=${() => this.openForm(c.id)} ?disabled=${busy}>Edit</button>
+                <button
+                  class="flat error-text"
+                  @click=${() => this.askDelete(c)}
+                  ?disabled=${busy}
+                  aria-label="Delete ${c.name}"
+                >
+                  Delete
+                </button>`
+            : nothing
+        }
       </div>
     </li>`;
   }
@@ -260,7 +274,16 @@ export class ConnectionSettings extends LitElement {
   override render() {
     const list = this.connections;
     return html`<section class="stack" aria-labelledby="conn-h">
-      <h2 id="conn-h" class="title-4">Nightscout connection</h2>
+      <div class="group-header">
+        <h2 id="conn-h" class="title-4">Nightscout connection</h2>
+        ${
+          this.canManage
+            ? nothing
+            : html`<p class="caption dim">
+                You can test the connection. Only an administrator can add, change or remove it.
+              </p>`
+        }
+      </div>
       ${this.error ? html`<div class="banner error" role="alert"><span class="icon" aria-hidden="true">!</span>${this.error}</div>` : nothing}
       ${
         list === null
@@ -269,8 +292,12 @@ export class ConnectionSettings extends LitElement {
               ${list.length === 0 ? html`<li class="dim">No connections yet.</li>` : list.map((c) => this.renderRow(c))}
             </ul>`
       }
-      <div><button @click=${() => this.openForm('new')}>Add connection…</button></div>
-      ${this.renderFormDialog()}
+      ${
+        this.canManage
+          ? html`<div><button @click=${() => this.openForm('new')}>Add connection…</button></div>
+              ${this.renderFormDialog()}`
+          : nothing
+      }
       ${
         this.confirmDelete
           ? html`<dialog

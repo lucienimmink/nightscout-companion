@@ -1,10 +1,16 @@
 import { z } from 'zod';
+import { ACCENTS, PERIOD_HOURS, THEMES, THRESHOLD_BOUNDS } from './constants.ts';
+import { GlucoseUnitSchema } from './glucose.ts';
 
 export {
+  ACCENTS,
   API_PREFIX,
   CSRF_HEADER,
   DEVICE_TOKEN_PREFIX,
+  PERIOD_HOURS,
   SSE_EVENTS,
+  THEMES,
+  THRESHOLD_BOUNDS,
   TREND_ARROWS,
 } from './constants.ts';
 
@@ -61,6 +67,44 @@ export const LoginRequestSchema = z.object({
   password: z.string().min(1).max(256),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+// --- Users (admin) ---------------------------------------------------------
+
+/**
+ * admin:  everything, including connections and users.
+ * viewer: sees the data and manages only their own password, passkeys and preferences; can
+ *         test (not change) connections, and revoke but not create device tokens.
+ */
+export const UserSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  role: RoleSchema,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type User = z.infer<typeof UserSchema>;
+
+export const UserListResponseSchema = z.object({ users: z.array(UserSchema) });
+export type UserListResponse = z.infer<typeof UserListResponseSchema>;
+
+export const CreateUserRequestSchema = z.object({
+  username: UsernameSchema,
+  password: PasswordSchema,
+  role: RoleSchema,
+});
+export type CreateUserRequest = z.infer<typeof CreateUserRequestSchema>;
+
+/** Setting a password signs the user out everywhere. */
+export const UpdateUserRequestSchema = z
+  .object({
+    username: UsernameSchema.optional(),
+    role: RoleSchema.optional(),
+    password: PasswordSchema.optional(),
+  })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), {
+    message: 'Nothing to change',
+  });
+export type UpdateUserRequest = z.infer<typeof UpdateUserRequestSchema>;
 
 // --- Connections ----------------------------------------------------------
 
@@ -212,3 +256,40 @@ export type RegisterPasskeyRequest = z.infer<typeof RegisterPasskeyRequestSchema
 
 export const PasskeyLoginRequestSchema = z.object({ response: WebAuthnResponseSchema });
 export type PasskeyLoginRequest = z.infer<typeof PasskeyLoginRequestSchema>;
+
+// --- Preferences ----------------------------------------------------------
+
+const LimitSchema = z.number().int().min(THRESHOLD_BOUNDS.min).max(THRESHOLD_BOUNDS.max);
+
+/** Display range limits in mg/dL. They only affect presentation, never the data. */
+export const ThresholdsSchema = z
+  .object({ urgentLow: LimitSchema, low: LimitSchema, high: LimitSchema, urgentHigh: LimitSchema })
+  .refine((t) => t.urgentLow < t.low && t.low < t.high && t.high < t.urgentHigh, {
+    message: 'Limits must increase: urgent low < low < high < urgent high',
+  });
+export type ThresholdsDto = z.infer<typeof ThresholdsSchema>;
+
+/**
+ * Display preferences kept on the server per user, so every device shows the same. Whether this
+ * device keeps an offline copy is not part of it: that is a choice per device.
+ */
+export const PreferencesSchema = z.object({
+  theme: z.enum(THEMES),
+  accent: z.enum(ACCENTS),
+  unit: GlucoseUnitSchema,
+  periodHours: z.union(PERIOD_HOURS.map((h) => z.literal(h))),
+  thresholds: ThresholdsSchema,
+  showTreatments: z.boolean(),
+});
+export type PreferencesDto = z.infer<typeof PreferencesSchema>;
+
+/**
+ * `preferences` is null until the user saves them for the first time. `revision` increases
+ * with every save, so a client can ignore an update older than what it already has.
+ */
+export const PreferencesResponseSchema = z.object({
+  preferences: PreferencesSchema.nullable(),
+  revision: z.number().int().nonnegative(),
+  updatedAt: z.iso.datetime().nullable(),
+});
+export type PreferencesResponse = z.infer<typeof PreferencesResponseSchema>;

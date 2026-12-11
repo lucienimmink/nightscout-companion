@@ -10,6 +10,7 @@ export interface BroadcasterOptions {
 interface Client {
   res: ServerResponse;
   sessionHash: string;
+  userId: string;
 }
 
 /**
@@ -42,7 +43,11 @@ export class EventBroadcaster {
   }
 
   /** Registers a hijacked response as an SSE stream and sends the initial event. */
-  add(res: ServerResponse, sessionHash: string, initial: { event: string; data: unknown }): void {
+  add(
+    res: ServerResponse,
+    owner: { sessionHash: string; userId: string },
+    initial: { event: string; data: unknown },
+  ): void {
     res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-store, no-transform',
@@ -51,7 +56,7 @@ export class EventBroadcaster {
       'x-content-type-options': 'nosniff',
     });
     res.write('retry: 5000\n\n');
-    const client: Client = { res, sessionHash };
+    const client: Client = { res, ...owner };
     this.clients.add(client);
     const remove = () => this.clients.delete(client);
     res.on('close', remove);
@@ -61,6 +66,12 @@ export class EventBroadcaster {
 
   broadcast(event: string, data: unknown): void {
     for (const client of this.clients) this.write(client, event, data);
+  }
+
+  /** Sends an event only to the streams of one user (all their sessions and devices). */
+  sendToUser(userId: string, event: string, data: unknown): void {
+    for (const client of this.clients)
+      if (client.userId === userId) this.write(client, event, data);
   }
 
   private write(client: Client, event: string, data: unknown): void {
@@ -88,6 +99,16 @@ export class EventBroadcaster {
   closeSession(sessionHash: string): void {
     for (const client of this.clients) {
       if (client.sessionHash === sessionHash) {
+        client.res.end();
+        this.clients.delete(client);
+      }
+    }
+  }
+
+  /** Ends every stream of a user (e.g. when the user is deleted). */
+  closeUser(userId: string): void {
+    for (const client of this.clients) {
+      if (client.userId === userId) {
         client.res.end();
         this.clients.delete(client);
       }

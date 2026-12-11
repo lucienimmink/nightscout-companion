@@ -146,7 +146,9 @@ variant reads the value from a file, for use with Docker secrets.
 | `NSC_LOG_LEVEL`                                                             | `info`           | `fatal` … `trace`, or `silent`.                                                                                                                                    |
 | `NSC_BOOTSTRAP_NIGHTSCOUT_URL` (+ `_NAME`, `_AUTH_TYPE`, `_SECRET`/`_FILE`) | –                | Creates a first connection at startup if none exists. After that, the UI is the source of truth.                                                                   |
 
-Display preferences (unit, range limits, theme, accent, chart period) are stored per browser.
+Display preferences (unit, range limits, theme, accent, chart period, treatments on or off) are
+saved to your account, so every device you sign in on shows the same. Only "Keep last data on
+this device" is set per device.
 
 ## Reverse proxy and TLS
 
@@ -252,6 +254,13 @@ you move Companion to another domain or port, add them again. Behind a reverse p
 `NSC_PUBLIC_URL` to the address you open the app at, including its port (for example
 `https://companion.example.org:6443`): proxies often don't pass the external port on.
 
+**More users.** An administrator adds people under _Settings → Users_, as **viewer** (sees the
+glucose data and can test the connection; manages only their own password, passkeys and
+preferences) or **administrator** (also adds, changes and removes the connection, users and
+device tokens). Administrators can rename users, change
+their role, set a new password (which signs them out everywhere) and delete them. There is
+always at least one administrator, and you cannot delete yourself or change your own role.
+
 **Forgot the password?** Reset it from the command line. This works while the server is running,
 needs no encryption key, and signs out every session of that user:
 
@@ -297,8 +306,8 @@ The current value can also be shown outside the app:
 - **Anything else:** the widget endpoint gives the current value as JSON, for your own widget or
   tool. See [docs/widgets.md](docs/widgets.md).
 
-Desklets and other widgets sign in with a **device token**: create one per device under
-_Settings → Widgets and devices_. A token can only read the current value (`GET /api/v1/widget`),
+Desklets and other widgets sign in with a **device token**: an administrator creates one per
+device under _Settings → Widgets and devices_. A token can only read the current value (`GET /api/v1/widget`),
 nothing else, and you can revoke it there at any time.
 
 ## Backup, restore and updates
@@ -355,7 +364,8 @@ the last successful sync, and the last error.
 ## Security model
 
 - Every endpoint except `/api/v1/health` and the session endpoints requires a session.
-  Mutations also require the admin role, a CSRF token header, and a same-origin `Origin`.
+  Mutations also require a CSRF token header and a same-origin `Origin`; managing the connection
+  and users requires the administrator role.
 - Sessions: random 256-bit ids in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` on https).
   The database stores only a SHA-256 hash of each id.
 - Passwords: scrypt. Login and setup are rate limited. Changing the password requires the
