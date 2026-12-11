@@ -290,6 +290,15 @@ export const PreferencesSchema = z.object({
   /** A short-term estimate on the dashboard chart; never for treatment decisions. */
   showPrediction: z.boolean().default(false),
   predictionMinutes: z.union(PREDICTION_MINUTES.map((m) => z.literal(m))).default(60),
+  /**
+   * The interface language: `auto` follows the browser, otherwise a language code. Not an
+   * enum, so a language added to the app needs no server change; the app ignores codes it does
+   * not know.
+   */
+  language: z
+    .string()
+    .regex(/^(auto|[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)$/)
+    .default('auto'),
 });
 export type PreferencesDto = z.infer<typeof PreferencesSchema>;
 

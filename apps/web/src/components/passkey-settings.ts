@@ -4,6 +4,7 @@ import { formatDateTime } from '../lib/glucose.ts';
 import { passkeyErrorMessage, passkeysSupported, registerPasskey } from '../lib/passkeys.ts';
 import { api, ApiError } from '../services/api.ts';
 import { shared } from '../styles/shared.ts';
+import { t } from '../i18n/index.ts';
 
 /** The own passkeys: add one on this device, see when each was used, remove them. */
 export class PasskeySettings extends LitElement {
@@ -35,7 +36,7 @@ export class PasskeySettings extends LitElement {
         padding: 1px 8px;
         border-radius: var(--radius-pill);
         background: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
-        margin-left: 6px;
+        margin-inline-start: 6px;
       }
       dialog {
         border: none;
@@ -76,7 +77,7 @@ export class PasskeySettings extends LitElement {
     try {
       this.passkeys = (await api.passkeys()).passkeys;
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Could not load passkeys';
+      this.error = err instanceof ApiError ? err.message : t('passkeys.loadFailed');
     }
   }
 
@@ -84,7 +85,7 @@ export class PasskeySettings extends LitElement {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
     const input = form.elements.namedItem('name') as HTMLInputElement;
-    const name = input.value.trim() || 'Passkey';
+    const name = input.value.trim() || t('passkeys.defaultName');
     this.busy = true;
     this.error = null;
     this.added = null;
@@ -94,7 +95,7 @@ export class PasskeySettings extends LitElement {
       form.reset();
       await this.load();
     } catch (err) {
-      this.error = passkeyErrorMessage(err, 'add the passkey');
+      this.error = passkeyErrorMessage(err, 'add');
     } finally {
       this.busy = false;
     }
@@ -109,7 +110,7 @@ export class PasskeySettings extends LitElement {
       await api.deletePasskey(p.id);
       await this.load();
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Could not remove the passkey';
+      this.error = err instanceof ApiError ? err.message : t('passkeys.removeFailed');
     } finally {
       this.busy = false;
     }
@@ -127,11 +128,8 @@ export class PasskeySettings extends LitElement {
     const supported = passkeysSupported();
     return html`<section class="stack" aria-labelledby="pk-h">
       <div class="group-header">
-        <h2 id="pk-h" class="title-4">Passkeys</h2>
-        <p class="caption dim" id="pk-d">
-          Sign in with your fingerprint, face, screen lock or a security key instead of your
-          password. Your password keeps working.
-        </p>
+        <h2 id="pk-h" class="title-4">${t('passkeys.title')}</h2>
+        <p class="caption dim" id="pk-d">${t('passkeys.intro')}</p>
       </div>
       ${
         this.error
@@ -144,35 +142,39 @@ export class PasskeySettings extends LitElement {
         this.added
           ? html`<div class="banner success" role="status">
               <span class="icon" aria-hidden="true">✓</span>
-              <span>Passkey “${this.added}” added. You can now use it to sign in.</span>
+              <span>${t('passkeys.added', { name: this.added })}</span>
             </div>`
           : nothing
       }
       ${
         list === null
-          ? html`<span class="spinner" role="status" aria-label="Loading"></span>`
-          : html`<ul class="boxed-list" aria-label="Passkeys">
+          ? html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>`
+          : html`<ul class="boxed-list" aria-label=${t('passkeys.title')}>
               ${
                 list.length === 0
-                  ? html`<li class="dim">No passkeys yet.</li>`
+                  ? html`<li class="dim">${t('passkeys.none')}</li>`
                   : list.map(
                       (p) =>
                         html`<li>
                           <div class="row-title">
                             <strong>${p.name}</strong
-                            >${p.backedUp ? html`<span class="tag">Synced</span>` : nothing}
+                            >${p.backedUp ? html`<span class="tag">${t('passkeys.synced')}</span>` : nothing}
                             <span class="subtitle"
-                              >Added ${formatDateTime(p.createdAt)} ·
-                              ${p.lastUsedAt ? `last used ${formatDateTime(p.lastUsedAt)}` : 'never used'}</span
+                              >${t('passkeys.addedAt', { date: formatDateTime(p.createdAt) })} ·
+                              ${
+                                p.lastUsedAt
+                                  ? t('tokens.lastUsed', { date: formatDateTime(p.lastUsedAt) })
+                                  : t('tokens.neverUsed')
+                              }</span
                             >
                           </div>
                           <button
                             class="flat error-text"
                             @click=${() => this.askRemove(p)}
                             ?disabled=${this.busy}
-                            aria-label="Remove ${p.name}"
+                            aria-label=${t('passkeys.removeNamed', { name: p.name })}
                           >
-                            Remove
+                            ${t('passkeys.remove')}
                           </button>
                         </li>`,
                     )
@@ -192,32 +194,28 @@ export class PasskeySettings extends LitElement {
                     autocomplete="off"
                     aria-describedby="pk-d"
                   />
-                  <label for="pk-name">Passkey name, e.g. “Phone”</label>
+                  <label for="pk-name">${t('passkeys.name')}</label>
                 </li>
               </ul>
-              <button type="submit" ?disabled=${this.busy}>Add passkey</button>
+              <button type="submit" ?disabled=${this.busy}>${t('passkeys.add')}</button>
             </form>`
-          : html`<p class="caption dim">
-              This browser can't create passkeys here. Passkeys need a browser that supports them
-              and a secure (https) address.
-            </p>`
+          : html`<p class="caption dim">${t('passkeys.unsupported')}</p>`
       }
       ${
         this.confirmRemove
           ? html`<dialog aria-labelledby="rm-h" @close=${() => (this.confirmRemove = null)}>
-              <h3 id="rm-h" class="title-4">Remove “${this.confirmRemove.name}”?</h3>
-              <p>
-                You can no longer sign in with it. The passkey may stay on your device or in your
-                password manager; you can delete it there.
-              </p>
+              <h3 id="rm-h" class="title-4">
+                ${t('passkeys.removeTitle', { name: this.confirmRemove.name })}
+              </h3>
+              <p>${t('passkeys.removeText')}</p>
               <div class="dialog-actions">
                 <button
                   @click=${() => this.renderRoot.querySelector<HTMLDialogElement>('dialog')?.close()}
                 >
-                  Cancel
+                  ${t('common.cancel')}
                 </button>
                 <button class="destructive" @click=${() => this.removePasskey(this.confirmRemove!)}>
-                  Remove
+                  ${t('passkeys.remove')}
                 </button>
               </div>
             </dialog>`

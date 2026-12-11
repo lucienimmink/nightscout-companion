@@ -7,17 +7,18 @@ import {
 } from '@simplewebauthn/browser';
 import { api, ApiError } from '../services/api.ts';
 import type { Passkey, SessionResponse } from '@nsc/contracts/client';
+import { t } from '../i18n/index.ts';
 
 /** Passkeys need WebAuthn and a secure context (https or localhost). */
 export const passkeysSupported = (): boolean => window.isSecureContext && browserSupportsWebAuthn();
 
 /** A cancelled or timed-out prompt is not an error worth alarming the user about. */
-export function passkeyErrorMessage(err: unknown, action: string): string | null {
+export function passkeyErrorMessage(err: unknown, action: 'signIn' | 'add'): string | null {
   if (err instanceof ApiError) return err.message;
   const name = (err as { name?: string } | null)?.name;
   if (name === 'NotAllowedError' || name === 'AbortError') return null;
-  if (name === 'InvalidStateError') return 'This passkey is already registered.';
-  return `Could not ${action}. Try again, or use your password.`;
+  if (name === 'InvalidStateError') return t('errors.passkey_exists');
+  return t(action === 'signIn' ? 'errors.passkeySignIn' : 'errors.passkeyAdd');
 }
 
 export async function signInWithPasskey(): Promise<SessionResponse> {

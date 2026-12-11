@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import type { TrendDirection } from '@nsc/contracts/client';
 import { TREND } from '../lib/glucose.ts';
+import { t } from '../i18n/index.ts';
 
 /** Trend arrow with an accessible text label. Renders nothing without a validated direction. */
 export class GlucoseTrend extends LitElement {
@@ -29,9 +30,13 @@ export class GlucoseTrend extends LitElement {
 
   override render() {
     if (!this.direction) return nothing;
-    const t = TREND[this.direction];
-    return html`<span class="arrow" role="img" aria-label="Trend: ${t.label}" title=${t.label}
-      >${t.arrow}</span
+    const trend = TREND[this.direction];
+    return html`<span
+      class="arrow"
+      role="img"
+      aria-label=${t('trend.label', { trend: trend.label })}
+      title=${trend.label}
+      >${trend.arrow}</span
     >`;
   }
 }

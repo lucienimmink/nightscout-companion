@@ -18,8 +18,9 @@ import {
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import type { PredictionPoint } from '../lib/prediction.ts';
 import { shared } from '../styles/shared.ts';
-import { LOCALES } from '../lib/locale.ts';
+import { locales, numberFormat } from '../lib/locale.ts';
 import { placeAnchor } from '../lib/chart-anchor.ts';
+import { t } from '../i18n/index.ts';
 
 const PAD = { top: 12, right: 12, bottom: 28, left: 44 };
 const HEIGHT = 280;
@@ -86,6 +87,8 @@ export class GlucoseChart extends LitElement {
       }
       svg {
         display: block;
+        /* Time runs left to right in right-to-left languages too, as in their charts. */
+        direction: ltr;
         width: 100%;
         height: ${HEIGHT}px;
         touch-action: pan-y;
@@ -197,7 +200,7 @@ export class GlucoseChart extends LitElement {
         width: 9px;
         height: 9px;
         border-radius: 50%;
-        margin-right: 5px;
+        margin-inline-end: 5px;
         background: var(--c);
       }
       .lg-urgent-low {
@@ -268,7 +271,7 @@ export class GlucoseChart extends LitElement {
       }
       th,
       td {
-        text-align: left;
+        text-align: start;
         padding: 6px 8px;
         border-bottom: 1px solid var(--border-color);
       }
@@ -289,7 +292,7 @@ export class GlucoseChart extends LitElement {
     this.thresholds = DEFAULT_THRESHOLDS;
     this.fromMs = Date.now() - 6 * 3600_000;
     this.toMs = Date.now();
-    this.label = 'Glucose chart';
+    this.label = t('chart.defaultLabel');
     this.showNow = false;
     this.prediction = [];
     this.width = 600;
@@ -432,7 +435,7 @@ export class GlucoseChart extends LitElement {
     const bottom = HEIGHT - PAD.bottom - 8;
     const clampY = (v: number) => Math.min(bottom, Math.max(top, v));
     const labelled = treatments.length <= MAX_LABELLED_TREATMENTS;
-    const fmt = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 1 });
+    const fmt = numberFormat({ maximumFractionDigits: 1 });
     // Markers are drawn around (0, 0) and placed with a transform, so they can glide.
     const tri = (cx: number, cy: number, up: boolean) =>
       up
@@ -506,35 +509,50 @@ export class GlucoseChart extends LitElement {
       )}
       ${
         hasTreatments
-          ? html`<span class="lg-carbs">Carbs</span><span class="lg-insulin">Insulin</span>`
+          ? html`<span class="lg-carbs">${t('chart.carbs')}</span
+              ><span class="lg-insulin">${t('chart.insulin')}</span>`
           : nothing
       }
-      ${this.prediction.length ? html`<span class="lg-prediction">Prediction</span>` : nothing}
+      ${this.prediction.length ? html`<span class="lg-prediction">${t('chart.prediction')}</span>` : nothing}
     </div>`;
 
     if (points.length === 0) {
       return html`<div
         class="empty"
         role="img"
-        aria-label="${this.label}: no readings in this period"
+        aria-label=${t('chart.emptyLabel', { label: this.label })}
       >
-        <p>No readings in this period.</p>
+        <p>${t('chart.empty')}</p>
       </div>`;
     }
 
     const { x, y, min, max } = this.scales(points);
-    const t = this.thresholds;
+    const th = this.thresholds;
     const sel = this.selected !== null ? points[this.selected] : undefined;
     const values = points.map((p) => p.valueMgDl);
     const treatmentSummary = hasTreatments
-      ? ` ${treatments.length} treatment${treatments.length === 1 ? '' : 's'} recorded; see the table for details.`
+      ? ` ${t('chart.treatments', { count: treatments.length })}`
       : '';
     const pred = this.prediction;
     const last = pred.at(-1);
     const predictionSummary = last
-      ? ` Prediction, an estimate that is not for treatment decisions: about ${formatGlucose(last.valueMgDl, this.unit)} ${this.unit} at ${formatTime(new Date(last.t).toISOString())}, likely between ${formatGlucose(last.lowMgDl, this.unit)} and ${formatGlucose(last.highMgDl, this.unit)}.`
+      ? ` ${t('chart.predictionSummary', {
+          value: formatGlucose(last.valueMgDl, this.unit),
+          unit: this.unit,
+          time: formatTime(new Date(last.t).toISOString()),
+          low: formatGlucose(last.lowMgDl, this.unit),
+          high: formatGlucose(last.highMgDl, this.unit),
+        })}`
       : '';
-    const summary = `${this.label}. ${points.length} readings from ${formatDateTime(points[0]!.timestamp)} to ${formatDateTime(points.at(-1)!.timestamp)}. Lowest ${formatGlucose(Math.min(...values), this.unit)}, highest ${formatGlucose(Math.max(...values), this.unit)} ${this.unit}.${treatmentSummary}${predictionSummary} Use the arrow keys to explore readings.`;
+    const summary = `${t('chart.summary', {
+      label: this.label,
+      count: points.length,
+      from: formatDateTime(points[0]!.timestamp),
+      to: formatDateTime(points.at(-1)!.timestamp),
+      lowest: formatGlucose(Math.min(...values), this.unit),
+      highest: formatGlucose(Math.max(...values), this.unit),
+      unit: this.unit,
+    })}${treatmentSummary}${predictionSummary} ${t('chart.explore')}`;
     const selMs = sel ? Date.parse(sel.timestamp) : 0;
     const selTreatments = sel
       ? treatments.filter(
@@ -542,10 +560,10 @@ export class GlucoseChart extends LitElement {
         )
       : [];
     const thresholdLines = [
-      { key: 'urgentLow', v: t.urgentLow, cls: 't-urgent' },
-      { key: 'low', v: t.low, cls: 't-target' },
-      { key: 'high', v: t.high, cls: 't-target' },
-      { key: 'urgentHigh', v: t.urgentHigh, cls: 't-urgent' },
+      { key: 'urgentLow', v: th.urgentLow, cls: 't-urgent' },
+      { key: 'low', v: th.low, cls: 't-target' },
+      { key: 'high', v: th.high, cls: 't-target' },
+      { key: 'urgentHigh', v: th.urgentHigh, cls: 't-urgent' },
     ].filter((l) => l.v > min && l.v < max);
 
     // Labels near the edges are anchored inwards so they are never cut off.
@@ -568,9 +586,9 @@ export class GlucoseChart extends LitElement {
           <rect
             class="band"
             x=${PAD.left}
-            y=${y(t.high)}
+            y=${y(th.high)}
             width=${this.width - PAD.left - PAD.right}
-            height=${Math.max(0, y(t.low) - y(t.high))}
+            height=${Math.max(0, y(th.low) - y(th.high))}
           ></rect>
           <g class="axis">
             ${repeat(
@@ -579,7 +597,7 @@ export class GlucoseChart extends LitElement {
               (
                 tick,
               ) => svg`<g class="tick" transform="translate(${x(tick)} 0)"><line class="grid" x1="0" x2="0" y1=${PAD.top} y2=${HEIGHT - PAD.bottom}></line>
-                <text x="0" y=${totalH - 8} text-anchor=${tickAnchor(x(tick))}>${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString(LOCALES, { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
+                <text x="0" y=${totalH - 8} text-anchor=${tickAnchor(x(tick))}>${this.toMs - this.fromMs > 48 * 3600_000 ? new Date(tick).toLocaleDateString(locales(), { weekday: 'short', day: 'numeric' }) : formatTime(new Date(tick).toISOString())}</text></g>`,
             )}
             ${repeat(
               thresholdLines,
@@ -605,7 +623,7 @@ export class GlucoseChart extends LitElement {
               points,
               (p) => p.id,
               (p, i) =>
-                svg`<circle class="${classify(p.valueMgDl, t)} ${i === this.selected ? 'selected' : ''}" cx=${x(Date.parse(p.timestamp))} cy=${y(p.valueMgDl)} r=${i === this.selected ? 5.5 : points.length > 600 ? 2.2 : 3.5}></circle>`,
+                svg`<circle class="${classify(p.valueMgDl, th)} ${i === this.selected ? 'selected' : ''}" cx=${x(Date.parse(p.timestamp))} cy=${y(p.valueMgDl)} r=${i === this.selected ? 5.5 : points.length > 600 ? 2.2 : 3.5}></circle>`,
             )}
           </g>
           ${this.renderPrediction(points, x, y)}
@@ -629,7 +647,7 @@ export class GlucoseChart extends LitElement {
           sel
             ? html`<div class="chart-tooltip" role="status" aria-live="polite">
                 <strong class="numeric">${formatGlucose(sel.valueMgDl, this.unit)}</strong>
-                ${this.unit} · ${RANGE_LABEL[classify(sel.valueMgDl, t)].text} ·
+                ${this.unit} · ${RANGE_LABEL[classify(sel.valueMgDl, th)].text} ·
                 ${formatDateTime(sel.timestamp)}
                 ${selTreatments.map(
                   (tr) =>
@@ -637,7 +655,7 @@ export class GlucoseChart extends LitElement {
                       >${formatTime(tr.timestamp)} · ${describeTreatment(tr)}</span
                     >`,
                 )}
-                <span class="visually-hidden">${describeReading(sel, this.unit, t)}</span>
+                <span class="visually-hidden">${describeReading(sel, this.unit, th)}</span>
               </div>`
             : nothing
         }
@@ -649,7 +667,7 @@ export class GlucoseChart extends LitElement {
           aria-expanded=${this.showTable}
           @click=${() => (this.showTable = !this.showTable)}
         >
-          ${this.showTable ? 'Hide table' : 'Show as table'}
+          ${this.showTable ? t('chart.hideTable') : t('chart.showTable')}
         </button>
       </div>
       ${
@@ -658,14 +676,14 @@ export class GlucoseChart extends LitElement {
               class="table-wrap"
               tabindex="0"
               role="region"
-              aria-label="${this.label} as table"
+              aria-label=${t('chart.tableLabel', { label: this.label })}
             >
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Time</th>
-                    <th scope="col">Glucose (${this.unit})</th>
-                    <th scope="col">Status</th>
+                    <th scope="col">${t('chart.time')}</th>
+                    <th scope="col">${t('chart.glucose', { unit: this.unit })}</th>
+                    <th scope="col">${t('chart.status')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -674,7 +692,7 @@ export class GlucoseChart extends LitElement {
                       html`<tr>
                         <td><time datetime=${p.timestamp}>${formatDateTime(p.timestamp)}</time></td>
                         <td class="numeric">${formatGlucose(p.valueMgDl, this.unit)}</td>
-                        <td>${RANGE_LABEL[classify(p.valueMgDl, t)].text}</td>
+                        <td>${RANGE_LABEL[classify(p.valueMgDl, th)].text}</td>
                       </tr>`,
                   )}
                 </tbody>
@@ -683,12 +701,12 @@ export class GlucoseChart extends LitElement {
                 hasTreatments
                   ? html`<table class="treatments-table">
                       <caption class="visually-hidden">
-                        Treatments
+                        ${t('chart.treatmentsCaption')}
                       </caption>
                       <thead>
                         <tr>
-                          <th scope="col">Time</th>
-                          <th scope="col">Treatment</th>
+                          <th scope="col">${t('chart.time')}</th>
+                          <th scope="col">${t('chart.treatment')}</th>
                         </tr>
                       </thead>
                       <tbody>

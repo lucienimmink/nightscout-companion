@@ -86,12 +86,14 @@ name change, that user's open streams get `resync.required` with reason `session
 their app reloads the session.
 
 `Preferences` is
-`{ theme, accent, unit, periodHours, thresholds, showTreatments, showPrediction, predictionMinutes }`:
+`{ theme, accent, unit, periodHours, thresholds, showTreatments, showPrediction, predictionMinutes, language }`:
 `theme` is `system | light | dark`, `accent` is `blue | teal | purple | slate`, `periodHours` is
 `3 | 6 | 12 | 24`, `thresholds` is `{ urgentLow, low, high, urgentHigh }` in whole mg/dL
 between 39 and 400, each higher than the one before, and `predictionMinutes` is
-`30 | 60 | 90 | 120`. `showPrediction` (default false) and `predictionMinutes` (default 60) may
-be left out; preferences saved before they existed read with those defaults. Unknown fields are dropped. Any signed-in
+`30 | 60 | 90 | 120`. `language` is `auto` (follow the browser) or a language tag such as `nl` or
+`pt-BR`; the server accepts any well-formed tag, so a new translation needs no server change.
+`showPrediction` (default false), `predictionMinutes` (default 60) and `language` (default
+`auto`) may be left out; preferences saved before they existed read with those defaults. Unknown fields are dropped. Any signed-in
 user (not only an admin) may save their own preferences.
 
 ### Widget endpoint

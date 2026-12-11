@@ -3,6 +3,7 @@ import type { SyncStatus } from '@nsc/contracts/client';
 import { formatAge, formatDateTime } from '../lib/glucose.ts';
 import type { StreamState } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
+import { t, tr } from '../i18n/index.ts';
 
 /** Connection to Nightscout (via the server) and the live stream to this browser. */
 export class SyncStatusView extends LitElement {
@@ -68,28 +69,20 @@ export class SyncStatusView extends LitElement {
   override render() {
     const s = this.sync;
     const state = s?.state ?? 'disconnected';
-    const nsText = {
-      connected: 'Connected',
-      degraded: 'Connection problems',
-      disconnected: 'Not connected',
-    }[state];
+    const nsText = t(`sync.${state}`);
     const nsClass = { connected: 'ok', degraded: 'warn', disconnected: 'bad' }[state];
-    const streamText = !this.online
-      ? 'This device is offline'
-      : {
-          idle: 'Live updates off',
-          connecting: 'Connecting…',
-          open: 'Live',
-          reconnecting: 'Reconnecting…',
-        }[this.stream];
+    const streamText = !this.online ? t('sync.deviceOffline') : t(`sync.${this.stream}`);
     const streamClass = !this.online ? 'bad' : this.stream === 'open' ? 'ok' : 'warn';
 
     return html`<div class="wrap" role="status" aria-live="polite" data-testid="sync-status">
       <span class="item">
         <span class="dot ${nsClass}" aria-hidden="true"></span>
         <span
-          >Nightscout${this.connectionName ? ` (${this.connectionName})` : ''}:
-          <strong>${nsText}</strong></span
+          >${
+            this.connectionName
+              ? tr('sync.nightscoutNamed', { name: this.connectionName, state: nsText })
+              : tr('sync.nightscout', { state: nsText })
+          }</span
         >
       </span>
       <span class="item">
@@ -99,10 +92,11 @@ export class SyncStatusView extends LitElement {
       ${
         s?.lastSuccessAt
           ? html`<span class="item dim"
-              >Last sync
-              <time datetime=${s.lastSuccessAt} title=${formatDateTime(s.lastSuccessAt)}
-                >${formatAge(s.lastSuccessAt, this.now)}</time
-              ></span
+              >${tr('sync.lastSync', {
+                age: html`<time datetime=${s.lastSuccessAt} title=${formatDateTime(s.lastSuccessAt)}
+                  >${formatAge(s.lastSuccessAt, this.now)}</time
+                >`,
+              })}</span
             >`
           : nothing
       }

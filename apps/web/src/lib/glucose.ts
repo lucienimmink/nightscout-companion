@@ -8,7 +8,8 @@ import {
   type TrendDirection,
 } from '@nsc/contracts/client';
 import type { Thresholds } from '../state/preferences.ts';
-import { LOCALES } from './locale.ts';
+import { locales, numberFormat } from './locale.ts';
+import { t as tt, type MessageKey } from '../i18n/index.ts';
 
 export type RangeClass = 'urgent-low' | 'low' | 'in-range' | 'high' | 'urgent-high';
 
@@ -20,23 +21,35 @@ export function classify(valueMgDl: number, t: Thresholds): RangeClass {
   return 'in-range';
 }
 
+/** A label in the current language, read when used (so it follows a language change). */
+const label = <T extends object>(base: T, key: MessageKey) =>
+  Object.defineProperty(base, 'text', { get: () => tt(key), enumerable: true }) as T & {
+    readonly text: string;
+  };
+
 /** Text + symbol for each range: status is never conveyed by color alone. */
-export const RANGE_LABEL: Record<RangeClass, { text: string; symbol: string }> = {
-  'urgent-low': { text: 'Urgent low', symbol: '▼▼' },
-  low: { text: 'Low', symbol: '▼' },
-  'in-range': { text: 'In range', symbol: '●' },
-  high: { text: 'High', symbol: '▲' },
-  'urgent-high': { text: 'Urgent high', symbol: '▲▲' },
+export const RANGE_LABEL: Record<RangeClass, { readonly text: string; symbol: string }> = {
+  'urgent-low': label({ symbol: '▼▼' }, 'range.urgentLow'),
+  low: label({ symbol: '▼' }, 'range.low'),
+  'in-range': label({ symbol: '●' }, 'range.inRange'),
+  high: label({ symbol: '▲' }, 'range.high'),
+  'urgent-high': label({ symbol: '▲▲' }, 'range.urgentHigh'),
 };
 
-export const TREND: Record<TrendDirection, { arrow: string; label: string }> = {
-  DoubleUp: { arrow: TREND_ARROWS.DoubleUp, label: 'rising quickly' },
-  SingleUp: { arrow: TREND_ARROWS.SingleUp, label: 'rising' },
-  FortyFiveUp: { arrow: TREND_ARROWS.FortyFiveUp, label: 'rising slowly' },
-  Flat: { arrow: TREND_ARROWS.Flat, label: 'steady' },
-  FortyFiveDown: { arrow: TREND_ARROWS.FortyFiveDown, label: 'falling slowly' },
-  SingleDown: { arrow: TREND_ARROWS.SingleDown, label: 'falling' },
-  DoubleDown: { arrow: TREND_ARROWS.DoubleDown, label: 'falling quickly' },
+const trend = (arrow: string, key: MessageKey) =>
+  Object.defineProperty({ arrow }, 'label', { get: () => tt(key), enumerable: true }) as {
+    arrow: string;
+    readonly label: string;
+  };
+
+export const TREND: Record<TrendDirection, { arrow: string; readonly label: string }> = {
+  DoubleUp: trend(TREND_ARROWS.DoubleUp, 'trend.doubleUp'),
+  SingleUp: trend(TREND_ARROWS.SingleUp, 'trend.singleUp'),
+  FortyFiveUp: trend(TREND_ARROWS.FortyFiveUp, 'trend.fortyFiveUp'),
+  Flat: trend(TREND_ARROWS.Flat, 'trend.flat'),
+  FortyFiveDown: trend(TREND_ARROWS.FortyFiveDown, 'trend.fortyFiveDown'),
+  SingleDown: trend(TREND_ARROWS.SingleDown, 'trend.singleDown'),
+  DoubleDown: trend(TREND_ARROWS.DoubleDown, 'trend.doubleDown'),
 };
 
 export function isStale(
@@ -49,23 +62,23 @@ export function isStale(
 }
 
 export function formatAge(iso: string | null, now = Date.now()): string {
-  if (!iso) return 'never';
+  if (!iso) return tt('age.never');
   const seconds = Math.round((now - Date.parse(iso)) / 1000);
-  if (seconds < -60) return 'in the future';
-  if (seconds < 60) return 'just now';
+  if (seconds < -60) return tt('age.future');
+  if (seconds < 60) return tt('age.justNow');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return tt('age.minutes', { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours} h ${minutes % 60} min ago`;
-  return `${Math.floor(hours / 24)} days ago`;
+  if (hours < 48) return tt('age.hours', { hours, minutes: minutes % 60 });
+  return tt('age.days', { count: Math.floor(hours / 24) });
 }
 
 export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString(LOCALES, { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(locales(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(LOCALES, {
+  return new Date(iso).toLocaleString(locales(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -74,18 +87,28 @@ export function formatDateTime(iso: string): string {
 }
 
 export function describeReading(r: GlucoseReading, unit: GlucoseUnit, t: Thresholds): string {
-  const range = RANGE_LABEL[classify(r.valueMgDl, t)].text;
-  const trend = r.direction ? `, ${TREND[r.direction].label}` : '';
-  return `${formatGlucose(r.valueMgDl, unit)} ${unit} at ${formatDateTime(r.timestamp)}, ${range.toLowerCase()}${trend}`;
+  const params = {
+    value: formatGlucose(r.valueMgDl, unit),
+    unit,
+    time: formatDateTime(r.timestamp),
+    range: RANGE_LABEL[classify(r.valueMgDl, t)].text.toLocaleLowerCase(locales()),
+  };
+  return r.direction
+    ? tt('glucose.readingTrend', { ...params, trend: TREND[r.direction].label })
+    : tt('glucose.reading', params);
 }
 
-const AMOUNT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 2 });
+const AMOUNT = numberFormat({ maximumFractionDigits: 2 });
 
 /** "Meal Bolus: 45 g carbs, 4.5 U insulin (note)", for tooltips, tables and SVG titles. */
 export function describeTreatment(t: Treatment): string {
   const amounts = [
-    t.carbsGrams !== undefined ? `${AMOUNT.format(t.carbsGrams)} g carbs` : null,
-    t.insulinUnits !== undefined ? `${AMOUNT.format(t.insulinUnits)} U insulin` : null,
+    t.carbsGrams !== undefined
+      ? tt('glucose.carbs', { amount: AMOUNT.format(t.carbsGrams) })
+      : null,
+    t.insulinUnits !== undefined
+      ? tt('glucose.insulin', { amount: AMOUNT.format(t.insulinUnits) })
+      : null,
   ].filter(Boolean);
   const head = [t.eventType, amounts.join(', ')].filter(Boolean).join(': ');
   return t.notes ? (head ? `${head} (${t.notes})` : t.notes) : head;

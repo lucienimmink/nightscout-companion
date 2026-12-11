@@ -129,13 +129,15 @@ export const shared = css`
     border-radius: 0;
   }
   .linked > button:first-child {
-    border-radius: var(--radius-button) 0 0 var(--radius-button);
+    border-start-start-radius: var(--radius-button);
+    border-end-start-radius: var(--radius-button);
   }
   .linked > button:last-child {
-    border-radius: 0 var(--radius-button) var(--radius-button) 0;
+    border-start-end-radius: var(--radius-button);
+    border-end-end-radius: var(--radius-button);
   }
   .linked > button + button {
-    margin-left: 1px;
+    margin-inline-start: 1px;
   }
   .linked > button[aria-pressed='true'] {
     background: var(--accent-bg-color);
@@ -201,19 +203,19 @@ export const shared = css`
     content: '';
     position: absolute;
     top: 3px;
-    left: 3px;
+    inset-inline-start: 3px;
     width: 20px;
     height: 20px;
     border-radius: 50%;
     background: #fff;
     box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
-    transition: left 0.15s ease;
+    transition: inset-inline-start 0.15s ease;
   }
   button.switch[aria-checked='true'] {
     background: var(--accent-bg-color);
   }
   button.switch[aria-checked='true']::after {
-    left: 25px;
+    inset-inline-start: 25px;
   }
 
   /* AdwPreferencesGroup: title with an optional description, rows, actions at the end. */
@@ -255,14 +257,14 @@ export const shared = css`
     background: transparent;
   }
   .entry-row.has-suffix input {
-    padding-right: 76px;
+    padding-inline-end: 76px;
   }
   .entry-row input:focus-visible {
     box-shadow: none;
   }
   .entry-row label {
     position: absolute;
-    left: 14px;
+    inset-inline-start: 14px;
     top: 50%;
     transform: translateY(-50%);
     pointer-events: none;
@@ -288,7 +290,7 @@ export const shared = css`
   }
   .entry-row .suffix {
     position: absolute;
-    right: 8px;
+    inset-inline-end: 8px;
     top: 50%;
     transform: translateY(-50%);
   }
@@ -413,6 +415,13 @@ export const shared = css`
   .stack-tight {
     display: grid;
     gap: 6px;
+  }
+  /* Arrows that point along the reading direction (earlier/later, back) turn in right-to-left. */
+  .flip-rtl {
+    display: inline-block;
+  }
+  .flip-rtl:dir(rtl) {
+    transform: scaleX(-1);
   }
   .spinner {
     width: 18px;

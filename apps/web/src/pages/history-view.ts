@@ -11,9 +11,10 @@ import { shared } from '../styles/shared.ts';
 import '../components/glucose-chart.ts';
 import '../components/glucose-stats.ts';
 import '../components/glucose-pattern.ts';
-import { LOCALES } from '../lib/locale.ts';
+import { dateTimeFormat } from '../lib/locale.ts';
 import { withViewTransition } from '../app/view-transition.ts';
 import { GMI_MIN_DAYS } from '../lib/stats.ts';
+import { t, serverText } from '../i18n/index.ts';
 
 const SPANS = [1, 3, 7, 14, 30, 90] as const;
 type Span = (typeof SPANS)[number];
@@ -79,14 +80,14 @@ function fromSeries(s: SeriesResponse): Omit<PeriodData, 'span' | 'fromMs' | 'to
   };
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat(LOCALES, { dateStyle: 'medium' });
+const DATE_FORMAT = dateTimeFormat({ dateStyle: 'medium' });
 
 /**
- * The user's preferred locale (see LOCALES): a medium date with the weekday, e.g. "Fri, Dec 4,
+ * The user's preferred locale (see locales()): a medium date with the weekday, e.g. "Fri, Dec 4,
  * 12:00 AM – Sat, Dec 5, 12:00 AM" in en-US or "vr 4 dec, 00:00 – za 5 dec, 00:00" in nl-NL.
  * (`dateStyle: 'medium'` itself has no weekday, so the parts are spelled out.)
  */
-const RANGE_FORMAT = new Intl.DateTimeFormat(LOCALES, {
+const RANGE_FORMAT = dateTimeFormat({
   weekday: 'short',
   day: 'numeric',
   month: 'short',
@@ -219,7 +220,7 @@ export class HistoryView extends LitElement {
     const { from, to } = this.range();
     if (from >= to) {
       this.data = null;
-      this.error = 'This period is in the future.';
+      this.error = t('history.future');
       return;
     }
     if (!quiet) {
@@ -243,7 +244,7 @@ export class HistoryView extends LitElement {
     } catch (err) {
       if (id === this.requestId && !quiet) {
         this.data = null;
-        this.error = err instanceof ApiError ? err.message : 'Could not load history';
+        this.error = err instanceof ApiError ? err.message : t('history.loadFailed');
       }
     } finally {
       if (id === this.requestId) {
@@ -273,8 +274,7 @@ export class HistoryView extends LitElement {
       ${
         data.truncated
           ? html`<div class="banner warning" role="status">
-              <span class="icon" aria-hidden="true">!</span>Too many readings: only part of this
-              period is shown. Choose a shorter period.
+              <span class="icon" aria-hidden="true">!</span>${t('history.truncated')}
             </div>`
           : nothing
       }
@@ -285,14 +285,10 @@ export class HistoryView extends LitElement {
               <span
                 >${
                   data.storedFrom === null
-                    ? 'No readings are stored yet.'
-                    : `Readings are stored from ${DATE_FORMAT.format(data.storedFrom)}; earlier days of this period are not included.`
+                    ? t('history.nothingStored')
+                    : t('history.storedFrom', { date: DATE_FORMAT.format(data.storedFrom) })
                 }
-                ${
-                  data.importing
-                    ? 'Older readings are still being imported from Nightscout; this page updates by itself.'
-                    : nothing
-                }</span
+                ${data.importing ? t('history.importing') : nothing}</span
               >
             </div>`
           : nothing
@@ -305,12 +301,16 @@ export class HistoryView extends LitElement {
               aria-labelledby="hist-h"
               aria-busy=${this.loading}
             >
-              <h2 id="hist-h" class="visually-hidden">Readings</h2>
+              <h2 id="hist-h" class="visually-hidden">${t('history.readings')}</h2>
               ${
                 p.showTreatments && data.treatmentsError
                   ? html`<div class="banner" role="status">
                       <span class="icon" aria-hidden="true">i</span>
-                      <span>Treatments are not shown: ${data.treatmentsError}.</span>
+                      <span
+                        >${t('history.treatmentsHidden', {
+                          reason: serverText(data.treatmentsError).replace(/[.。।]\s*$/u, ''),
+                        })}</span
+                      >
                     </div>`
                   : nothing
               }
@@ -321,7 +321,7 @@ export class HistoryView extends LitElement {
                 .thresholds=${p.thresholds}
                 .fromMs=${fromMs}
                 .toMs=${toMs}
-                label="Glucose history"
+                label=${t('history.chartLabel')}
               ></glucose-chart>
             </section>`
           : nothing
@@ -334,10 +334,8 @@ export class HistoryView extends LitElement {
               aria-labelledby="pattern-h"
               aria-busy=${this.loading}
             >
-              <h2 id="pattern-h" class="heading">Daily pattern</h2>
-              <p class="caption dim">
-                All days of the period laid over one another, by time of day.
-              </p>
+              <h2 id="pattern-h" class="heading">${t('history.pattern')}</h2>
+              <p class="caption dim">${t('history.patternIntro')}</p>
               <glucose-pattern
                 .readings=${data.readings}
                 .unit=${p.unit}
@@ -354,7 +352,7 @@ export class HistoryView extends LitElement {
         aria-labelledby="stats-h"
         aria-busy=${this.loading}
       >
-        <h2 id="stats-h" class="heading">Time in range and statistics</h2>
+        <h2 id="stats-h" class="heading">${t('history.stats')}</h2>
         <glucose-stats
           .readings=${data.readings}
           .unit=${p.unit}
@@ -396,22 +394,22 @@ export class HistoryView extends LitElement {
     const today = toDateInput(new Date());
 
     return html`
-      <h1 class="title-2">History</h1>
-      <ul class="boxed-list controls" aria-label="Period selection">
+      <h1 class="title-2">${t('history.title')}</h1>
+      <ul class="boxed-list controls" aria-label=${t('history.selection')}>
         <li>
           <span class="row-title">
-            <span id="day-l">Day</span>
+            <span id="day-l">${t('history.day')}</span>
             <span class="subtitle">${formatRange(from, to)}</span>
           </span>
-          ${this.loading ? html`<span class="spinner" role="status" aria-label="Loading"></span>` : nothing}
+          ${this.loading ? html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>` : nothing}
           <div class="linked" role="group" aria-labelledby="day-l">
             <button
               class="icon-button"
               @click=${() => this.shift(-this.span)}
-              aria-label="Earlier"
-              title="Earlier"
+              aria-label=${t('history.earlier')}
+              title=${t('history.earlier')}
             >
-              ‹
+              <span class="flip-rtl" aria-hidden="true">‹</span>
             </button>
             <input
               id="day"
@@ -431,15 +429,15 @@ export class HistoryView extends LitElement {
               class="icon-button"
               @click=${() => this.shift(this.span)}
               ?disabled=${this.day >= today}
-              aria-label="Later"
-              title="Later"
+              aria-label=${t('history.later')}
+              title=${t('history.later')}
             >
-              ›
+              <span class="flip-rtl" aria-hidden="true">›</span>
             </button>
           </div>
         </li>
         <li>
-          <span class="row-title" id="span-l">Period</span>
+          <span class="row-title" id="span-l">${t('history.period')}</span>
           <div class="linked spans" role="group" aria-labelledby="span-l">
             ${SPANS.map(
               (s) =>
@@ -450,7 +448,7 @@ export class HistoryView extends LitElement {
                     void this.load();
                   }}
                 >
-                  ${s === 1 ? '1 day' : `${s} days`}
+                  ${t('history.days', { count: s })}
                 </button>`,
             )}
           </div>
@@ -460,7 +458,7 @@ export class HistoryView extends LitElement {
         this.error
           ? html`<div class="banner error" role="alert">
               <span class="icon" aria-hidden="true">!</span><span>${this.error}</span>
-              <button @click=${() => this.load()}>Retry</button>
+              <button @click=${() => this.load()}>${t('common.retry')}</button>
             </div>`
           : nothing
       }

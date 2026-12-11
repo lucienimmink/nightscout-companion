@@ -18,15 +18,16 @@ import {
 } from '../lib/stats.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
-import { LOCALES } from '../lib/locale.ts';
+import { numberFormat } from '../lib/locale.ts';
+import { t, tr, serverText } from '../i18n/index.ts';
 
-const PCT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
-const GRAMS = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
-const UNITS = new Intl.NumberFormat(LOCALES, {
+const PCT = numberFormat({ maximumFractionDigits: 0 });
+const GRAMS = numberFormat({ maximumFractionDigits: 0 });
+const UNITS = numberFormat({
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
-const GMI_PCT = new Intl.NumberFormat(LOCALES, {
+const GMI_PCT = numberFormat({
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
@@ -111,7 +112,7 @@ export class GlucoseStatsCard extends LitElement {
         height: 10px;
         border-radius: 50%;
         background: var(--c);
-        margin-right: 8px;
+        margin-inline-end: 8px;
         flex: none;
       }
       .boxed-list .value {
@@ -145,7 +146,7 @@ export class GlucoseStatsCard extends LitElement {
         font-weight: 700;
       }
       details ul {
-        padding-left: 1.2em;
+        padding-inline-start: 1.2em;
       }
       details li {
         margin: 4px 0;
@@ -178,10 +179,12 @@ export class GlucoseStatsCard extends LitElement {
    */
   private renderTreatmentMetrics() {
     if (this.treatments === null) return nothing;
-    const na = (why: string) => html`<span class="dim" title=${why}>Not available</span>`;
-    const t = this.treatmentsError
+    const na = (why: string) =>
+      html`<span class="dim" title=${serverText(why)}>${t('stats.notAvailable')}</span>`;
+    const tot = this.treatmentsError
       ? null
       : treatmentTotals(this.treatments, this.fromMs, this.toMs);
+    const units = (v: number) => t('stats.units', { value: UNITS.format(v) });
     const days = Math.max(0, this.toMs - this.fromMs) / 86_400_000;
     const basalPerDay = this.basalUnits !== null && days > 0 ? this.basalUnits / days : null;
     const metric = (label: string, value: unknown) =>
@@ -190,26 +193,29 @@ export class GlucoseStatsCard extends LitElement {
         <dd>${value}</dd>
       </div>`;
     return html`
-      ${metric('Carbs per day', t ? `${GRAMS.format(t.carbsPerDay)} g` : na(this.treatmentsError!))}
       ${metric(
-        this.hasBasal ? 'Bolus per day' : 'Insulin per day',
-        t ? `${UNITS.format(t.insulinPerDay)} U` : na(this.treatmentsError!),
+        t('stats.carbsPerDay'),
+        tot
+          ? t('stats.grams', { value: GRAMS.format(tot.carbsPerDay) })
+          : na(this.treatmentsError!),
+      )}
+      ${metric(
+        this.hasBasal ? t('stats.bolusPerDay') : t('stats.insulinPerDay'),
+        tot ? units(tot.insulinPerDay) : na(this.treatmentsError!),
       )}
       ${
         this.hasBasal
           ? metric(
-              'Basal per day',
-              basalPerDay !== null
-                ? `${UNITS.format(basalPerDay)} U`
-                : na(this.basalError ?? 'No basal in this period.'),
+              t('stats.basalPerDay'),
+              basalPerDay !== null ? units(basalPerDay) : na(this.basalError ?? t('stats.noBasal')),
             )
           : nothing
       }
       ${
         basalPerDay !== null
           ? metric(
-              'Total insulin per day',
-              t ? `${UNITS.format(t.insulinPerDay + basalPerDay)} U` : na(this.treatmentsError!),
+              t('stats.totalPerDay'),
+              tot ? units(tot.insulinPerDay + basalPerDay) : na(this.treatmentsError!),
             )
           : nothing
       }
@@ -221,18 +227,18 @@ export class GlucoseStatsCard extends LitElement {
   }
 
   private rangeBounds(c: RangeClass): string {
-    const t = this.thresholds;
+    const th = this.thresholds;
     switch (c) {
       case 'urgent-low':
-        return `below ${this.g(t.urgentLow)}`;
+        return t('stats.below', { value: this.g(th.urgentLow) });
       case 'low':
-        return `${this.g(t.urgentLow)}–${this.g(t.low)}`;
+        return `${this.g(th.urgentLow)}–${this.g(th.low)}`;
       case 'in-range':
-        return `${this.g(t.low)}–${this.g(t.high)}`;
+        return `${this.g(th.low)}–${this.g(th.high)}`;
       case 'high':
-        return `${this.g(t.high)}–${this.g(t.urgentHigh)}`;
+        return `${this.g(th.high)}–${this.g(th.urgentHigh)}`;
       case 'urgent-high':
-        return `above ${this.g(t.urgentHigh)}`;
+        return t('stats.above', { value: this.g(th.urgentHigh) });
     }
   }
 
@@ -254,10 +260,11 @@ export class GlucoseStatsCard extends LitElement {
   override render() {
     const stats = computeStats(this.readings, this.thresholds, this.fromMs, this.toMs);
     if (!stats) {
-      return html`<p class="dim">Not enough readings in this period for statistics.</p>`;
+      return html`<p class="dim">${t('stats.notEnough')}</p>`;
     }
     const pct = roundedPercentages(stats.ranges);
     const u = this.unit;
+    const percent = (v: number) => t('common.percent', { value: PCT.format(v) });
 
     return html`
       ${
@@ -266,13 +273,15 @@ export class GlucoseStatsCard extends LitElement {
           : html`<div class="banner warning" role="status">
               <span class="icon" aria-hidden="true">!</span>
               <span
-                >Only ${PCT.format(stats.coverage * 100)}% of the expected readings are available
-                (less than ${MIN_COVERAGE * 100}%). These numbers may not be representative.</span
+                >${t('stats.lowCoverage', {
+                  coverage: PCT.format(stats.coverage * 100),
+                  minimum: MIN_COVERAGE * 100,
+                })}</span
               >
             </div>`
       }
       ${this.renderBar(stats)}
-      <ul class="boxed-list" aria-label="Time in range">
+      <ul class="boxed-list" aria-label=${t('stats.timeInRange')}>
         ${RANGE_ORDER.map(
           (c) =>
             html`<li class="r-${c}">
@@ -281,33 +290,35 @@ export class GlucoseStatsCard extends LitElement {
                 >${RANGE_LABEL[c].text}
                 <span class="subtitle">${this.rangeBounds(c)} ${u}</span></span
               >
-              <span class="value">${pct[c]}%</span>
+              <span class="value">${percent(pct[c])}</span>
             </li>`,
         )}
       </ul>
       <dl class="metrics">
         <div>
-          <dt>Average</dt>
+          <dt>${t('stats.average')}</dt>
           <dd>${this.g(stats.meanMgDl)} ${u}</dd>
         </div>
         <div>
-          <dt>Standard deviation</dt>
+          <dt>${t('stats.sd')}</dt>
           <dd>${this.g(stats.sdMgDl)} ${u}</dd>
         </div>
         <div>
-          <dt>Coefficient of variation</dt>
-          <dd>${PCT.format(stats.cvPercent)}%</dd>
+          <dt>${t('stats.cv')}</dt>
+          <dd>${percent(stats.cvPercent)}</dd>
         </div>
         ${
           this.showGmi
             ? html`<div>
-                <dt>GMI (estimated HbA1c)</dt>
+                <dt>${t('stats.gmi')}</dt>
                 <dd>
                   ${
                     stats.sufficient
-                      ? html`${GMI_PCT.format(stats.gmiPercent)}% · ${PCT.format(stats.gmiMmolMol)}
-                        mmol/mol`
-                      : html`<span class="dim">Not enough data</span>`
+                      ? t('stats.gmiValue', {
+                          percent: GMI_PCT.format(stats.gmiPercent),
+                          mmol: PCT.format(stats.gmiMmolMol),
+                        })
+                      : html`<span class="dim">${t('stats.notEnoughData')}</span>`
                   }
                 </dd>
               </div>`
@@ -315,74 +326,46 @@ export class GlucoseStatsCard extends LitElement {
         }
         ${this.renderTreatmentMetrics()}
         <div>
-          <dt>Lowest – highest</dt>
+          <dt>${t('stats.lowestHighest')}</dt>
           <dd>${this.g(stats.minMgDl)} – ${this.g(stats.maxMgDl)} ${u}</dd>
         </div>
         <div>
-          <dt>Readings</dt>
+          <dt>${t('stats.readings')}</dt>
           <dd>${stats.count}</dd>
         </div>
         <div>
-          <dt>Data coverage</dt>
-          <dd>${PCT.format(stats.coverage * 100)}%</dd>
+          <dt>${t('stats.coverage')}</dt>
+          <dd>${percent(stats.coverage * 100)}</dd>
         </div>
       </dl>
       <details>
-        <summary>How is this calculated?</summary>
+        <summary>${t('stats.how')}</summary>
         <ul class="caption">
+          <li>${t('stats.howPeriod')}</li>
+          <li>${tr('stats.howTir')}</li>
+          <li>${tr('stats.howAverage')}</li>
+          <li>${tr('stats.howSd')}</li>
+          <li>${tr('stats.howCv')}</li>
           <li>
-            Only readings in the selected period are used. Values are rounded only for display.
+            ${tr('stats.howCoverage', {
+              interval: stats.intervalMinutes,
+              minimum: MIN_COVERAGE * 100,
+            })}
           </li>
-          <li>
-            <strong>Time in range</strong>: the number of readings in each range divided by all
-            readings. Ranges use your thresholds from Settings; a value exactly on a threshold
-            counts as the less extreme range. Percentages are rounded so they add up to 100.
-          </li>
-          <li><strong>Average</strong>: the sum of all readings divided by their number.</li>
-          <li>
-            <strong>Standard deviation</strong>: the square root of Σ(reading − average)² ÷
-            (readings − 1).
-          </li>
-          <li><strong>Coefficient of variation</strong>: standard deviation ÷ average × 100%.</li>
-          <li>
-            <strong>Data coverage</strong>: readings received ÷ readings expected. The expected
-            number is the period length divided by the typical interval between readings (here
-            ${stats.intervalMinutes} min, the median gap). Below ${MIN_COVERAGE * 100}% the numbers
-            may not represent the whole period.
-          </li>
-          <li>
-            <strong>GMI</strong> (Glucose Management Indicator) estimates the HbA1c a lab would
-            measure from the average: 3.31 + 0.02392 × average in mg/dL gives %, and (GMI % − 2.152)
-            × 10.929 gives mmol/mol. It is shown only for periods of ${GMI_MIN_DAYS} days or more
-            with at least ${MIN_COVERAGE * 100}% data coverage. A lab HbA1c can differ from it, for
-            example with anaemia or a recent change in glucose levels.
-          </li>
+          <li>${tr('stats.howGmi', { days: GMI_MIN_DAYS, minimum: MIN_COVERAGE * 100 })}</li>
           ${
             this.treatments !== null
               ? html`<li>
-                  <strong>Carbs and ${this.hasBasal ? 'bolus' : 'insulin'} per day</strong>: all
-                  carbs and all insulin recorded as treatments in Nightscout in the period (boluses,
-                  including automatic ones, and logged injections), divided by the length of the
-                  period in days (a period that ends now counts the part that has passed). A day
-                  without entries counts as zero.
+                  ${this.hasBasal ? tr('stats.howCarbsBolus') : tr('stats.howCarbsInsulin')}
                 </li>`
               : nothing
           }
           ${
             this.treatments !== null && this.hasBasal
-              ? html`<li>
-                  <strong>Basal per day</strong>: the basal your pump delivered, worked out like
-                  Nightscout does from the basal schedule in the Nightscout profile (in the
-                  profile's time zone, including profile switches) and the temp basals your pump or
-                  loop uploaded. A temp basal replaces the scheduled rate while it runs. A pump
-                  suspension counts only when it was uploaded as a temp basal of zero, and times
-                  without data in Nightscout count at the scheduled rate. So it is an estimate; your
-                  pump's own history is exact. <strong>Total insulin per day</strong> is bolus plus
-                  basal.
-                </li>`
+              ? html`<li>${tr('stats.howBasal')}</li>`
               : nothing
           }
-          <li>These numbers describe the data; they are not medical advice.</li>
+          <li>${t('stats.howAdvice')}</li>
         </ul>
       </details>
     `;

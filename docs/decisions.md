@@ -312,6 +312,30 @@ statistics charts are needed in a later phase.
 - The first time a device signs in to an account without saved preferences, that device's
   choices become the account's. That migrates the earlier per-browser preferences.
 
+## Languages
+
+- The UI texts live in one JSON file per language (`apps/web/src/i18n/locales/`), nested by part
+  of the app. English is the source and the fallback for anything missing; the other languages
+  load on demand, so they don't grow the first download. No i18n library: placeholders,
+  `Intl.PluralRules` plurals and `<strong>` emphasis cover every text, in about 150 lines.
+- The setting is part of the display preferences, so it follows the account. `auto` (the
+  default) uses the first language in `navigator.languages` that has a translation, else
+  English. Dates and numbers keep following the browser's own list when on `auto`, so `en-GB`
+  keeps its date order; with a chosen language they use the browser's regional variant of it
+  when there is one, else the language itself.
+- The contract accepts any language tag (`auto` or e.g. `pt-BR`), not a fixed list: adding a
+  language needs no server change, and an older server keeps a newer client's choice.
+- Server errors are translated by their `code`. Messages that carry details in English (a
+  refused address, a Nightscout status) stay as sent for English and become a translated summary
+  in other languages. Validation details (which field) stay English.
+- Right-to-left: the layout uses logical CSS properties (`margin-inline-start`, `inset-inline-*`)
+  and `dir` on `<html>`. Charts stay left to right, as time axes are read that way in Arabic and
+  Urdu too; directional arrows are mirrored.
+- The translations were written by an AI model, not by native speakers. The settings page says
+  translations may contain mistakes, and [TRANSLATING.md](../TRANSLATING.md) asks for reviews
+  through pull requests. A unit test checks every catalog against English (same messages,
+  placeholders, tags and the plural forms the language needs).
+
 ## Logging
 
 - The default level `info` holds key events only, so the log stays readable on a NAS for months.

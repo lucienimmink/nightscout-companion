@@ -22,6 +22,7 @@ import {
   type User,
   type UserListResponse,
 } from '@nsc/contracts/client';
+import { errorMessage } from '../i18n/index.ts';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -29,9 +30,11 @@ export class ApiError extends Error {
   readonly details: unknown;
 
   constructor(status: number, body: Partial<ErrorResponse>) {
-    super(body.message ?? `Request failed (HTTP ${status})`);
+    const code = body.code ?? 'http_error';
+    // Known codes in the user's language; otherwise the server's own (English) message.
+    super(errorMessage(code, body.message ?? `Request failed (HTTP ${status})`, status));
     this.status = status;
-    this.code = body.code ?? 'http_error';
+    this.code = code;
     this.details = body.details;
   }
 

@@ -149,6 +149,45 @@ test.describe.serial('Nightscout Companion', () => {
     await b.close();
   });
 
+  test('the language follows the browser and can be chosen in settings', async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: 'nl-NL' });
+    const page = await ctx.newPage();
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+    await page.getByLabel('Gebruikersnaam').fill(USER);
+    await page.getByLabel('Wachtwoord', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Inloggen', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Huidige glucose' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Laatste 6 uur' })).toBeVisible();
+
+    // A chosen language applies at once, including the writing direction.
+    await page.getByRole('link', { name: 'Instellingen' }).first().click();
+    await page
+      .getByRole('navigation', { name: 'Categorieën instellingen' })
+      .getByRole('link', { name: 'Weergave' })
+      .click();
+    await page.locator('select#language').selectOption('ar');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'المظهر' }).first()).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    // Back to following the browser; wait until that is saved, as later tests expect English.
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/preferences') && r.request().method() === 'PUT',
+    );
+    await page.locator('select#language').selectOption('auto');
+    await saved;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { name: 'Weergave' }).first()).toBeVisible();
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   test('dashboard shows time in range for the selected period', async ({ page }) => {
     await login(page);
     await expect(
@@ -647,7 +686,7 @@ test.describe.serial('Nightscout Companion', () => {
     await page.getByRole('link', { name: /^Security/ }).click();
     await expect(page.getByRole('heading', { name: 'Security', level: 1 })).toBeVisible();
     await expect(page.getByLabel('Current password')).toBeVisible();
-    await page.getByRole('button', { name: '‹ Settings' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole('link', { name: /^Glucose & data/ })).toBeVisible();
     // A category can be opened directly.
@@ -762,7 +801,7 @@ test.describe.serial('Nightscout Companion', () => {
     // The passkey is still on the authenticator, but the server no longer accepts it.
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-    await expect(page.getByRole('alert')).toContainText('not registered');
+    await expect(page.getByRole('alert')).toContainText('not registered or could not be verified');
     expect(errors).toEqual([]);
   });
 

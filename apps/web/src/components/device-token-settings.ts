@@ -4,6 +4,7 @@ import { formatDateTime } from '../lib/glucose.ts';
 import { api, ApiError } from '../services/api.ts';
 import { StoreController } from '../state/controllers.ts';
 import { shared } from '../styles/shared.ts';
+import { t, tr } from '../i18n/index.ts';
 
 /**
  * Device tokens for widgets (Cinnamon desklet, your own tools, …). A token only reads the
@@ -95,7 +96,7 @@ export class DeviceTokenSettings extends LitElement {
     try {
       this.tokens = (await api.deviceTokens()).tokens;
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Could not load device tokens';
+      this.error = err instanceof ApiError ? err.message : t('tokens.loadFailed');
     }
   }
 
@@ -105,7 +106,7 @@ export class DeviceTokenSettings extends LitElement {
     const input = form.elements.namedItem('name') as HTMLInputElement;
     const name = input.value.trim();
     if (!name) {
-      this.error = 'Enter a name for the device, for example “Laptop desklet”.';
+      this.error = t('tokens.nameRequired');
       return;
     }
     this.busy = true;
@@ -115,29 +116,29 @@ export class DeviceTokenSettings extends LitElement {
       form.reset();
       await this.load();
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Could not create the token';
+      this.error = err instanceof ApiError ? err.message : t('tokens.createFailed');
     } finally {
       this.busy = false;
     }
   }
 
-  private async revoke(t: DeviceToken) {
+  private async revoke(tok: DeviceToken) {
     this.renderRoot.querySelector<HTMLDialogElement>('dialog')?.close();
     this.busy = true;
     this.error = null;
     try {
-      await api.deleteDeviceToken(t.id);
-      if (this.created?.id === t.id) this.created = null;
+      await api.deleteDeviceToken(tok.id);
+      if (this.created?.id === tok.id) this.created = null;
       await this.load();
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Could not revoke the token';
+      this.error = err instanceof ApiError ? err.message : t('tokens.revokeFailed');
     } finally {
       this.busy = false;
     }
   }
 
-  private askRevoke(t: DeviceToken) {
-    this.confirmRevoke = t;
+  private askRevoke(tok: DeviceToken) {
+    this.confirmRevoke = tok;
     void this.updateComplete.then(() =>
       this.renderRoot.querySelector<HTMLDialogElement>('dialog')?.showModal(),
     );
@@ -159,7 +160,7 @@ export class DeviceTokenSettings extends LitElement {
     return html`<div class="copy-row">
       <code aria-label=${label} data-testid="${what}-value">${text}</code>
       <button type="button" @click=${() => this.copy(what, text)}>
-        ${this.copied === what ? 'Copied' : 'Copy'}
+        ${this.copied === what ? t('tokens.copied') : t('tokens.copy')}
       </button>
     </div>`;
   }
@@ -167,20 +168,16 @@ export class DeviceTokenSettings extends LitElement {
   private renderCreated(c: CreateDeviceTokenResponse) {
     const url = `${location.origin}/api/v1/widget`;
     return html`<div class="banner success secret" role="status">
+      <div>${tr('tokens.created', { name: c.name })}</div>
+      ${this.copyRow('token', t('tokens.token'), c.token)}
+      <div>${t('tokens.address')}</div>
+      ${this.copyRow('url', t('tokens.widgetAddress'), url)}
+      <div>${t('tokens.addressWithToken')}</div>
+      ${this.copyRow('url-token', t('tokens.widgetAddressToken'), `${url}?token=${c.token}`)}
       <div>
-        <strong>Token for “${c.name}” created.</strong> Copy it now: it is shown only once. It can
-        only read the current glucose value.
-      </div>
-      ${this.copyRow('token', 'Device token', c.token)}
-      <div>Address for the widget:</div>
-      ${this.copyRow('url', 'Widget address', url)}
-      <div>
-        For tools that cannot send an Authorization header, use this address instead. Keep it
-        private: it contains the token.
-      </div>
-      ${this.copyRow('url-token', 'Widget address with token', `${url}?token=${c.token}`)}
-      <div>
-        <button type="button" class="flat" @click=${() => (this.created = null)}>Done</button>
+        <button type="button" class="flat" @click=${() => (this.created = null)}>
+          ${t('tokens.done')}
+        </button>
       </div>
     </div>`;
   }
@@ -197,10 +194,10 @@ export class DeviceTokenSettings extends LitElement {
             autocomplete="off"
             aria-describedby="dev-d"
           />
-          <label for="dev-name">Device name</label>
+          <label for="dev-name">${t('tokens.deviceName')}</label>
         </li>
       </ul>
-      <button type="submit" ?disabled=${this.busy}>Create token</button>
+      <button type="submit" ?disabled=${this.busy}>${t('tokens.create')}</button>
     </form>`;
   }
 
@@ -210,11 +207,8 @@ export class DeviceTokenSettings extends LitElement {
     const canCreate = this.store.value.session?.user?.role === 'admin';
     return html`<section class="stack" aria-labelledby="dev-h">
       <div class="group-header">
-        <h2 id="dev-h" class="title-4">Widgets and devices</h2>
-        <p class="caption dim" id="dev-d">
-          A device token lets a desktop widget or another tool show your current glucose value. It
-          cannot see history, settings or anything else, and you can revoke it at any time.
-        </p>
+        <h2 id="dev-h" class="title-4">${t('tokens.title')}</h2>
+        <p class="caption dim" id="dev-d">${t('tokens.intro')}</p>
       </div>
       ${
         this.error
@@ -226,28 +220,32 @@ export class DeviceTokenSettings extends LitElement {
       ${this.created ? this.renderCreated(this.created) : nothing}
       ${
         list === null
-          ? html`<span class="spinner" role="status" aria-label="Loading"></span>`
-          : html`<ul class="boxed-list" aria-label="Device tokens">
+          ? html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>`
+          : html`<ul class="boxed-list" aria-label=${t('tokens.list')}>
               ${
                 list.length === 0
-                  ? html`<li class="dim">No device tokens yet.</li>`
+                  ? html`<li class="dim">${t('tokens.none')}</li>`
                   : list.map(
-                      (t) =>
+                      (tok) =>
                         html`<li>
                           <div class="row-title">
-                            <strong>${t.name}</strong>
+                            <strong>${tok.name}</strong>
                             <span class="subtitle"
-                              >Created ${formatDateTime(t.createdAt)} ·
-                              ${t.lastUsedAt ? `last used ${formatDateTime(t.lastUsedAt)}` : 'never used'}</span
+                              >${t('tokens.createdAt', { date: formatDateTime(tok.createdAt) })} ·
+                              ${
+                                tok.lastUsedAt
+                                  ? t('tokens.lastUsed', { date: formatDateTime(tok.lastUsedAt) })
+                                  : t('tokens.neverUsed')
+                              }</span
                             >
                           </div>
                           <button
                             class="flat error-text"
-                            @click=${() => this.askRevoke(t)}
+                            @click=${() => this.askRevoke(tok)}
                             ?disabled=${this.busy}
-                            aria-label="Revoke ${t.name}"
+                            aria-label=${t('tokens.revokeNamed', { name: tok.name })}
                           >
-                            Revoke
+                            ${t('tokens.revoke')}
                           </button>
                         </li>`,
                     )
@@ -257,21 +255,23 @@ export class DeviceTokenSettings extends LitElement {
       ${
         canCreate
           ? this.renderCreateForm()
-          : html`<p class="caption dim">Only an administrator can create device tokens.</p>`
+          : html`<p class="caption dim">${t('tokens.adminOnly')}</p>`
       }
       ${
         this.confirmRevoke
           ? html`<dialog aria-labelledby="rev-h" @close=${() => (this.confirmRevoke = null)}>
-              <h3 id="rev-h" class="title-4">Revoke “${this.confirmRevoke.name}”?</h3>
-              <p>Widgets using this token stop showing values. This cannot be undone.</p>
+              <h3 id="rev-h" class="title-4">
+                ${t('tokens.revokeTitle', { name: this.confirmRevoke.name })}
+              </h3>
+              <p>${t('tokens.revokeText')}</p>
               <div class="dialog-actions">
                 <button
                   @click=${() => this.renderRoot.querySelector<HTMLDialogElement>('dialog')?.close()}
                 >
-                  Cancel
+                  ${t('common.cancel')}
                 </button>
                 <button class="destructive" @click=${() => this.revoke(this.confirmRevoke!)}>
-                  Revoke
+                  ${t('tokens.revoke')}
                 </button>
               </div>
             </dialog>`

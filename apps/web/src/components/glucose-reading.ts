@@ -10,6 +10,7 @@ import { canPopOut, openPopOut } from '../lib/pop-out.ts';
 import type { Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
 import './glucose-trend.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * The current value. When data is stale or missing it says so prominently and never shows
@@ -127,11 +128,11 @@ export class GlucoseReadingCard extends LitElement {
     const current = s?.current ?? null;
     if (!s || !current) {
       return html`<section class="card stale" aria-labelledby="h">
-        <h2 id="h" class="heading">Current glucose</h2>
+        <h2 id="h" class="heading">${t('reading.title')}</h2>
         <p class="value" aria-hidden="true">—</p>
         <div class="banner warning" role="status">
           <span class="icon" aria-hidden="true">!</span>
-          <span>No glucose readings available. Check the connection to Nightscout.</span>
+          <span>${t('reading.none')}</span>
         </div>
       </section>`;
     }
@@ -149,15 +150,15 @@ export class GlucoseReadingCard extends LitElement {
       aria-describedby="summary"
     >
       <div class="head">
-        <h2 id="h" class="heading">Current glucose</h2>
+        <h2 id="h" class="heading">${t('reading.title')}</h2>
         ${
           canPopOut()
             ? html`<button
                 class="flat"
                 @click=${() => void openPopOut()}
-                title="Open the current value in a small window that stays on top"
+                title=${t('reading.popOutHint')}
               >
-                Pop out
+                ${t('reading.popOut')}
               </button>`
             : nothing
         }
@@ -165,8 +166,8 @@ export class GlucoseReadingCard extends LitElement {
       <p id="summary" class="visually-hidden" aria-live="polite">
         ${
           stale
-            ? `No recent data. Last reading ${value} ${this.unit}, ${age}.`
-            : `${value} ${this.unit}, ${label.text}, measured ${age}.`
+            ? t('reading.staleSummary', { value, unit: this.unit, age })
+            : t('reading.summary', { value, unit: this.unit, range: label.text, age })
         }
       </p>
       <div class="value-row" aria-hidden="true">
@@ -178,7 +179,7 @@ export class GlucoseReadingCard extends LitElement {
         ${
           stale
             ? html`<span class="badge" data-testid="status-badge"
-                ><span aria-hidden="true">⚠</span> No recent data</span
+                ><span aria-hidden="true">⚠</span> ${t('reading.noRecent')}</span
               >`
             : html`<span class="badge" data-testid="status-badge"
                 ><span class="sym" aria-hidden="true">${label.symbol}</span> ${label.text}</span
@@ -186,8 +187,11 @@ export class GlucoseReadingCard extends LitElement {
         }
         ${
           showDelta
-            ? html`<span class="numeric" title="Change over the last 5 minutes"
-                >Δ ${formatDelta(current.deltaMgDl!, this.unit)} ${this.unit} / 5 min</span
+            ? html`<span class="numeric" dir="auto" title=${t('reading.deltaHint')}
+                >${t('reading.delta', {
+                  delta: formatDelta(current.deltaMgDl!, this.unit),
+                  unit: this.unit,
+                })}</span
               >`
             : nothing
         }
@@ -202,8 +206,7 @@ export class GlucoseReadingCard extends LitElement {
           ? html`<div class="banner warning" role="alert">
               <span class="icon" aria-hidden="true">⚠</span>
               <span
-                >The latest reading is from ${formatDateTime(current.timestamp)} (${age}). This
-                value may no longer be accurate.</span
+                >${t('reading.staleWarning', { time: formatDateTime(current.timestamp), age })}</span
               >
             </div>`
           : nothing

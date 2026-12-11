@@ -3,6 +3,7 @@ import { formatDelta, formatGlucose } from '@nsc/contracts/client';
 import { preferences, type Preferences } from '../state/preferences.ts';
 import { store, type AppState } from '../state/store.ts';
 import { classify, formatAge, isStale, RANGE_LABEL, TREND } from './glucose.ts';
+import { t } from '../i18n/index.ts';
 
 /** Document Picture-in-Picture (desktop Chromium): a small window that stays on top. */
 interface DocumentPictureInPicture {
@@ -92,7 +93,7 @@ function template(s: AppState, p: Preferences) {
   if (!snap || !current) {
     return html`<main class="stale" role="status">
       <div class="value-row"><span class="value">—</span></div>
-      <div class="meta">No glucose readings available</div>
+      <div class="meta">${t('popout.none')}</div>
     </main>`;
   }
   const stale = snap.stale || isStale(snap.latestReadingAt, snap.staleAfterSeconds, s.now);
@@ -103,15 +104,23 @@ function template(s: AppState, p: Preferences) {
   const arrow = !stale && current.direction ? TREND[current.direction] : undefined;
   const delta =
     !stale && current.deltaMgDl !== undefined ? `Δ ${formatDelta(current.deltaMgDl, p.unit)}` : '';
-  const offline = s.offlineCopy ? ' · offline' : '';
+  const offline = s.offlineCopy ? ` · ${t('popout.offline')}` : '';
 
   return html`<main
     class=${stale ? 'stale' : range}
     role="status"
     aria-label=${
       stale
-        ? `No recent data. Last reading ${value} ${p.unit}, ${age}.`
-        : `${value} ${p.unit}, ${label.text}${arrow ? `, ${arrow.label}` : ''}, ${age}.`
+        ? t('reading.staleSummary', { value, unit: p.unit, age })
+        : arrow
+          ? t('popout.summaryTrend', {
+              value,
+              unit: p.unit,
+              range: label.text,
+              trend: arrow.label,
+              age,
+            })
+          : t('reading.summary', { value, unit: p.unit, range: label.text, age })
     }
   >
     <div class="value-row" aria-hidden="true">
@@ -121,7 +130,7 @@ function template(s: AppState, p: Preferences) {
     <div class="meta" aria-hidden="true">
       ${
         stale
-          ? html`⚠ No recent data · ${age}`
+          ? html`⚠ ${t('reading.noRecent')} · ${age}`
           : html`<span class="sym">${label.symbol}</span> ${label.text}${delta ? ` · ${delta}` : ''}
               · ${age}`
       }${offline}
@@ -140,7 +149,9 @@ export async function openPopOut(): Promise<void> {
   if (api.window) return; // Already open; browsers do not allow focusing it from script.
   const pip = await api.requestWindow({ width: 260, height: 150 });
   const doc = pip.document;
-  doc.title = 'Glucose';
+  doc.title = t('popout.title');
+  doc.documentElement.lang = document.documentElement.lang;
+  doc.documentElement.dir = document.documentElement.dir;
 
   // Same theme tokens as the app: copy the app's stylesheets (CSP allows 'self' links) and
   // add the widget's own rules as a constructed stylesheet (not subject to style-src).

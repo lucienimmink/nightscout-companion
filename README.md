@@ -19,6 +19,9 @@ site. You don't need to change Nightscout.
   long periods don't depend on Nightscout answering.
 - **Optional prediction** on the dashboard chart, up to 2 hours ahead (Nightscout's AR2 model).
   Off by default, and always marked as an estimate that is not for treatment decisions.
+- **In 11 languages:** English, Chinese, Hindi, Spanish, Arabic (right to left), French,
+  Bengali, Portuguese, Russian, Urdu and Dutch. The browser's language is used unless you pick
+  one in Settings. Help improve them: see [TRANSLATING.md](TRANSLATING.md).
 - **Installable (PWA).** When the server can't be reached, the last data saved on the device is
   shown, always labelled with its age.
 - **One Docker image** that serves both the API and the frontend.
@@ -484,3 +487,4 @@ packages/contracts  Shared Zod schemas and DTO types (+ a zod-free browser entry
 - [docs/widgets.md](docs/widgets.md): widgets, device tokens and the widget endpoint
 - [docs/decisions.md](docs/decisions.md): design decisions and their rationale
 - [docs/progress.md](docs/progress.md): work package status, test results, known limitations
+- [TRANSLATING.md](TRANSLATING.md): fixing a translation or adding a language

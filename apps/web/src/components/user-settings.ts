@@ -4,8 +4,9 @@ import { formatDateTime } from '../lib/glucose.ts';
 import { api, ApiError } from '../services/api.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
+import { t } from '../i18n/index.ts';
 
-const ROLE_LABEL: Record<Role, string> = { admin: 'Administrator', viewer: 'Viewer' };
+const ROLE_LABEL = (r: Role) => (r === 'admin' ? t('users.admin') : t('users.viewer'));
 
 /**
  * Accounts on this server, for administrators. The server enforces the rules (always one
@@ -114,7 +115,7 @@ export class UserSettings extends LitElement {
     try {
       this.users = (await api.users()).users;
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Could not load users';
+      this.error = err instanceof ApiError ? err.message : t('users.loadFailed');
     }
   }
 
@@ -137,11 +138,11 @@ export class UserSettings extends LitElement {
     const username = get('username').trim();
     const password = get('password');
     if (!username || password.length < 12) {
-      this.error = 'Enter a username and a password of at least 12 characters.';
+      this.error = t('users.required');
       return;
     }
     if (password !== get('repeat')) {
-      this.error = 'The passwords do not match.';
+      this.error = t('users.mismatch');
       return;
     }
     this.busy = true;
@@ -151,10 +152,12 @@ export class UserSettings extends LitElement {
       const user = await api.createUser({ username, password, role: this.newRole });
       form.reset();
       this.newRole = 'viewer';
-      this.notice = `${user.username} can now sign in as ${ROLE_LABEL[user.role].toLowerCase()}.`;
+      this.notice = t(user.role === 'admin' ? 'users.createdAdmin' : 'users.createdViewer', {
+        name: user.username,
+      });
       await this.load();
     } catch (err) {
-      this.error = this.message(err, 'Could not create the user');
+      this.error = this.message(err, t('users.createFailed'));
     } finally {
       this.busy = false;
     }
@@ -186,11 +189,11 @@ export class UserSettings extends LitElement {
     const username = field('username')!.value.trim();
     const password = field('password')?.value ?? '';
     if (password && password.length < 12) {
-      this.editError = 'The new password needs at least 12 characters.';
+      this.editError = t('users.passwordTooShort');
       return;
     }
     if (password !== (field('repeat')?.value ?? '')) {
-      this.editError = 'The passwords do not match.';
+      this.editError = t('users.mismatch');
       return;
     }
     const body = {
@@ -208,13 +211,13 @@ export class UserSettings extends LitElement {
       const updated = await api.updateUser(u.id, body);
       this.closeDialog('edit-dialog');
       this.notice = password
-        ? `Password of ${updated.username} changed. They were signed out everywhere.`
-        : `${updated.username} saved.`;
+        ? t('users.passwordChanged', { name: updated.username })
+        : t('users.saved', { name: updated.username });
       // Renaming yourself: the session shows the new name.
       if (this.isMe(u)) await store.refreshSession();
       await this.load();
     } catch (err) {
-      this.editError = this.message(err, 'Could not save the changes');
+      this.editError = this.message(err, t('users.saveFailed'));
     } finally {
       this.busy = false;
     }
@@ -232,10 +235,10 @@ export class UserSettings extends LitElement {
     this.notice = null;
     try {
       await api.deleteUser(u.id);
-      this.notice = `${u.username} was deleted.`;
+      this.notice = t('users.deleted', { name: u.username });
       await this.load();
     } catch (err) {
-      this.error = this.message(err, 'Could not delete the user');
+      this.error = this.message(err, t('users.deleteFailed'));
     } finally {
       this.busy = false;
     }
@@ -251,7 +254,7 @@ export class UserSettings extends LitElement {
             ?disabled=${disabled}
             @click=${() => set(r)}
           >
-            ${ROLE_LABEL[r]}
+            ${ROLE_LABEL(r)}
           </button>`,
       )}
     </div>`;
@@ -268,7 +271,9 @@ export class UserSettings extends LitElement {
           minlength="12"
           ?required=${required}
         />
-        <label for="${prefix}-password">${required ? 'Password' : 'New password (optional)'}</label>
+        <label for="${prefix}-password"
+          >${required ? t('users.password') : t('users.newPasswordOptional')}</label
+        >
       </li>
       <li class="entry-row">
         <input
@@ -279,7 +284,7 @@ export class UserSettings extends LitElement {
           placeholder=" "
           ?required=${required}
         />
-        <label for="${prefix}-repeat">Repeat password</label>
+        <label for="${prefix}-repeat">${t('users.repeatPassword')}</label>
       </li>`;
   }
 
@@ -291,7 +296,7 @@ export class UserSettings extends LitElement {
       @close=${() => (this.editing = null)}
     >
       <form @submit=${this.save} novalidate>
-        <h3 id="edit-h" class="title-4">Edit ${u.username}</h3>
+        <h3 id="edit-h" class="title-4">${t('users.editTitle', { name: u.username })}</h3>
         <ul class="boxed-list">
           <li class="entry-row">
             <input
@@ -302,12 +307,12 @@ export class UserSettings extends LitElement {
               maxlength="64"
               .value=${u.username}
             />
-            <label for="edit-username">Username</label>
+            <label for="edit-username">${t('users.username')}</label>
           </li>
           <li class="role-row">
             <span class="row-title" id="edit-role-l"
-              >Role${
-                me ? html`<span class="subtitle">You cannot change your own role.</span>` : nothing
+              >${t('users.role')}${
+                me ? html`<span class="subtitle">${t('users.ownRole')}</span>` : nothing
               }</span
             >
             ${this.roleToggle('edit-role-l', this.editRole, (r) => (this.editRole = r), me)}
@@ -316,15 +321,17 @@ export class UserSettings extends LitElement {
         </ul>
         ${
           me
-            ? html`<p class="caption dim">Change your own password under Security.</p>`
-            : html`<p class="caption dim">
-                Setting a new password signs ${u.username} out on every device.
-              </p>`
+            ? html`<p class="caption dim">${t('users.ownPassword')}</p>`
+            : html`<p class="caption dim">${t('users.signsOut', { name: u.username })}</p>`
         }
         ${this.editError ? html`<p class="error-text" role="alert">${this.editError}</p>` : nothing}
         <div class="dialog-actions">
-          <button type="button" @click=${() => this.closeDialog('edit-dialog')}>Cancel</button>
-          <button class="suggested" type="submit" ?disabled=${this.busy}>Save</button>
+          <button type="button" @click=${() => this.closeDialog('edit-dialog')}>
+            ${t('common.cancel')}
+          </button>
+          <button class="suggested" type="submit" ?disabled=${this.busy}>
+            ${t('common.save')}
+          </button>
         </div>
       </form>
     </dialog>`;
@@ -336,14 +343,13 @@ export class UserSettings extends LitElement {
       aria-labelledby="del-h"
       @close=${() => (this.confirmDelete = null)}
     >
-      <h3 id="del-h" class="title-4">Delete ${u.username}?</h3>
-      <p>
-        ${u.username} is signed out, and their passkeys, device tokens and preferences are removed.
-        This cannot be undone.
-      </p>
+      <h3 id="del-h" class="title-4">${t('users.deleteTitle', { name: u.username })}</h3>
+      <p>${t('users.deleteText', { name: u.username })}</p>
       <div class="dialog-actions">
-        <button @click=${() => this.closeDialog('delete-dialog')}>Cancel</button>
-        <button class="destructive" @click=${() => this.deleteUser(u)}>Delete</button>
+        <button @click=${() => this.closeDialog('delete-dialog')}>${t('common.cancel')}</button>
+        <button class="destructive" @click=${() => this.deleteUser(u)}>
+          ${t('common.delete')}
+        </button>
       </div>
     </dialog>`;
   }
@@ -353,12 +359,8 @@ export class UserSettings extends LitElement {
     const admins = list?.filter((u) => u.role === 'admin').length ?? 0;
     return html`<section class="stack" aria-labelledby="users-h">
         <div class="group-header">
-          <h2 id="users-h" class="title-4">Users</h2>
-          <p class="caption dim">
-            Administrators can also change the connection (viewers can only test it), manage users
-            and create device tokens for widgets. Viewers see the glucose data and manage only their
-            own password, passkeys and preferences. There is always at least one administrator.
-          </p>
+          <h2 id="users-h" class="title-4">${t('users.title')}</h2>
+          <p class="caption dim">${t('users.intro')}</p>
         </div>
         ${
           this.error
@@ -376,18 +378,21 @@ export class UserSettings extends LitElement {
         }
         ${
           list === null
-            ? html`<span class="spinner" role="status" aria-label="Loading"></span>`
-            : html`<ul class="boxed-list" aria-label="Users">
+            ? html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>`
+            : html`<ul class="boxed-list" aria-label=${t('users.title')}>
                 ${list.map((u) => {
                   const me = this.isMe(u);
                   const lastAdmin = u.role === 'admin' && admins <= 1;
                   return html`<li>
                     <div class="row-title">
                       <strong
-                        >${u.username}${me ? html` <span class="you">(you)</span>` : nothing}</strong
+                        >${u.username}${me ? html` <span class="you">${t('users.you')}</span>` : nothing}</strong
                       >
                       <span class="subtitle"
-                        >${ROLE_LABEL[u.role]} · created ${formatDateTime(u.createdAt)}</span
+                        >${t('users.roleCreated', {
+                          role: ROLE_LABEL(u.role),
+                          date: formatDateTime(u.createdAt),
+                        })}</span
                       >
                     </div>
                     <div class="row-actions">
@@ -395,9 +400,9 @@ export class UserSettings extends LitElement {
                         class="flat"
                         @click=${() => this.edit(u)}
                         ?disabled=${this.busy}
-                        aria-label="Edit ${u.username}"
+                        aria-label=${t('users.editNamed', { name: u.username })}
                       >
-                        Edit
+                        ${t('common.edit')}
                       </button>
                       ${
                         me || lastAdmin
@@ -406,9 +411,9 @@ export class UserSettings extends LitElement {
                               class="flat error-text"
                               @click=${() => this.askDelete(u)}
                               ?disabled=${this.busy}
-                              aria-label="Delete ${u.username}"
+                              aria-label=${t('users.deleteNamed', { name: u.username })}
                             >
-                              Delete
+                              ${t('common.delete')}
                             </button>`
                       }
                     </div>
@@ -419,7 +424,7 @@ export class UserSettings extends LitElement {
       </section>
 
       <section class="stack add-section" aria-labelledby="add-user-h">
-        <h3 id="add-user-h" class="heading">Add a user</h3>
+        <h3 id="add-user-h" class="heading">${t('users.addTitle')}</h3>
         <form class="add" @submit=${this.create} novalidate>
           <ul class="boxed-list">
             <li class="entry-row">
@@ -431,20 +436,19 @@ export class UserSettings extends LitElement {
                 maxlength="64"
                 required
               />
-              <label for="new-username">Username</label>
+              <label for="new-username">${t('users.username')}</label>
             </li>
             ${this.passwordRows('new', true)}
             <li class="role-row">
-              <span class="row-title" id="new-role-l">Role</span>
+              <span class="row-title" id="new-role-l">${t('users.role')}</span>
               ${this.roleToggle('new-role-l', this.newRole, (r) => (this.newRole = r))}
             </li>
           </ul>
-          <p class="caption dim">
-            Letters, digits, dot, dash and underscore; the password needs at least 12 characters.
-            Share it with the person in a safe way; they can change it under Security.
-          </p>
+          <p class="caption dim">${t('users.addHint')}</p>
           <div class="group-actions">
-            <button class="suggested" type="submit" ?disabled=${this.busy}>Add user</button>
+            <button class="suggested" type="submit" ?disabled=${this.busy}>
+              ${t('users.add')}
+            </button>
           </div>
         </form>
       </section>

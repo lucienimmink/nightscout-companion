@@ -1190,6 +1190,8 @@ describe('preferences', () => {
       { ...PREFS, unit: undefined },
       { ...PREFS, showPrediction: true, predictionMinutes: 45 },
       { ...PREFS, showPrediction: true, predictionMinutes: 180 },
+      { ...PREFS, language: 'Dutch' },
+      { ...PREFS, language: '<script>' },
     ]) {
       const res = await app.inject({
         method: 'PUT',
@@ -1211,7 +1213,22 @@ describe('preferences', () => {
       ...PREFS,
       showPrediction: false,
       predictionMinutes: 60,
+      language: 'auto',
     });
+  });
+
+  it('keep a chosen language, also one this server version does not know yet', async () => {
+    const auth = await setupAdmin();
+    for (const language of ['nl', 'pt-BR', 'auto']) {
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/api/v1/preferences',
+        headers: as(auth),
+        payload: { ...PREFS, language },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().preferences.language).toBe(language);
+    }
   });
 
   it('reads preferences saved before the prediction fields existed, with their defaults', async () => {
@@ -1227,6 +1244,7 @@ describe('preferences', () => {
       ...PREFS,
       showPrediction: false,
       predictionMinutes: 60,
+      language: 'auto',
     });
   });
 

@@ -3,6 +3,7 @@ import { passkeyErrorMessage, passkeysSupported, signInWithPasskey } from '../li
 import { api, ApiError } from '../services/api.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
+import { t, tr } from '../i18n/index.ts';
 
 /** First-run administrator setup (needs the one-time setup token) or login. */
 export class AuthPage extends LitElement {
@@ -66,7 +67,7 @@ export class AuthPage extends LitElement {
     this.error = null;
     this.fieldErrors = {};
     if (this.mode === 'setup' && get('password') !== get('confirm')) {
-      this.fieldErrors = { confirm: 'Passwords do not match' };
+      this.fieldErrors = { confirm: t('auth.passwordsDiffer') };
       return;
     }
     this.busy = true;
@@ -85,7 +86,7 @@ export class AuthPage extends LitElement {
         this.error = err.message;
         this.fieldErrors = err.fieldErrors;
       } else {
-        this.error = 'Something went wrong';
+        this.error = t('errors.generic');
       }
     } finally {
       this.busy = false;
@@ -99,7 +100,7 @@ export class AuthPage extends LitElement {
     try {
       store.applySession(await signInWithPasskey());
     } catch (err) {
-      this.error = passkeyErrorMessage(err, 'sign in with a passkey');
+      this.error = passkeyErrorMessage(err, 'signIn');
     } finally {
       this.busy = false;
     }
@@ -130,39 +131,45 @@ export class AuthPage extends LitElement {
     return html`<form class="stack" @submit=${this.submit} novalidate>
       <div class="status-page">
         <img src="/favicon.svg" alt="" width="64" height="64" />
-        <h1 class="title-1">${setup ? 'Welcome' : 'Sign in'}</h1>
+        <h1 class="title-1">${setup ? t('auth.welcome') : t('auth.signIn')}</h1>
         <p class="dim">
           ${
             setup
-              ? html`Create the administrator account. You need the one-time setup token from the
-                  server log (<code>docker logs</code>) or from <code>NSC_SETUP_TOKEN</code>.`
-              : 'Sign in to Nightscout Companion.'
+              ? tr('auth.setupIntro', {
+                  dockerLogs: html`<code>docker logs</code>`,
+                  envVar: html`<code>NSC_SETUP_TOKEN</code>`,
+                })
+              : t('auth.signInIntro')
           }
         </p>
       </div>
       ${this.error ? html`<div class="banner error" role="alert"><span class="icon" aria-hidden="true">!</span>${this.error}</div>` : nothing}
       ${
         setup
-          ? html`<ul class="boxed-list" aria-label="Setup">
-              ${this.row('setupToken', 'Setup token', 'password', 'one-time-code')}
+          ? html`<ul class="boxed-list" aria-label=${t('auth.setup')}>
+              ${this.row('setupToken', t('auth.setupToken'), 'password', 'one-time-code')}
             </ul>`
           : nothing
       }
       <div class="stack-tight">
-        <ul class="boxed-list" aria-label="Account">
-          ${this.row('username', 'Username', 'text', 'username')}
+        <ul class="boxed-list" aria-label=${t('auth.account')}>
+          ${this.row('username', t('auth.username'), 'text', 'username')}
           ${this.row(
             'password',
-            'Password',
+            t('auth.password'),
             'password',
             setup ? 'new-password' : 'current-password',
             setup ? 'password-hint' : '',
           )}
-          ${setup ? this.row('confirm', 'Repeat password', 'password', 'new-password') : nothing}
+          ${
+            setup
+              ? this.row('confirm', t('auth.repeatPassword'), 'password', 'new-password')
+              : nothing
+          }
         </ul>
         ${
           setup
-            ? html`<p class="group-description" id="password-hint">At least 12 characters.</p>`
+            ? html`<p class="group-description" id="password-hint">${t('auth.passwordHint')}</p>`
             : nothing
         }
         ${errors.map(
@@ -171,18 +178,18 @@ export class AuthPage extends LitElement {
       </div>
       <button class="suggested pill submit" type="submit" ?disabled=${this.busy}>
         ${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}
-        ${setup ? 'Create account' : 'Sign in'}
+        ${setup ? t('auth.createAccount') : t('auth.signIn')}
       </button>
       ${
         !setup && passkeysSupported()
-          ? html`<div class="or" aria-hidden="true">or</div>
+          ? html`<div class="or" aria-hidden="true">${t('auth.or')}</div>
               <button
                 class="pill passkey"
                 type="button"
                 @click=${this.passkey}
                 ?disabled=${this.busy}
               >
-                Sign in with a passkey
+                ${t('auth.withPasskey')}
               </button>`
           : nothing
       }

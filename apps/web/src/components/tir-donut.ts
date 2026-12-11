@@ -4,14 +4,15 @@ import { RANGE_LABEL, type RangeClass } from '../lib/glucose.ts';
 import { computeStats, MIN_COVERAGE, RANGE_ORDER, roundedPercentages } from '../lib/stats.ts';
 import { DEFAULT_THRESHOLDS, type Thresholds } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
-import { LOCALES } from '../lib/locale.ts';
+import { locales, numberFormat } from '../lib/locale.ts';
+import { t } from '../i18n/index.ts';
 
 const R = 40;
 const STROKE = 14;
 const CIRCUMFERENCE = 2 * Math.PI * R;
 /** Gap between segments, in the same units as the circumference. */
 const GAP = 2;
-const PCT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
+const PCT = numberFormat({ maximumFractionDigits: 0 });
 
 /**
  * Time in range for the selected dashboard period as a donut, with the same formulas as the
@@ -193,11 +194,11 @@ export class TirDonut extends LitElement {
   }
 
   override render() {
-    const heading = html`<h2 class="heading">Time in range · ${this.periodHours} h</h2>`;
+    const heading = html`<h2 class="heading">${t('tir.heading', { hours: this.periodHours })}</h2>`;
     const stats = computeStats(this.readings, this.thresholds, this.fromMs, this.toMs);
     if (!stats) {
       return html`${heading}
-        <p class="dim note">Not enough readings in this period.</p>`;
+        <p class="dim note">${t('tir.notEnough')}</p>`;
     }
     const pct = roundedPercentages(stats.ranges);
     const present = RANGE_ORDER.filter((c) => stats.ranges[c] > 0);
@@ -213,16 +214,22 @@ export class TirDonut extends LitElement {
       offset += len;
       return seg;
     });
-    const label = `Time in range, last ${this.periodHours} hours: ${RANGE_ORDER.map(
-      (c) => `${RANGE_LABEL[c].text} ${pct[c]}%`,
-    ).join(', ')}.`;
+    const percent = (v: number) => t('common.percent', { value: v });
+    const label = t('tir.label', {
+      hours: this.periodHours,
+      ranges: new Intl.ListFormat(locales(), { type: 'unit', style: 'short' }).format(
+        RANGE_ORDER.map((c) =>
+          t('tir.rangeItem', { range: RANGE_LABEL[c].text, percent: percent(pct[c]) }),
+        ),
+      ),
+    });
     const average = formatGlucose(stats.meanMgDl, this.unit);
 
     return html`
       <div class="head">
         ${heading}
         <p class="average" data-testid="tir-average">
-          <span class="dim">Average</span> <strong>${average}</strong>
+          <span class="dim">${t('tir.average')}</span> <strong>${average}</strong>
           <span class="caption dim">${this.unit}</span>
         </p>
       </div>
@@ -233,8 +240,8 @@ export class TirDonut extends LitElement {
             ${segments}
           </svg>
           <div class="center" aria-hidden="true">
-            <strong>${pct['in-range']}%</strong>
-            <span class="caption dim">in range</span>
+            <strong>${percent(pct['in-range'])}</strong>
+            <span class="caption dim">${t('tir.inRange')}</span>
           </div>
         </div>
         <ul aria-hidden="true">
@@ -246,7 +253,7 @@ export class TirDonut extends LitElement {
                   >${RANGE_LABEL[c].text}
                   <span class="caption dim">${this.rangeHint(c)}</span></span
                 >
-                <span class="value">${pct[c]}%</span>
+                <span class="value">${percent(pct[c])}</span>
               </li>`,
           )}
         </ul>
@@ -255,8 +262,10 @@ export class TirDonut extends LitElement {
         stats.sufficient
           ? nothing
           : html`<p class="caption dim note" role="status">
-              Based on only ${PCT.format(stats.coverage * 100)}% of the expected readings (less than
-              ${MIN_COVERAGE * 100}%); may not be representative.
+              ${t('tir.lowCoverage', {
+                coverage: PCT.format(stats.coverage * 100),
+                minimum: MIN_COVERAGE * 100,
+              })}
             </p>`
       }
     `;

@@ -9,6 +9,7 @@ import {
 import { api, ApiError, setCsrfToken, setUnauthorizedHandler } from '../services/api.ts';
 import { clearOfflineCopy, loadOfflineCopy, saveOfflineCopy } from './offline-copy.ts';
 import { preferences } from './preferences.ts';
+import { t } from '../i18n/index.ts';
 
 export type StreamState = 'idle' | 'connecting' | 'open' | 'reconnecting';
 
@@ -107,7 +108,7 @@ class Store {
         });
       } else {
         this.set({
-          sessionError: err instanceof ApiError ? err.message : 'Could not load session',
+          sessionError: err instanceof ApiError ? err.message : t('errors.loadSession'),
         });
       }
       if (unreachable)
@@ -150,7 +151,7 @@ class Store {
     try {
       this.setDashboard(await api.dashboard());
     } catch (err) {
-      this.set({ dashboardError: err instanceof ApiError ? err.message : 'Could not load data' });
+      this.set({ dashboardError: err instanceof ApiError ? err.message : t('errors.loadData') });
     }
   }
 

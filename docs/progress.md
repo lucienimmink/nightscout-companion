@@ -245,17 +245,27 @@ See [widgets.md](widgets.md).
 - Unknown pages return a real 404, every page has its own title, and nothing is indexed by
   search engines.
 
+### Translations ✅
+
+- The whole web app in 11 languages: English, Chinese (Simplified), Hindi, Spanish, Arabic,
+  French, Bengali, Portuguese (Brazilian), Russian, Urdu and Dutch, with Arabic and Urdu right to
+  left.
+- The browser's language is used by default; **Settings → Appearance → Language** overrides it
+  and is saved to the account. Switching applies at once, without a reload.
+- Common server errors and Nightscout connection problems are translated by their code.
+- [TRANSLATING.md](../TRANSLATING.md) explains how to fix a translation or add a language with a
+  GitHub pull request. A unit test checks every language file against English.
+
 ## Test results
 
-Run on 2026-12-11 on `9ae52eb` plus the basal, tooltip and chart motion changes (not yet
-committed).
+Run on 2026-12-11 on `10e9ee4` plus the translation changes (not yet committed).
 
 | Suite                                       | Result                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/contracts` (unit conversion)      | 4 / 4 passed                                                             |
-| `apps/server` (unit + integration)          | 179 / 179 passed                                                         |
-| `apps/web` (unit)                           | 36 / 36 passed                                                           |
-| Playwright E2E (Chromium, production build) | 27 / 27 passed                                                           |
+| `apps/server` (unit + integration)          | 180 / 180 passed                                                         |
+| `apps/web` (unit)                           | 78 / 78 passed                                                           |
+| Playwright E2E (Chromium, production build) | 28 / 28 passed                                                           |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | clean                                                                    |
 | `pnpm audit --prod`                         | no known vulnerabilities                                                 |
 | Docker image                                | builds; healthy; settings survive container replacement; stops in ~0.5 s |
@@ -269,6 +279,8 @@ The E2E suite runs against the real server build and a mock Nightscout. It cover
 - SSE delivering the same reading to two browsers
 - preferences: unit, theme and period
 - preferences following the account to a fresh browser, and live to a second open browser
+- the language: Dutch from the browser on the sign-in page, Arabic chosen in settings (right to
+  left, without a horizontal scrollbar), and back to automatic
 - time in range on the dashboard, and a new period cross-fading the chart without animating
   its elements
 - keyboard chart exploration and the table view; the tooltip anchored to the point, inside a
@@ -326,7 +338,10 @@ The suite also fails on any CSP violation or console error.
    Running several replicas would need shared state.
 9. **Offline copy is per browser and in `localStorage`.** Anyone with access to that browser
    profile can read it until sign-out. It can be turned off in Settings.
-10. **Not a medical device.** No alarms. The existing systems remain primary.
+10. **Translations not reviewed by native speakers.** All languages except English were written
+    by an AI model, including the medical warnings. They may contain mistakes or unusual medical
+    terms until reviewed; [TRANSLATING.md](../TRANSLATING.md) asks for that.
+11. **Not a medical device.** No alarms. The existing systems remain primary.
 
 ## Options for future versions
 
@@ -380,8 +395,7 @@ Grouped by theme, with a rough size (S, M, L). Nothing here is planned yet.
 | `backup` and `restore` CLI commands (consistent SQLite snapshot plus key check) | S    | Today backup is a documented manual step        |
 | Prometheus metrics (poll latency, upstream errors, SSE clients)                 | S    | Monitor a self-hosted instance                  |
 | Signed images and SBOM on release (cosign, provenance)                          | S    | Supply-chain trust for people pulling the image |
-| Shared session and rate-limit store (e.g. Redis), only if replicas are needed   | M    | Risk 6; low priority for a home install         |
-| UI translations (strings, not only date and number formats)                     | M    | Formats already follow the browser language     |
+| Shared session and rate-limit store (e.g. Redis), only if replicas are needed   | M    | Risk 8; low priority for a home install         |
 
 ### Suggested order
 

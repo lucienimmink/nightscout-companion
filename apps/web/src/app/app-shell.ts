@@ -5,6 +5,7 @@ import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
 import { currentRoute, hrefFor, navigate, type Page, type Route } from './router.ts';
 import { withViewTransition } from './view-transition.ts';
+import { t, tr, type MessageKey } from '../i18n/index.ts';
 import '../pages/auth-page.ts';
 import '../pages/glucose-dashboard.ts';
 import '../pages/history-view.ts';
@@ -26,10 +27,10 @@ const ICONS = {
   settings: svg`<path d="M2 4h12M2 8h12M2 12h12" /><circle cx="5" cy="4" r="1.75" class="fill" /><circle cx="10.5" cy="8" r="1.75" class="fill" /><circle cx="6.5" cy="12" r="1.75" class="fill" />`,
 } satisfies Record<Route, SVGTemplateResult>;
 
-const NAV: { route: Route; label: string }[] = [
-  { route: 'dashboard', label: 'Dashboard' },
-  { route: 'history', label: 'History' },
-  { route: 'settings', label: 'Settings' },
+const NAV: { route: Route; label: MessageKey }[] = [
+  { route: 'dashboard', label: 'nav.dashboard' },
+  { route: 'history', label: 'nav.history' },
+  { route: 'settings', label: 'nav.settings' },
 ];
 
 export class AppShell extends LitElement {
@@ -49,10 +50,10 @@ export class AppShell extends LitElement {
       }
       .skip {
         position: absolute;
-        left: -9999px;
+        inset-inline-start: -9999px;
       }
       .skip:focus {
-        left: 12px;
+        inset-inline-start: 12px;
         top: 12px;
         z-index: 10;
         background: var(--popover-bg-color);
@@ -247,7 +248,7 @@ export class AppShell extends LitElement {
           navigate(item.route);
         }}
         ><svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[item.route]}</svg>
-        ${item.label}</a
+        ${t(item.label)}</a
       >
     </li>`;
   }
@@ -263,9 +264,9 @@ export class AppShell extends LitElement {
         return html`<settings-page></settings-page>`;
       case 'not-found':
         return html`<section class="stack">
-          <h1 class="title-2">Page not found</h1>
-          <p class="dim">This address is not part of Nightscout Companion.</p>
-          <p><a class="button" href="/">Go to the dashboard</a></p>
+          <h1 class="title-2">${t('shell.notFoundTitle')}</h1>
+          <p class="dim">${t('shell.notFoundText')}</p>
+          <p><a class="button" href="/">${t('shell.toDashboard')}</a></p>
         </section>`;
       default:
         return html`<glucose-dashboard exportparts=${DASHBOARD_PARTS}></glucose-dashboard>`;
@@ -275,13 +276,15 @@ export class AppShell extends LitElement {
   /** Name of the visible page for the window title; none on the dashboard itself. */
   private pageName(): string | undefined {
     const session = this.store.value.session;
-    if (session && !session.authenticated) return session.setupRequired ? 'Set up' : 'Sign in';
+    if (session && !session.authenticated) {
+      return session.setupRequired ? t('nav.setUp') : t('nav.signIn');
+    }
     if (!session) return undefined;
     const names: Record<Page, string | undefined> = {
       dashboard: undefined,
-      history: 'History',
-      settings: 'Settings',
-      'not-found': 'Page not found',
+      history: t('nav.history'),
+      settings: t('nav.settings'),
+      'not-found': t('shell.notFoundTitle'),
     };
     return names[this.route];
   }
@@ -316,11 +319,12 @@ export class AppShell extends LitElement {
         <div class="banner warning" role="alert">
           <span class="icon" aria-hidden="true">!</span>
           <span
-            ><strong>Offline.</strong> Showing data saved on this device at
-            ${formatDateTime(s.offlineCopy.savedAt)} (${formatAge(s.offlineCopy.savedAt, s.now)}).
-            It is not updated until the server can be reached again.</span
+            >${tr('shell.offline', {
+              time: formatDateTime(s.offlineCopy.savedAt),
+              age: formatAge(s.offlineCopy.savedAt, s.now),
+            })}</span
           >
-          <button @click=${() => store.refreshSession()}>Retry</button>
+          <button @click=${() => store.refreshSession()}>${t('common.retry')}</button>
         </div>
         <glucose-dashboard exportparts=${DASHBOARD_PARTS}></glucose-dashboard>
       </div>`;
@@ -329,9 +333,9 @@ export class AppShell extends LitElement {
         ? html`<div class="banner error" role="alert">
             <span class="icon" aria-hidden="true">!</span>
             <span>${s.sessionError}</span>
-            <button @click=${() => store.refreshSession()}>Retry</button>
+            <button @click=${() => store.refreshSession()}>${t('common.retry')}</button>
           </div>`
-        : html`<span class="spinner" role="status" aria-label="Loading"></span>`;
+        : html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>`;
     } else if (!authed) {
       content = html`<auth-page .mode=${session.setupRequired ? 'setup' : 'login'}></auth-page>`;
     } else {
@@ -339,16 +343,16 @@ export class AppShell extends LitElement {
     }
 
     return html`
-      <a class="skip button" href="#main">Skip to content</a>
+      <a class="skip button" href="#main">${t('nav.skip')}</a>
       <header>
         <span class="brand"
-          ><img src="/favicon.svg" alt="" width="24" height="24" /><span
+          ><img src="/favicon.svg" alt="" width="24" height="24" /><span dir="ltr"
             >Nightscout Companion</span
           ></span
         >
         ${
           authed
-            ? html`<nav aria-label="Main">
+            ? html`<nav aria-label=${t('nav.main')}>
                 <ul>
                   ${NAV.map((n) => this.link(n))}
                 </ul>
@@ -358,21 +362,19 @@ export class AppShell extends LitElement {
         <div class="end">
           ${
             authed
-              ? html`<span class="dim caption" aria-label="Signed in as"
+              ? html`<span class="dim caption" aria-label=${t('nav.signedInAs')}
                     >${session.user?.username}</span
                   >
-                  <button class="flat" @click=${() => store.logout()}>Sign out</button>`
+                  <button class="flat" @click=${() => store.logout()}>${t('nav.signOut')}</button>`
               : nothing
           }
         </div>
       </header>
       <main id="main" part="page" tabindex="-1">${content}</main>
-      <footer class="caption dim">
-        Read-only view on Nightscout. Not a medical device; do not use for treatment decisions.
-      </footer>
+      <footer class="caption dim">${t('shell.footer')}</footer>
       ${
         authed
-          ? html`<nav class="bottom-bar" part="bottom-bar" aria-label="Main (bottom)">
+          ? html`<nav class="bottom-bar" part="bottom-bar" aria-label=${t('nav.mainBottom')}>
               <ul>
                 ${NAV.map((n) => this.link(n))}
               </ul>

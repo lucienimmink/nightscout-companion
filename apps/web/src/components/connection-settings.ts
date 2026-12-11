@@ -5,11 +5,12 @@ import { StoreController } from '../state/controllers.ts';
 import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
 import './connection-form.ts';
+import { t, serverText, upstreamMessage } from '../i18n/index.ts';
 
 const AUTH_LABEL = {
-  none: 'No authentication',
-  'access-token': 'Access token',
-  'api-secret': 'API secret',
+  none: () => t('connForm.noneLabel'),
+  'access-token': () => t('connForm.accessToken'),
+  'api-secret': () => t('connForm.apiSecret'),
 };
 
 /**
@@ -44,7 +45,7 @@ export class ConnectionSettings extends LitElement {
         padding: 1px 8px;
         border-radius: var(--radius-pill);
         background: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
-        margin-left: 6px;
+        margin-inline-start: 6px;
       }
       .row-actions {
         display: flex;
@@ -131,7 +132,7 @@ export class ConnectionSettings extends LitElement {
     try {
       this.connections = (await api.connections()).connections;
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Could not load connections';
+      this.error = err instanceof ApiError ? err.message : t('connections.loadFailed');
     }
   }
 
@@ -141,7 +142,7 @@ export class ConnectionSettings extends LitElement {
     try {
       await fn();
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : 'Action failed';
+      this.error = err instanceof ApiError ? err.message : t('connections.actionFailed');
     } finally {
       this.pending = null;
     }
@@ -202,7 +203,7 @@ export class ConnectionSettings extends LitElement {
   private renderFormDialog() {
     const editing = this.connections?.find((c) => c.id === this.editing) ?? null;
     if (!editing && !this.adding) return nothing;
-    const title = editing ? 'Edit Connection' : 'Add Connection';
+    const title = editing ? t('connections.editTitle') : t('connections.addTitle');
     return html`<dialog
       class="form-dialog"
       aria-labelledby="form-h"
@@ -213,16 +214,18 @@ export class ConnectionSettings extends LitElement {
     >
       <div class="dialog-header">
         <h3 id="form-h" class="heading">${title}</h3>
-        <button class="flat" type="button" @click=${this.closeForm} aria-label="Close">✕</button>
+        <button class="flat" type="button" @click=${this.closeForm} aria-label=${t('common.close')}>
+          ✕
+        </button>
       </div>
       <div class="dialog-body">
         <connection-form
           .connection=${editing}
-          submitLabel=${editing ? 'Save changes' : 'Add and activate'}
+          submitLabel=${editing ? t('connections.saveChanges') : t('connections.addAndActivate')}
           @saved=${this.saved}
         >
           <button slot="extra-actions" type="button" class="flat" @click=${this.closeForm}>
-            Cancel
+            ${t('common.cancel')}
           </button>
         </connection-form>
       </div>
@@ -239,31 +242,50 @@ export class ConnectionSettings extends LitElement {
     const manage = this.canManage;
     return html`<li>
       <div class="row-title">
-        <strong>${c.name}</strong>${c.active ? html`<span class="tag">Active</span>` : nothing}
+        <strong>${c.name}</strong
+        >${c.active ? html`<span class="tag">${t('connections.active')}</span>` : nothing}
         <span class="subtitle"
-          >${c.baseUrl} · ${AUTH_LABEL[c.authType]}${c.hasSecret ? ' (stored)' : ''}</span
+          >${c.baseUrl} ·
+          ${
+            c.hasSecret
+              ? t('connections.stored', { auth: AUTH_LABEL[c.authType]() })
+              : AUTH_LABEL[c.authType]()
+          }</span
         >
         ${
           r
             ? html`<span class="subtitle ${r.status === 'ok' ? '' : 'error-text'}" role="status"
-                >${r.status === 'ok' ? '✓' : '!'} ${r.message}</span
+                >${r.status === 'ok' ? '✓' : '!'}
+                ${
+                  r.status === 'ok'
+                    ? serverText(r.message)
+                    : upstreamMessage(r.status, serverText(r.message))
+                }</span
               >`
             : nothing
         }
       </div>
       <div class="row-actions">
-        <button @click=${() => this.test(c)} ?disabled=${busy}>Test</button>
+        <button @click=${() => this.test(c)} ?disabled=${busy}>${t('common.test')}</button>
         ${
           manage
-            ? html`${c.active ? nothing : html`<button @click=${() => this.activate(c)} ?disabled=${busy}>Make active</button>`}
-                <button @click=${() => this.openForm(c.id)} ?disabled=${busy}>Edit</button>
+            ? html`${
+                  c.active
+                    ? nothing
+                    : html`<button @click=${() => this.activate(c)} ?disabled=${busy}>
+                        ${t('connections.makeActive')}
+                      </button>`
+                }
+                <button @click=${() => this.openForm(c.id)} ?disabled=${busy}>
+                  ${t('common.edit')}
+                </button>
                 <button
                   class="flat error-text"
                   @click=${() => this.askDelete(c)}
                   ?disabled=${busy}
-                  aria-label="Delete ${c.name}"
+                  aria-label=${t('connections.deleteNamed', { name: c.name })}
                 >
-                  Delete
+                  ${t('common.delete')}
                 </button>`
             : nothing
         }
@@ -275,26 +297,24 @@ export class ConnectionSettings extends LitElement {
     const list = this.connections;
     return html`<section class="stack" aria-labelledby="conn-h">
       <div class="group-header">
-        <h2 id="conn-h" class="title-4">Nightscout connection</h2>
+        <h2 id="conn-h" class="title-4">${t('connections.title')}</h2>
         ${
-          this.canManage
-            ? nothing
-            : html`<p class="caption dim">
-                You can test the connection. Only an administrator can add, change or remove it.
-              </p>`
+          this.canManage ? nothing : html`<p class="caption dim">${t('connections.viewerNote')}</p>`
         }
       </div>
       ${this.error ? html`<div class="banner error" role="alert"><span class="icon" aria-hidden="true">!</span>${this.error}</div>` : nothing}
       ${
         list === null
-          ? html`<span class="spinner" role="status" aria-label="Loading"></span>`
+          ? html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>`
           : html`<ul class="boxed-list">
-              ${list.length === 0 ? html`<li class="dim">No connections yet.</li>` : list.map((c) => this.renderRow(c))}
+              ${list.length === 0 ? html`<li class="dim">${t('connections.none')}</li>` : list.map((c) => this.renderRow(c))}
             </ul>`
       }
       ${
         this.canManage
-          ? html`<div><button @click=${() => this.openForm('new')}>Add connection…</button></div>
+          ? html`<div>
+                <button @click=${() => this.openForm('new')}>${t('connections.add')}</button>
+              </div>
               ${this.renderFormDialog()}`
           : nothing
       }
@@ -305,22 +325,21 @@ export class ConnectionSettings extends LitElement {
               aria-labelledby="del-h"
               @close=${() => (this.confirmDelete = null)}
             >
-              <h3 id="del-h" class="title-4">Delete “${this.confirmDelete.name}”?</h3>
-              <p>
-                The stored address and credentials are removed from this companion. Nightscout
-                itself is not changed.
-              </p>
+              <h3 id="del-h" class="title-4">
+                ${t('connections.deleteTitle', { name: this.confirmDelete.name })}
+              </h3>
+              <p>${t('connections.deleteText')}</p>
               <div class="dialog-actions">
                 <button
                   @click=${() => this.renderRoot.querySelector<HTMLDialogElement>('dialog.confirm-dialog')?.close()}
                 >
-                  Cancel
+                  ${t('common.cancel')}
                 </button>
                 <button
                   class="destructive"
                   @click=${() => this.deleteConnection(this.confirmDelete!)}
                 >
-                  Delete
+                  ${t('common.delete')}
                 </button>
               </div>
             </dialog>`

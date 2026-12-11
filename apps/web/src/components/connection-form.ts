@@ -3,23 +3,12 @@ import type { AuthType, Connection, ConnectionTestResult } from '@nsc/contracts/
 import { api, ApiError } from '../services/api.ts';
 import { formatDateTime } from '../lib/glucose.ts';
 import { shared } from '../styles/shared.ts';
+import { t, tr, serverText, upstreamMessage, type MessageKey } from '../i18n/index.ts';
 
-const AUTH_OPTIONS: { value: AuthType; label: string; help: string }[] = [
-  {
-    value: 'access-token',
-    label: 'Access token (recommended)',
-    help: 'Create a token with the "readable" role in Nightscout under Admin Tools → Subjects.',
-  },
-  {
-    value: 'none',
-    label: 'No authentication',
-    help: 'Only works when your Nightscout allows anonymous reading (AUTH_DEFAULT_ROLES=readable).',
-  },
-  {
-    value: 'api-secret',
-    label: 'API secret',
-    help: 'Gives full admin rights to Nightscout. Prefer a read-only access token.',
-  },
+const AUTH_OPTIONS: { value: AuthType; label: MessageKey; help: MessageKey }[] = [
+  { value: 'access-token', label: 'connForm.tokenLabel', help: 'connForm.tokenHelp' },
+  { value: 'none', label: 'connForm.noneLabel', help: 'connForm.noneHelp' },
+  { value: 'api-secret', label: 'connForm.secretLabel', help: 'connForm.secretHelp' },
 ];
 
 /**
@@ -87,7 +76,7 @@ export class ConnectionForm extends LitElement {
   constructor() {
     super();
     this.connection = null;
-    this.submitLabel = 'Save';
+    this.submitLabel = '';
     this.authType = 'access-token';
     this.busy = false;
     this.testing = false;
@@ -118,7 +107,7 @@ export class ConnectionForm extends LitElement {
       this.error = err.message;
       this.fieldErrors = err.fieldErrors;
     } else {
-      this.error = 'Something went wrong';
+      this.error = t('errors.generic');
     }
   }
 
@@ -178,21 +167,21 @@ export class ConnectionForm extends LitElement {
     >
       <span class="icon" aria-hidden="true">${ok ? '✓' : '!'}</span>
       <div>
-        <strong>${ok ? 'Connection works' : 'Connection failed'}</strong>
-        <div>${r.message}</div>
+        <strong>${ok ? t('connForm.works') : t('connForm.failed')}</strong>
+        <div>${ok ? serverText(r.message) : upstreamMessage(r.status, serverText(r.message))}</div>
         <dl>
-          <dt>Reachable</dt>
-          <dd>${r.reachable ? 'Yes' : 'No'}</dd>
-          <dt>Authorized</dt>
-          <dd>${r.authorized ? 'Yes' : 'No'}</dd>
+          <dt>${t('connForm.reachable')}</dt>
+          <dd>${r.reachable ? t('connForm.yes') : t('connForm.no')}</dd>
+          <dt>${t('connForm.authorized')}</dt>
+          <dd>${r.authorized ? t('connForm.yes') : t('connForm.no')}</dd>
           ${
             r.latestReadingAt
-              ? html`<dt>Latest reading</dt>
+              ? html`<dt>${t('connForm.latest')}</dt>
                   <dd>${formatDateTime(r.latestReadingAt)}</dd>`
               : nothing
           }
-          <dt>Response time</dt>
-          <dd>${r.durationMs} ms</dd>
+          <dt>${t('connForm.responseTime')}</dt>
+          <dd>${t('connForm.ms', { ms: r.durationMs })}</dd>
         </dl>
       </div>
     </div>`;
@@ -204,7 +193,8 @@ export class ConnectionForm extends LitElement {
     const needsSecret = this.authType !== 'none';
     const keepsSecret = !!c && c.hasSecret && c.authType === this.authType;
 
-    const secretLabel = this.authType === 'api-secret' ? 'API secret' : 'Access token';
+    const secretLabel =
+      this.authType === 'api-secret' ? t('connForm.apiSecret') : t('connForm.accessToken');
     const errorFor = (...names: string[]) =>
       names.map((n) =>
         fe[n] ? html`<p id="${n}-err" class="error-text caption">${fe[n]}</p>` : nothing,
@@ -214,7 +204,7 @@ export class ConnectionForm extends LitElement {
       ${this.error ? html`<div class="banner error" role="alert"><span class="icon" aria-hidden="true">!</span>${this.error}</div>` : nothing}
 
       <div class="stack-tight">
-        <ul class="boxed-list" aria-label="Nightscout site">
+        <ul class="boxed-list" aria-label=${t('connForm.site')}>
           <li class="entry-row">
             <input
               id="name"
@@ -226,7 +216,7 @@ export class ConnectionForm extends LitElement {
               aria-invalid=${fe.name ? 'true' : 'false'}
               aria-describedby=${fe.name ? 'name-err' : nothing}
             />
-            <label for="name">Name</label>
+            <label for="name">${t('connForm.name')}</label>
           </li>
           <li class="entry-row">
             <input
@@ -242,19 +232,19 @@ export class ConnectionForm extends LitElement {
               aria-invalid=${fe.baseUrl ? 'true' : 'false'}
               aria-describedby="url-help ${fe.baseUrl ? 'baseUrl-err' : ''}"
             />
-            <label for="baseUrl">Nightscout URL</label>
+            <label for="baseUrl">${t('connForm.url')}</label>
           </li>
         </ul>
         <p class="group-description" id="url-help">
-          The address you open Nightscout with, e.g. <code>https://my-nightscout.example.com</code>.
-          Plain http and local addresses (such as a Docker container name) only work when the server
-          administrator has allowlisted them.
+          ${tr('connForm.urlHelp', {
+            example: html`<code>https://my-nightscout.example.com</code>`,
+          })}
         </p>
         ${errorFor('name', 'baseUrl')}
       </div>
 
       <fieldset>
-        <legend class="heading">Authentication</legend>
+        <legend class="heading">${t('connForm.authentication')}</legend>
         <ul class="boxed-list">
           ${AUTH_OPTIONS.map(
             (o) =>
@@ -273,8 +263,8 @@ export class ConnectionForm extends LitElement {
                     }}
                   />
                   <span class="row-title">
-                    <span id="auth-${o.value}-title">${o.label}</span>
-                    <span class="subtitle" id="auth-${o.value}-help">${o.help}</span>
+                    <span id="auth-${o.value}-title">${t(o.label)}</span>
+                    <span class="subtitle" id="auth-${o.value}-help">${t(o.help)}</span>
                   </span>
                 </label>
               </li>`,
@@ -302,16 +292,15 @@ export class ConnectionForm extends LitElement {
                     type="button"
                     class="flat suffix"
                     aria-pressed=${this.revealSecret}
-                    aria-label="Show secret"
+                    aria-label=${t('connForm.showSecret')}
                     @click=${() => (this.revealSecret = !this.revealSecret)}
                   >
-                    ${this.revealSecret ? 'Hide' : 'Show'}
+                    ${this.revealSecret ? t('connForm.hide') : t('connForm.show')}
                   </button>
                 </li>
               </ul>
               <p class="group-description" id="secret-help">
-                ${keepsSecret ? 'A secret is stored; leave this empty to keep it. ' : ''}Stored
-                encrypted on the server. It is never shown again.
+                ${keepsSecret ? `${t('connForm.secretKept')} ` : ''}${t('connForm.secretStored')}
               </p>
               ${errorFor('secret')}
             </div>`
@@ -321,12 +310,12 @@ export class ConnectionForm extends LitElement {
       <div class="group-actions">
         <slot name="extra-actions"></slot>
         <button type="button" @click=${this.test} ?disabled=${this.testing || this.busy}>
-          ${this.testing ? html`<span class="spinner" aria-hidden="true"></span>` : nothing} Test
-          connection
+          ${this.testing ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}
+          ${t('connForm.test')}
         </button>
         <button type="submit" class="suggested" ?disabled=${this.busy}>
           ${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}
-          ${this.submitLabel}
+          ${this.submitLabel || t('common.save')}
         </button>
       </div>
     </form>`;

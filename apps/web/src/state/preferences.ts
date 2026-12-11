@@ -9,6 +9,7 @@ import {
   type PreferencesResponse,
 } from '@nsc/contracts/client';
 import { api, ApiError } from '../services/api.ts';
+import { isLanguage, type LanguagePreference } from '../i18n/languages.ts';
 
 export { ACCENTS };
 export type ThemePreference = (typeof THEMES)[number];
@@ -39,6 +40,8 @@ export interface Preferences {
   showPrediction: boolean;
   /** How far ahead the prediction looks: at most 2 hours. */
   predictionMinutes: PredictionMinutes;
+  /** Interface language: `auto` follows the browser. */
+  language: LanguagePreference;
   /**
    * Keep the last received data on this device so it can be shown (marked as old) offline.
    * The only preference that is per device; the others are saved to the account.
@@ -62,6 +65,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showTreatments: true,
   showPrediction: false,
   predictionMinutes: 60,
+  language: 'auto',
   keepOfflineCopy: true,
 };
 
@@ -97,6 +101,7 @@ export function sanitize(raw: unknown): Preferences {
     predictionMinutes: PREDICTION_MINUTES.includes(p.predictionMinutes as PredictionMinutes)
       ? (p.predictionMinutes as PredictionMinutes)
       : d.predictionMinutes,
+    language: isLanguage(p.language) ? p.language : 'auto',
     keepOfflineCopy: typeof p.keepOfflineCopy === 'boolean' ? p.keepOfflineCopy : d.keepOfflineCopy,
   };
 }

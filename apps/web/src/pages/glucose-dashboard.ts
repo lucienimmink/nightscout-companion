@@ -10,12 +10,16 @@ import '../components/tir-donut.ts';
 import '../components/connection-form.ts';
 import { predict } from '../lib/prediction.ts';
 import { withViewTransition } from '../app/view-transition.ts';
+import { t, tr, serverText, upstreamMessage } from '../i18n/index.ts';
 
 /** "30 minutes", "1 hour", "1.5 hours", "2 hours". */
+/** A cause put into a sentence: the sentence adds its own full stop. */
+const reason = (text: string) => text.replace(/[.。।]\s*$/u, '');
+
 function windowLabel(minutes: number): string {
-  if (minutes < 60) return `${minutes} minutes`;
-  const h = minutes / 60;
-  return h === 1 ? '1 hour' : `${h} hours`;
+  return minutes < 60
+    ? t('time.minutes', { count: minutes })
+    : t('time.hours', { count: minutes / 60 });
 }
 
 export class GlucoseDashboard extends LitElement {
@@ -94,21 +98,17 @@ export class GlucoseDashboard extends LitElement {
     const isAdmin = this.store.value.session?.user?.role === 'admin';
     if (!isAdmin) {
       return html`<div class="banner warning" role="status">
-        <span class="icon" aria-hidden="true">!</span>No Nightscout connection is configured yet.
-        Ask an administrator to set one up.
+        <span class="icon" aria-hidden="true">!</span>${t('dashboard.noConnection')}
       </div>`;
     }
     return html`<section class="stack setup" aria-labelledby="setup-h">
       <div class="status-page">
         <img src="/favicon.svg" alt="" width="64" height="64" />
-        <h2 id="setup-h" class="title-1">Connect to Nightscout</h2>
-        <p class="dim">
-          Enter the address of your Nightscout site. The companion reads glucose data from it;
-          nothing is ever written back.
-        </p>
+        <h2 id="setup-h" class="title-1">${t('dashboard.connectTitle')}</h2>
+        <p class="dim">${t('dashboard.connectIntro')}</p>
       </div>
       <connection-form
-        submitLabel="Save and connect"
+        submitLabel=${t('dashboard.saveAndConnect')}
         @saved=${() => store.reloadDashboard()}
       ></connection-form>
     </section>`;
@@ -131,7 +131,7 @@ export class GlucoseDashboard extends LitElement {
   override render() {
     // Every page has one h1; here the cards speak for themselves, so it is for screen
     // readers and the document outline only.
-    return html`<h1 class="visually-hidden">Dashboard</h1>
+    return html`<h1 class="visually-hidden">${t('dashboard.title')}</h1>
       ${this.renderBody()}`;
   }
 
@@ -145,10 +145,10 @@ export class GlucoseDashboard extends LitElement {
         return html`<div class="banner error" role="alert">
           <span class="icon" aria-hidden="true">!</span>
           <span>${s.dashboardError}</span>
-          <button @click=${() => store.reloadDashboard()}>Retry</button>
+          <button @click=${() => store.reloadDashboard()}>${t('common.retry')}</button>
         </div>`;
       }
-      return html`<div aria-busy="true" aria-label="Loading glucose data" class="stack">
+      return html`<div aria-busy="true" aria-label=${t('dashboard.loadingData')} class="stack">
         <div class="skeleton"></div>
         <div class="skeleton"></div>
       </div>`;
@@ -184,8 +184,11 @@ export class GlucoseDashboard extends LitElement {
           ? html`<div class="banner" role="status">
               <span class="icon" aria-hidden="true">i</span>
               <span
-                >Treatments are not shown: ${treatmentsErr.message}. Glucose data is not
-                affected.</span
+                >${t('dashboard.treatmentsHidden', {
+                  reason: reason(
+                    upstreamMessage(treatmentsErr.code, serverText(treatmentsErr.message)),
+                  ),
+                })}</span
               >
             </div>`
           : nothing
@@ -198,8 +201,9 @@ export class GlucoseDashboard extends LitElement {
             >
               <span class="icon" aria-hidden="true">!</span>
               <span
-                ><strong>Cannot get new data from Nightscout.</strong> ${err.message}. Showing the
-                last known data; it is not updated.</span
+                >${tr('dashboard.syncFailed', {
+                  reason: reason(upstreamMessage(err.code, err.message)),
+                })}</span
               >
             </div>`
           : nothing
@@ -214,15 +218,17 @@ export class GlucoseDashboard extends LitElement {
         ></glucose-reading>
         <section class="card a-chart" part="dashboard-chart" aria-labelledby="chart-h">
           <div class="chart-head">
-            <h2 id="chart-h" class="heading">Last ${p.periodHours} hours</h2>
-            <div class="linked" role="group" aria-label="Period" ?hidden=${offline}>
+            <h2 id="chart-h" class="heading">
+              ${t('dashboard.lastHours', { hours: p.periodHours })}
+            </h2>
+            <div class="linked" role="group" aria-label=${t('dashboard.period')} ?hidden=${offline}>
               ${PERIODS.map(
                 (h) =>
                   html`<button
                     aria-pressed=${p.periodHours === h}
                     @click=${() => this.choosePeriod(h)}
                   >
-                    ${h}h
+                    ${t('time.hoursShort', { hours: h })}
                   </button>`,
               )}
             </div>
@@ -236,24 +242,21 @@ export class GlucoseDashboard extends LitElement {
             .toMs=${now + (prediction ? p.predictionMinutes * 60_000 : 5 * 60_000)}
             .showNow=${true}
             .prediction=${prediction ?? []}
-            label="Glucose, last ${p.periodHours} hours"
+            label=${t('dashboard.chartLabel', { hours: p.periodHours })}
           ></glucose-chart>
           ${
             showPrediction
               ? html`<p class="caption dim prediction-note" data-testid="prediction-note">
                   ${
                     prediction
-                      ? html`<strong>Prediction</strong> for the next
-                          ${windowLabel(p.predictionMinutes)}: an estimate from the last two
-                          readings only. It knows nothing about food, insulin or exercise.
-                          <strong>Do not use it for treatment decisions.</strong>`
-                      : html`No prediction: it needs two recent readings about 5 minutes apart.`
+                      ? tr('dashboard.prediction', { window: windowLabel(p.predictionMinutes) })
+                      : t('dashboard.noPrediction')
                   }
                 </p>`
               : nothing
           }
         </section>
-        <section class="card a-tir" part="dashboard-tir" aria-label="Time in range">
+        <section class="card a-tir" part="dashboard-tir" aria-label=${t('dashboard.timeInRange')}>
           <tir-donut
             .readings=${d.snapshot.history}
             .unit=${p.unit}
