@@ -724,6 +724,29 @@ test.describe.serial('Nightscout Companion', () => {
     ).toBe('bottom-bar');
     await expect(page.getByRole('heading', { name: 'History', level: 1 })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeHidden();
+
+    // The header stays visible during the slide too, also when the page is scrolled so that its
+    // content runs behind the header: the header looks the same halfway through the transition.
+    await page.evaluate(() => window.scrollTo(0, 400));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const box = (await page.locator('app-shell header').boundingBox())!;
+    const clip = { x: 0, y: 0, width: box.width, height: box.height };
+    const before = await page.screenshot({ clip, animations: 'allow' });
+    await page.evaluate(async () => {
+      document
+        .querySelector('app-shell')!
+        .shadowRoot!.querySelector<HTMLElement>('.bottom-bar a[href="/"]')!
+        .click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      for (const a of document.getAnimations()) {
+        a.pause();
+        a.currentTime = 100;
+      }
+    });
+    const during = await page.screenshot({ clip, animations: 'allow' });
+    expect(during.equals(before)).toBe(true);
+    await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+    await expect(page.getByRole('heading', { name: 'Current glucose' })).toBeVisible();
     await ctx.close();
   });
 

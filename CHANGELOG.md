@@ -12,6 +12,11 @@ changes that need attention when updating; they are listed under **Upgrade notes
 - Translations use Markdown `**bold**` for emphasis instead of HTML tags. Translation files may
   no longer contain any HTML; see [TRANSLATING.md](TRANSLATING.md).
 
+### Fixed
+
+- On narrow screens the header stays visible during page transitions, like the bottom bar.
+  Before, it disappeared behind the sliding page when the page was scrolled.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

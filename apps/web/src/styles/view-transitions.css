@@ -13,10 +13,15 @@ app-shell::part(page) {
   view-transition-name: page;
 }
 /*
- * The bottom bar (narrow screens) is sticky over the page. Left in the root snapshot, it would be
- * painted under the sliding page snapshot, whose content runs behind the bar: it flickers. As its
- * own group it is painted above the page, and swaps to its new state (the selected item) at once.
+ * The header and the bottom bar (narrow screens) are sticky over the page. Left in the root
+ * snapshot, they would be painted under the sliding page snapshot, whose content runs behind
+ * them once the page is scrolled: they would disappear for the length of the slide. As their own
+ * groups they are painted above the page, and swap to their new state (the selected item) at
+ * once.
  */
+app-shell::part(header) {
+  view-transition-name: header;
+}
 app-shell::part(bottom-bar) {
   view-transition-name: bottom-bar;
 }
@@ -49,13 +54,16 @@ app-shell::part(bottom-bar) {
 /* The rest of the window (header, bottom bar) is identical before and after: no cross-fade. */
 ::view-transition-old(root),
 ::view-transition-new(root),
+::view-transition-new(header),
 ::view-transition-new(bottom-bar) {
   animation: none;
   mix-blend-mode: normal;
 }
+::view-transition-group(header),
 ::view-transition-group(bottom-bar) {
   animation: none;
 }
+::view-transition-old(header),
 ::view-transition-old(bottom-bar) {
   display: none;
 }

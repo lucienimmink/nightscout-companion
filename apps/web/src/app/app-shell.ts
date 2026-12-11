@@ -344,7 +344,7 @@ export class AppShell extends LitElement {
 
     return html`
       <a class="skip button" href="#main">${t('nav.skip')}</a>
-      <header>
+      <header part="header">
         <span class="brand"
           ><img src="/favicon.svg" alt="" width="24" height="24" /><span dir="ltr"
             >Nightscout Companion</span
