@@ -22,6 +22,7 @@ export async function eventRoutes(app: FastifyInstance, { s }: { s: Services }) 
       if (!s.broadcaster.canAccept())
         throw new AppError(503, 'too_many_streams', 'Too many open event streams');
       res.hijack();
+      req.log.debug({ clients: s.broadcaster.size + 1 }, 'event stream opened');
       s.broadcaster.add(
         res.raw,
         { sessionHash: session.idHash, userId: user.id },

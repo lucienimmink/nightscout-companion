@@ -181,6 +181,13 @@ See [widgets.md](widgets.md).
 - The event stream rate limit (30 opens a minute) now counts per session instead of per IP
   address, so the people in one household don't share it.
 
+### Quieter logging ✅
+
+- At the default level `info` only key events are logged: startup and shutdown, sign-ins,
+  changes to users, connections, passkeys and device tokens, and Nightscout outages (once) and
+  recovery. `debug` adds a line per request and every poll and retry; `trace` everything. See
+  the README, section Logging.
+
 ### Polish ✅
 
 - Dates, times and numbers follow the browser's language list (`navigator.languages`), not the
@@ -194,13 +201,13 @@ See [widgets.md](widgets.md).
 
 ## Test results
 
-Run on 2026-12-11 on `901bbba` plus the server-side preferences and user management changes
-(not yet committed).
+Run on 2026-12-11 on `901bbba` plus the server-side preferences, user management and logging
+changes (not yet committed).
 
 | Suite                                       | Result                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/contracts` (unit conversion)      | 4 / 4 passed                                                             |
-| `apps/server` (unit + integration)          | 152 / 152 passed                                                         |
+| `apps/server` (unit + integration)          | 154 / 154 passed                                                         |
 | `apps/web` (unit)                           | 24 / 24 passed                                                           |
 | Playwright E2E (Chromium, production build) | 22 / 22 passed                                                           |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | clean                                                                    |

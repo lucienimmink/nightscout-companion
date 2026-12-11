@@ -78,6 +78,7 @@ export async function sessionRoutes(app: FastifyInstance, { s }: { s: Services }
       throw new AppError(401, 'invalid_credentials', 'Invalid username or password');
     }
     if (req.session) s.sessions.deleteByHash(req.session.idHash);
+    req.log.info({ username: user.username }, 'signed in with a password');
     return startSession(req, res, user.id);
   });
 

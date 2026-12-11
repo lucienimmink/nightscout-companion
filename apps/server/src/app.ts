@@ -41,6 +41,9 @@ export async function buildApp(
 ): Promise<{ app: FastifyInstance; services: Services }> {
   const app = Fastify({
     trustProxy: config.trustProxy,
+    // Fastify logs two lines per request at info: far too much for polling widgets and
+    // streams. Requests are logged once, at debug, by the onResponse hook below.
+    disableRequestLogging: true,
     bodyLimit: 64 * 1024,
     logger:
       options.logger === false
@@ -73,6 +76,16 @@ export async function buildApp(
   });
 
   const services = createServices(config, app.log);
+
+  app.addHook('onRequest', async (req) => {
+    req.log.trace({ req }, 'incoming request');
+  });
+  app.addHook('onResponse', async (req, res) => {
+    req.log.debug(
+      { req, res: { statusCode: res.statusCode }, responseTime: Math.round(res.elapsedTime) },
+      'request completed',
+    );
+  });
   const s = services;
 
   await app.register(helmet, {

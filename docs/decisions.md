@@ -202,6 +202,18 @@ statistics charts are needed in a later phase.
 - The first time a device signs in to an account without saved preferences, that device's
   choices become the account's. That migrates the earlier per-browser preferences.
 
+## Logging
+
+- The default level `info` holds key events only, so the log stays readable on a NAS for months.
+  Fastify's own request logging (two lines per request at `info`) is turned off: widgets polling
+  every minute and event streams would bury everything else.
+- Requests are logged in one line at `debug` from an `onResponse` hook, and at `trace` also when
+  they come in. Event streams are hijacked (no `onResponse`), so opening one is logged at `debug`.
+- A Nightscout outage is logged once at `warn`, again only when the cause changes, and its end
+  at `info`. Every retry and successful poll is `debug`.
+- The same redaction applies at every level: cookies, CSRF tokens, credentials and device
+  tokens (also `?token=` in URLs).
+
 ## Other choices
 
 - **Node.js 26 LTS** with built-in `node:sqlite`: no native module to compile on Alpine or ARM

@@ -12,7 +12,7 @@ let mock: MockNightscout;
 let sync: SyncService;
 let clock: number;
 
-function setup() {
+function setup(logger = pino({ level: 'silent' })) {
   const db = openDatabase(':memory:');
   const repo = new ConnectionRepository(
     db,
@@ -25,7 +25,7 @@ function setup() {
     client: { policy: new UpstreamPolicy(['127.0.0.1']), timeoutMs: 500, maxBytes: 1_000_000 },
     pollIntervalMs: 30_000,
     staleAfterMs: 15 * 60_000,
-    logger: pino({ level: 'silent' }),
+    logger,
     now: () => clock,
     random: () => 0.5,
   });
@@ -98,6 +98,32 @@ describe('SyncService', () => {
     mock.mode = 'ok';
     await sync.pollNow();
     expect(sync.getSyncStatus().state).toBe('connected');
+  });
+
+  it('logs an outage once and its recovery, and each retry only in debug mode', async () => {
+    const logs = (level: string) => {
+      const lines: { msg: string; level: number }[] = [];
+      const stream = { write: (l: string) => lines.push(JSON.parse(l)) };
+      return { lines, logger: pino({ level }, stream) };
+    };
+    for (const level of ['info', 'debug']) {
+      const { lines, logger } = logs(level);
+      mock.mode = 'ok';
+      mock.entries = syntheticEntries(5, clock - 60_000);
+      setup(logger);
+      sync.reload();
+      await sync.pollNow();
+      mock.mode = '500';
+      for (let i = 0; i < 3; i++) await sync.pollNow();
+      mock.mode = 'ok';
+      await sync.pollNow();
+      const msgs = lines.map((l) => l.msg);
+      const failed = msgs.filter((m) => m === 'nightscout poll failed').length;
+      expect(failed).toBe(level === 'info' ? 1 : 3);
+      expect(msgs.filter((m) => m === 'nightscout reachable again')).toHaveLength(1);
+      expect(msgs.includes('nightscout poll')).toBe(level === 'debug');
+      await sync.stop();
+    }
   });
 
   it('reports disconnected on authentication errors', async () => {

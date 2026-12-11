@@ -877,6 +877,37 @@ describe('device tokens and the widget endpoint', () => {
     }
   });
 
+  it('logs only key events by default, and every request in debug mode', async () => {
+    const run = async (logLevel: string) => {
+      await app.close();
+      const lines: { msg: string; level: number }[] = [];
+      const stream = new Writable({
+        write(chunk, _enc, cb) {
+          lines.push(JSON.parse(String(chunk)));
+          cb();
+        },
+      });
+      ({ app, services } = await buildApp({ ...config, logLevel }, { logStream: stream }));
+      services.start();
+      await app.ready();
+      const auth = await setupAdmin();
+      for (let i = 0; i < 5; i++) {
+        await app.inject({ url: '/api/v1/dashboard', headers: { cookie: auth.cookie } });
+      }
+      await app.inject('/api/v1/health');
+      return lines.map((l) => l.msg);
+    };
+    const quiet = await run('info');
+    expect(quiet).toContain('first administrator created');
+    expect(quiet).not.toContain('request completed');
+    expect(quiet).not.toContain('incoming request');
+
+    config = testConfig(); // a fresh database for a second setup
+    const debug = await run('debug');
+    expect(debug.filter((m) => m === 'request completed').length).toBeGreaterThanOrEqual(7);
+    expect(debug).not.toContain('incoming request'); // that is trace
+  });
+
   it('never logs the token, also not from ?token=', async () => {
     await app.close();
     const lines: string[] = [];

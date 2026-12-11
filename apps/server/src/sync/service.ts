@@ -182,6 +182,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
           : fromMs;
       }
       const added = this.cache.merge(readings, this.now());
+      const recoveredAfter = this.status.consecutiveFailures;
       this.status = {
         ...this.status,
         state: 'connected',
@@ -189,6 +190,10 @@ export class SyncService extends EventEmitter<SyncEvents> {
         consecutiveFailures: 0,
         lastError: null,
       };
+      if (recoveredAfter > 0) {
+        this.opts.logger.info({ failures: recoveredAfter }, 'nightscout reachable again');
+      }
+      this.opts.logger.debug({ received: readings.length, added: added.length }, 'nightscout poll');
       if (added.length > 0) {
         this.historyCache.clear();
         this.emit('glucose', added);
@@ -258,8 +263,14 @@ export class SyncService extends EventEmitter<SyncEvents> {
     const code = e ? (authProblem ? 'unauthorized' : e.kind) : 'internal';
     const message = e?.message ?? 'Unexpected synchronisation error';
     if (!e) this.opts.logger.error({ err }, 'unexpected sync error');
-    else
-      this.opts.logger.warn({ kind: e.kind, status: e.status, failures }, 'nightscout poll failed');
+    else {
+      // Once per outage (or when the cause changes); every retry only in debug mode.
+      const changed = failures === 1 || this.status.lastError?.code !== code;
+      this.opts.logger[changed ? 'warn' : 'debug'](
+        { kind: e.kind, status: e.status, failures },
+        'nightscout poll failed',
+      );
+    }
 
     const exp = Math.min(this.opts.pollIntervalMs * 2 ** (failures - 1), MAX_BACKOFF_MS);
     const jittered = exp * (0.8 + this.random() * 0.4);

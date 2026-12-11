@@ -143,7 +143,7 @@ variant reads the value from a file, for use with Docker secrets.
 | `NSC_UPSTREAM_MAX_BYTES`                                                    | `16777216`       | Maximum Nightscout response size.                                                                                                                                  |
 | `NSC_PORT` / `NSC_HOST`                                                     | `8080`/`0.0.0.0` | Listen address.                                                                                                                                                    |
 | `NSC_DATA_DIR`                                                              | `/data`          | SQLite location (a volume in Docker).                                                                                                                              |
-| `NSC_LOG_LEVEL`                                                             | `info`           | `fatal` … `trace`, or `silent`.                                                                                                                                    |
+| `NSC_LOG_LEVEL`                                                             | `info`           | `info` logs key events only (see [Logging](#logging)); `debug` adds every request and poll; `trace` everything. Also `warn`, `error`, `fatal`, `silent`.           |
 | `NSC_BOOTSTRAP_NIGHTSCOUT_URL` (+ `_NAME`, `_AUTH_TYPE`, `_SECRET`/`_FILE`) | –                | Creates a first connection at startup if none exists. After that, the UI is the source of truth.                                                                   |
 
 Display preferences (unit, range limits, theme, accent, chart period, treatments on or off) are
@@ -341,6 +341,22 @@ can't be decrypted. Re-enter them in _Settings → Edit_.
 3. Restart. All secrets are re-encrypted with the new key at startup; the log says
    `re-encrypted secrets with the current encryption key`.
 4. Remove `NSC_ENCRYPTION_KEY_PREVIOUS` and restart again. Update your backups.
+
+## Logging
+
+By default (`NSC_LOG_LEVEL=info`) the log holds only key events, as JSON lines:
+
+- startup, the setup token on first run, a new encryption key, shutdown
+- sign-ins (password or passkey), failed sign-ins and password changes
+- changes to users, connections, passkeys and device tokens (who did it, never secrets)
+- Nightscout becoming unreachable (once per outage, or when the cause changes) and reachable
+  again; treatments that can no longer be read
+- unexpected errors
+
+To find a problem, set `NSC_LOG_LEVEL=debug`: that adds one line per request (method, path,
+status, duration) and every Nightscout poll and retry. `trace` also logs each incoming request
+before it is handled. Cookies, CSRF tokens, credentials and device tokens are redacted at every
+level, and glucose values are never logged.
 
 ## Troubleshooting
 
