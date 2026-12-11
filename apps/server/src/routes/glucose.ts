@@ -4,6 +4,8 @@ import {
   GlucoseCurrentResponseSchema,
   HistoryQuerySchema,
   HistoryResponseSchema,
+  SeriesQuerySchema,
+  SeriesResponseSchema,
 } from '@nsc/contracts';
 import { describeFailure } from '../connections/tester.ts';
 import { AppError } from '../errors.ts';
@@ -26,6 +28,19 @@ export async function glucoseRoutes(app: FastifyInstance, { s }: { s: Services }
       stale: snap.stale,
       connectionStatus: snap.connectionStatus,
     });
+  });
+
+  app.get('/api/v1/glucose/series', async (req) => {
+    requireSession(req);
+    const q = parse(SeriesQuerySchema, req.query);
+    if (!s.sync.hasActiveConnection()) {
+      throw new AppError(
+        409,
+        'no_active_connection',
+        'No active Nightscout connection is configured',
+      );
+    }
+    return reply(SeriesResponseSchema, s.sync.getSeries(Date.parse(q.from), Date.parse(q.to)));
   });
 
   app.get('/api/v1/glucose/history', async (req) => {

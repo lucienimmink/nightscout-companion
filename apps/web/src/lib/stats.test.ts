@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeStats, roundedPercentages } from './stats.ts';
+import { computeStats, gmiMmolMol, gmiPercent, roundedPercentages } from './stats.ts';
 
 const T = { urgentLow: 54, low: 70, high: 180, urgentHigh: 250 };
 const START = Date.parse('2026-01-01T00:00:00Z');
@@ -64,5 +64,17 @@ describe('roundedPercentages', () => {
     });
     expect(Object.values(p).reduce((a, b) => a + b, 0)).toBe(100);
     expect(p.high).toBe(0);
+  });
+});
+
+describe('GMI', () => {
+  it('follows the published formula, in % and mmol/mol', () => {
+    // Bergenstal et al. 2018, table 1: mean 150 mg/dL gives a GMI of 6.9 %.
+    expect(gmiPercent(150)).toBeCloseTo(6.898, 3);
+    expect(gmiPercent(100)).toBeCloseTo(5.702, 3);
+    // IFCC: 6.9 % is about 52 mmol/mol.
+    expect(gmiMmolMol(150)).toBeCloseTo(51.87, 1);
+    const s = computeStats(series([140, 160]), T, START, START + 10 * 60_000)!;
+    expect(s.gmiPercent).toBeCloseTo(gmiPercent(150), 10);
   });
 });

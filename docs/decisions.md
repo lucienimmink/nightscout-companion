@@ -99,7 +99,8 @@ statistics charts are needed in a later phase.
 ## Statistics
 
 - Computed in the browser from the readings of the selected history period
-  (`apps/web/src/lib/stats.ts`), so they always match what the chart shows.
+  (`apps/web/src/lib/stats.ts`), so they always match what the chart shows. For 30 and 90 days
+  the browser gets values only (`/glucose/series`) and computes the same way.
 - Time in range is the share of _readings_ per range, not time-weighted. With regular CGM
   intervals both are equivalent, and it is easier to explain. A value exactly on a threshold
   counts as the less extreme range, consistent with the chart colors.
@@ -107,11 +108,51 @@ statistics charts are needed in a later phase.
 - Coverage = readings ÷ expected readings, where the interval is the median gap between readings
   (clamped to 1–15 min). Below 70 % (the consensus minimum) a warning is shown.
 - Percentages are rounded with the largest-remainder method so they add up to 100.
-- No GMI / estimated HbA1c: it invites clinical interpretation the app should not suggest.
+- GMI (Glucose Management Indicator, Bergenstal et al. 2018): 3.31 + 0.02392 × mean mg/dL in %,
+  and (GMI − 2.152) × 10.929 in mmol/mol (the IFCC conversion). This replaces the earlier choice
+  not to show it, on request. It is shown only for periods of 14 days or more (the consensus
+  minimum) and only with at least 70 % coverage; otherwise it says "Not enough data". The
+  explanation says that a lab HbA1c can differ from it.
+- Daily pattern (AGP-style, `apps/web/src/lib/pattern.ts`): readings folded onto local time of
+  day in 30-minute bins; per bin the median, 25th–75th and 5th–95th percentile (linear
+  interpolation between ranks). No smoothing, so each bin shows only its own readings. A bin
+  with fewer than 5 readings is a gap, never bridged. Shown for periods of 7 days or more, and
+  only when at least 5 days have readings; under 14 days it says that 14 give a more reliable
+  pattern. Bands use the accent color in two strengths with the median as a 2 px line over the
+  target range; a legend names all three, and the table view lists every bin.
+- Only periods of 1 and 3 days are charted reading by reading. From 7 days on (on request) the
+  page shows the daily pattern and the statistics instead; a chart of every reading gets too
+  dense to read (2,000 dots a week, 26,000 for 90 days, five times that with 1-minute sensors).
+  Up to 14 days the readings still come from `/glucose/history`, which falls back to Nightscout
+  while the import hasn't reached that far.
 - The formulas are shown in the UI under "How is this calculated?".
 - The dashboard donut uses the same `computeStats` over the selected chart period, so its
   numbers always match the history card for the same span. Its list repeats every percentage
   as text; the donut alone never carries the information.
+
+## Stored readings
+
+- The server keeps a copy of the readings in SQLite (`apps/server/src/history/store.ts`): one
+  row per connection and UTC day, the day's readings as deflated JSON sealed with AES-256-GCM.
+  Same keys as the secrets, so rotation and `NSC_ENCRYPTION_KEY_PREVIOUS` work the same way. The
+  AAD is `reading-day:<connection>:<day>`, so a row can't be moved to another day or connection.
+  Per day rather than per reading: far fewer rows and crypto operations, and only the days with
+  data are visible, not the time of each reading. Rewriting today's row on every poll is cheap.
+- `reading_coverage` holds the period the copy is complete for (everything Nightscout had
+  between `complete_from` and `complete_to`) and the URL it came from. A different URL clears
+  the copy at the next load, because it is probably another Nightscout.
+- One loop does both jobs: a live poll when it is due, otherwise one import step (2 days, at
+  most 4 pages of 1000) every 2 s until `NSC_HISTORY_DAYS` are stored. An import failure is
+  retried after 5 minutes and never changes the live sync state.
+- Nightscout returns the newest `count` entries of a range, so a full page means older ones were
+  cut off; the next request ends just before the oldest one received. A live poll after
+  downtime pages back like this until it reaches the stored period (at most 200 pages), so the
+  copy stays without holes.
+- Readings are copied, never re-checked: a reading deleted in Nightscout afterwards stays in the
+  copy. Re-reading the whole period now and then would fix that at the cost of many requests.
+- If the key that sealed a day is no longer configured, the copy of that connection is dropped
+  at startup and imported again: it is a copy of Nightscout, so nothing is lost, unlike the
+  credentials.
 
 ## PWA and offline copy
 

@@ -4,6 +4,7 @@ import { formatGlucose, type GlucoseReading, type GlucoseUnit } from '@nsc/contr
 import { RANGE_LABEL, type RangeClass } from '../lib/glucose.ts';
 import {
   computeStats,
+  GMI_MIN_DAYS,
   MIN_COVERAGE,
   RANGE_ORDER,
   roundedPercentages,
@@ -14,10 +15,15 @@ import { shared } from '../styles/shared.ts';
 import { LOCALES } from '../lib/locale.ts';
 
 const PCT = new Intl.NumberFormat(LOCALES, { maximumFractionDigits: 0 });
+const GMI_PCT = new Intl.NumberFormat(LOCALES, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 
 /**
  * Time in range and simple statistics for a period, with the formulas spelled out. Purely
- * descriptive: no GMI/HbA1c estimate and no advice.
+ * descriptive, no advice. GMI (an estimate of HbA1c from the average) only for periods of at
+ * least 14 days, as the consensus requires.
  */
 export class GlucoseStatsCard extends LitElement {
   static override properties = {
@@ -26,12 +32,15 @@ export class GlucoseStatsCard extends LitElement {
     thresholds: { attribute: false },
     fromMs: { type: Number },
     toMs: { type: Number },
+    showGmi: { type: Boolean },
   };
   declare readings: GlucoseReading[];
   declare unit: GlucoseUnit;
   declare thresholds: Thresholds;
   declare fromMs: number;
   declare toMs: number;
+  /** Set by the page when the selected period is at least GMI_MIN_DAYS long. */
+  declare showGmi: boolean;
 
   static override styles = [
     shared,
@@ -128,6 +137,7 @@ export class GlucoseStatsCard extends LitElement {
     this.thresholds = DEFAULT_THRESHOLDS;
     this.fromMs = 0;
     this.toMs = 0;
+    this.showGmi = false;
   }
 
   private g(mg: number): string {
@@ -212,6 +222,21 @@ export class GlucoseStatsCard extends LitElement {
           <dt>Coefficient of variation</dt>
           <dd>${PCT.format(stats.cvPercent)}%</dd>
         </div>
+        ${
+          this.showGmi
+            ? html`<div>
+                <dt>GMI (estimated HbA1c)</dt>
+                <dd>
+                  ${
+                    stats.sufficient
+                      ? html`${GMI_PCT.format(stats.gmiPercent)}% · ${PCT.format(stats.gmiMmolMol)}
+                        mmol/mol`
+                      : html`<span class="dim">Not enough data</span>`
+                  }
+                </dd>
+              </div>`
+            : nothing
+        }
         <div>
           <dt>Lowest – highest</dt>
           <dd>${this.g(stats.minMgDl)} – ${this.g(stats.maxMgDl)} ${u}</dd>
@@ -249,9 +274,13 @@ export class GlucoseStatsCard extends LitElement {
             may not represent the whole period.
           </li>
           <li>
-            No estimated HbA1c (GMI) is shown. These numbers describe the data; they are not medical
-            advice.
+            <strong>GMI</strong> (Glucose Management Indicator) estimates the HbA1c a lab would
+            measure from the average: 3.31 + 0.02392 × average in mg/dL gives %, and (GMI % − 2.152)
+            × 10.929 gives mmol/mol. It is shown only for periods of ${GMI_MIN_DAYS} days or more
+            with at least ${MIN_COVERAGE * 100}% data coverage. A lab HbA1c can differ from it, for
+            example with anaemia or a recent change in glucose levels.
           </li>
+          <li>These numbers describe the data; they are not medical advice.</li>
         </ul>
       </details>
     `;

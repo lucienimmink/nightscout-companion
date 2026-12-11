@@ -9,6 +9,7 @@ import {
   type DashboardResponse,
   type ErrorResponse,
   type HistoryResponse,
+  type SeriesResponse,
   type Passkey,
   type PasskeyListResponse,
   type PreferencesDto,
@@ -138,5 +139,10 @@ export const api = {
     request<HistoryResponse>(
       'GET',
       `/glucose/history?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+    ),
+  series: (from: Date, to: Date) =>
+    request<SeriesResponse>(
+      'GET',
+      `/glucose/series?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
     ),
 };

@@ -1,11 +1,9 @@
 import type { GlucoseReading } from '@nsc/contracts';
 import { sortAndDedupe, withDeltas } from '../nightscout/normalize.ts';
 
-/** Bounded, per-connection cache of recent readings (sorted ascending). */
+/** The last 24 hours of the active connection in memory (sorted ascending), for the dashboard. */
 export class ReadingCache {
   private readings: GlucoseReading[] = [];
-  /** Readings in [coverageStartMs, last successful fetch] are complete in this cache. */
-  coverageStartMs: number | null = null;
 
   private readonly retentionMs: number;
   private readonly maxItems: number;
@@ -30,8 +28,6 @@ export class ReadingCache {
     const merged = withDeltas(sortAndDedupe([...this.readings, ...incoming]));
     const cutoff = now - this.retentionMs;
     const pruned = merged.filter((r) => Date.parse(r.timestamp) >= cutoff).slice(-this.maxItems);
-    if (this.coverageStartMs !== null && this.coverageStartMs < cutoff)
-      this.coverageStartMs = cutoff;
     this.readings = pruned;
     return pruned.filter((r) => !knownIds.has(r.id) && !knownTimes.has(r.timestamp));
   }
@@ -45,6 +41,5 @@ export class ReadingCache {
 
   clear(): void {
     this.readings = [];
-    this.coverageStartMs = null;
   }
 }

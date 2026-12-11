@@ -37,6 +37,7 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 | `GET /api/v1/dashboard`                 | session        | `{ connection, snapshot: GlucoseSnapshot, sync: SyncStatus }`                   |
 | `GET /api/v1/glucose/current`           | session        | `{ current, latestReadingAt, stale, connectionStatus }`                         |
 | `GET /api/v1/glucose/history?from&to`   | session        | Up to 15 days. `{ readings, treatments, truncated, treatmentsError }`           |
+| `GET /api/v1/glucose/series?from&to`    | session        | Up to 92 days, stored values only. `{ times, values, storedFrom, importing }`   |
 | `GET /api/v1/events`                    | session        | Server-Sent Events stream                                                       |
 | `GET /api/v1/passkeys`                  | session        | `{ passkeys: Passkey[] }` of the own user                                       |
 | `POST /api/v1/passkeys/options`         | session + CSRF | WebAuthn registration options (resident key and user verification required)     |
@@ -55,8 +56,15 @@ the OpenAPI 3.1 document is served at `GET /api/v1/openapi.json`.
 
 `POST /session/password` answers 403 when the current password is wrong and 400 when the new
 password is the same or shorter than 12 characters. The history limit is 15 days so that 14
-local days still fit across a daylight saving change. History readings come from the cache when
-it covers the range, otherwise from Nightscout (cached 60 s).
+local days still fit across a daylight saving change. History readings come from the stored
+readings when they cover the range, otherwise from Nightscout (cached 60 s).
+
+`/glucose/series` is for statistics over long periods (90 local days fit in its 92). It never
+asks Nightscout: `times` (seconds since the epoch, ascending) and `values` (mg/dL) are the stored
+readings in the range, as two parallel arrays to keep 90 days small. `storedFrom` is where the
+stored readings start (null when nothing is stored yet): before it nothing is known, after it a
+gap is a real gap in the Nightscout data. `importing` is true while older history is still being
+imported.
 
 `GlucoseSnapshot.treatments` holds read-only treatments for the dashboard window:
 `{ id, timestamp, eventType?, carbsGrams?, insulinUnits?, notes? }`. If they can't be fetched,

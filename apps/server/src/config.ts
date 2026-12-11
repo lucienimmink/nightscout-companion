@@ -49,6 +49,7 @@ const EnvSchema = z.object({
     .default(24 * 14),
   NSC_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(300).default(30),
   NSC_STALE_AFTER_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
+  NSC_HISTORY_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
   NSC_UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   NSC_UPSTREAM_MAX_BYTES: z.coerce
     .number()
@@ -81,6 +82,8 @@ export interface AppConfig {
   loginRateLimit: number;
   pollIntervalMs: number;
   staleAfterMs: number;
+  /** Days of readings to import from Nightscout and keep (encrypted) in the database. */
+  historyDays: number;
   upstreamTimeoutMs: number;
   upstreamMaxBytes: number;
   upstreamAllowlist: string[];
@@ -200,6 +203,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     loginRateLimit: e.NSC_LOGIN_RATE_LIMIT,
     pollIntervalMs: e.NSC_POLL_INTERVAL_SECONDS * 1000,
     staleAfterMs: e.NSC_STALE_AFTER_MINUTES * 60_000,
+    historyDays: e.NSC_HISTORY_DAYS,
     upstreamTimeoutMs: e.NSC_UPSTREAM_TIMEOUT_MS,
     upstreamMaxBytes: e.NSC_UPSTREAM_MAX_BYTES,
     upstreamAllowlist: e.NSC_UPSTREAM_ALLOWLIST.split(',')

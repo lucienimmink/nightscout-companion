@@ -141,6 +141,7 @@ describe('bootstrap and sessions', () => {
     '/api/v1/dashboard',
     '/api/v1/glucose/current',
     '/api/v1/glucose/history?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z',
+    '/api/v1/glucose/series?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z',
     '/api/v1/connections',
     '/api/v1/events',
     '/api/v1/openapi.json',
@@ -368,7 +369,7 @@ describe('glucose data', () => {
     expect(body.sync.state).toBe('connected');
   });
 
-  it('serves history from cache and from upstream for older ranges', async () => {
+  it('serves stored history, and asks Nightscout for ranges not imported yet', async () => {
     const auth = await withActiveConnection();
     const now = Date.now();
     const recent = await app.inject({
@@ -385,6 +386,45 @@ describe('glucose data', () => {
     expect(old.json().readings).toEqual([]);
     const sgvRequests = mock.requests.slice(before).filter((r) => r.path.endsWith('sgv.json'));
     expect(sgvRequests).toHaveLength(1);
+  });
+
+  it('serves stored values for long periods and says where the stored history starts', async () => {
+    const auth = await withActiveConnection();
+    const now = Date.now();
+    const before = mock.requests.length;
+    const res = await app.inject({
+      url: `/api/v1/glucose/series?from=${new Date(now - 90 * 86400_000).toISOString()}&to=${new Date(now).toISOString()}`,
+      headers: { cookie: auth.cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.times).toHaveLength(50);
+    expect(body.values).toHaveLength(50);
+    expect(body.times[49] * 1000).toBeLessThanOrEqual(now);
+    expect(Date.parse(body.storedFrom)).toBeLessThan(now - 86400_000);
+    expect(body.importing).toBe(true);
+    // Straight from the database: never a request to Nightscout.
+    expect(mock.requests.length).toBe(before);
+
+    for (const q of [
+      'from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z',
+      'from=2026-01-01T00:00:00Z&to=2026-04-05T00:00:00Z',
+    ]) {
+      const bad = await app.inject({
+        url: `/api/v1/glucose/series?${q}`,
+        headers: { cookie: auth.cookie },
+      });
+      expect(bad.statusCode, q).toBe(400);
+    }
+  });
+
+  it('refuses series without an active connection', async () => {
+    const auth = await setupAdmin();
+    const res = await app.inject({
+      url: '/api/v1/glucose/series?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z',
+      headers: { cookie: auth.cookie },
+    });
+    expect(res.statusCode).toBe(409);
   });
 
   it('validates history ranges', async () => {

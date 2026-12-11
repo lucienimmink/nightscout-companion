@@ -23,6 +23,21 @@ export interface GlucoseStats {
   /** Readings received ÷ readings expected for the period at that interval, 0..1. */
   coverage: number;
   sufficient: boolean;
+  /** Glucose Management Indicator, % (NGSP): 3.31 + 0.02392 × mean mg/dL. */
+  gmiPercent: number;
+  /** The same in mmol/mol (IFCC): (GMI % − 2.152) × 10.929. */
+  gmiMmolMol: number;
+}
+
+/** Consensus: GMI needs at least 14 days of CGM data (Bergenstal et al., Diabetes Care 2018). */
+export const GMI_MIN_DAYS = 14;
+
+export function gmiPercent(meanMgDl: number): number {
+  return 3.31 + 0.02392 * meanMgDl;
+}
+
+export function gmiMmolMol(meanMgDl: number): number {
+  return (gmiPercent(meanMgDl) - 2.152) * 10.929;
 }
 
 function median(values: number[]): number {
@@ -83,6 +98,8 @@ export function computeStats(
     intervalMinutes,
     coverage,
     sufficient: coverage >= MIN_COVERAGE,
+    gmiPercent: gmiPercent(mean),
+    gmiMmolMol: gmiMmolMol(mean),
   };
 }
 

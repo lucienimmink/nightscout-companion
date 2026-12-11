@@ -5,6 +5,7 @@ import { UpstreamPolicy } from '../src/nightscout/ssrf.ts';
 import { openDatabase } from '../src/persistence/db.ts';
 import { SecretStore } from '../src/persistence/secrets.ts';
 import { SyncService } from '../src/sync/service.ts';
+import { ReadingStore } from '../src/history/store.ts';
 import { randomBytes } from 'node:crypto';
 import { startMockNightscout, syntheticEntries, type MockNightscout } from './helpers.ts';
 
@@ -12,16 +13,17 @@ let mock: MockNightscout;
 let sync: SyncService;
 let clock: number;
 
-function setup(logger = pino({ level: 'silent' })) {
+function setup(logger = pino({ level: 'silent' }), opts: { historyDays?: number } = {}) {
   const db = openDatabase(':memory:');
-  const repo = new ConnectionRepository(
-    db,
-    new SecretStore(db, { current: randomBytes(32), previous: [] }),
-  );
+  const keys = { current: randomBytes(32), previous: [] };
+  const repo = new ConnectionRepository(db, new SecretStore(db, keys));
+  const store = new ReadingStore(db, keys);
   const c = repo.create({ name: 'Mock', baseUrl: mock.url, authType: 'none' });
   repo.activate(c.id);
   sync = new SyncService({
     repo,
+    store,
+    historyDays: opts.historyDays ?? 90,
     client: { policy: new UpstreamPolicy(['127.0.0.1']), timeoutMs: 500, maxBytes: 1_000_000 },
     pollIntervalMs: 30_000,
     staleAfterMs: 15 * 60_000,
@@ -29,7 +31,7 @@ function setup(logger = pino({ level: 'silent' })) {
     now: () => clock,
     random: () => 0.5,
   });
-  return { repo };
+  return { repo, store, db, connectionId: c.id };
 }
 
 beforeEach(async () => {
@@ -223,5 +225,132 @@ describe('SyncService', () => {
     expect(reasons).toEqual(['connection_changed']);
     expect(sync.getSnapshot().history).toHaveLength(0);
     expect(sync.getDashboard().connection?.id).toBe(other.id);
+  });
+
+  describe('stored history', () => {
+    const DAY = 86_400_000;
+    const sgvRequests = () => mock.requests.filter((r) => r.path.endsWith('sgv.json'));
+
+    it('stores what it polls and imports older history in steps, in the background', async () => {
+      mock.entries = syntheticEntries(288 * 10, clock - 60_000); // 10 days
+      const { store, connectionId } = setup(undefined, { historyDays: 5 });
+      sync.reload();
+      await sync.pollNow();
+      const first = store.coverage(connectionId)!;
+      expect(clock - first.fromMs).toBeLessThan(DAY + 20 * 60_000);
+      expect(sync.getSeries(clock - 5 * DAY, clock)).toMatchObject({ importing: true });
+
+      for (let i = 0; i < 10 && sync.getSeries(clock - DAY, clock).importing; i++) {
+        await sync.importNow();
+      }
+      const done = store.coverage(connectionId)!;
+      expect(done.fromMs).toBeLessThanOrEqual(clock - 5 * DAY);
+      const series = sync.getSeries(clock - 5 * DAY, clock);
+      expect(series.importing).toBe(false);
+      expect(series.times.length).toBeGreaterThanOrEqual(5 * 288 - 1);
+      expect(series.times.length).toBe(series.values.length);
+      // Import steps ask for bounded, older ranges only.
+      const importRequests = sgvRequests().slice(1);
+      expect(importRequests.length).toBeGreaterThanOrEqual(2);
+      for (const r of importRequests) {
+        expect(Number(r.query.get('find[date][$lte]'))).toBeLessThanOrEqual(first.fromMs + 1);
+      }
+      // Nothing left to import: no more requests.
+      const before = sgvRequests().length;
+      await sync.importNow();
+      expect(sgvRequests()).toHaveLength(before);
+    });
+
+    it('serves history ranges from storage once they are covered', async () => {
+      mock.entries = syntheticEntries(288 * 3, clock - 60_000);
+      setup(undefined, { historyDays: 3 });
+      sync.reload();
+      await sync.pollNow();
+      for (let i = 0; i < 5; i++) await sync.importNow();
+      const before = sgvRequests().length;
+      const history = await sync.getHistory(clock - 2.5 * DAY, clock - 1.5 * DAY);
+      expect(history.readings.length).toBeGreaterThanOrEqual(287);
+      expect(history.readings[1]?.deltaMgDl).toBeDefined();
+      expect(sgvRequests()).toHaveLength(before);
+    });
+
+    it('catches up after downtime by paging back, keeping the stored period whole', async () => {
+      clock -= 4 * DAY; // readings from the future are rejected, so start in the past
+      mock.entries = syntheticEntries(20, clock - 60_000);
+      const { store, connectionId } = setup();
+      sync.reload();
+      await sync.pollNow();
+      const startedFrom = store.coverage(connectionId)!.fromMs;
+
+      // Four days later (1152 readings: more than one page of 1000).
+      const offline = 4 * 288;
+      clock += 4 * DAY;
+      mock.entries = [...syntheticEntries(offline, clock - 60_000), ...mock.entries];
+      const requestsBefore = sgvRequests().length;
+      await sync.pollNow();
+      expect(sync.getSyncStatus().lastError).toBeNull();
+      expect(sgvRequests().length - requestsBefore).toBe(2);
+      const cov = store.coverage(connectionId)!;
+      expect(cov.fromMs).toBe(startedFrom);
+      expect(cov.toMs).toBe(clock);
+      expect(store.values(connectionId, startedFrom, clock).t).toHaveLength(20 + offline);
+    });
+
+    it('shows the stored readings right after a restart, marked stale until a poll succeeds', async () => {
+      mock.entries = syntheticEntries(30, clock - 60_000);
+      const { repo, store } = setup();
+      sync.reload();
+      await sync.pollNow();
+      await sync.stop();
+
+      mock.mode = '500';
+      clock += 20 * 60_000;
+      sync = new SyncService({
+        repo,
+        store,
+        historyDays: 90,
+        client: { policy: new UpstreamPolicy(['127.0.0.1']), timeoutMs: 500, maxBytes: 1_000_000 },
+        pollIntervalMs: 30_000,
+        staleAfterMs: 15 * 60_000,
+        logger: pino({ level: 'silent' }),
+        now: () => clock,
+        random: () => 0.5,
+      });
+      sync.reload();
+      const snap = sync.getSnapshot();
+      expect(snap.history).toHaveLength(30);
+      expect(snap.stale).toBe(true);
+      expect(snap.connectionStatus).toBe('disconnected');
+    });
+
+    it('removes stored readings when the connection points to another Nightscout', async () => {
+      mock.entries = syntheticEntries(10, clock - 60_000);
+      const { repo, store, connectionId } = setup();
+      sync.reload();
+      await sync.pollNow();
+      expect(store.dayCount(connectionId)).toBeGreaterThan(0);
+      repo.update(connectionId, { baseUrl: `${mock.url}/other/` });
+      sync.reload();
+      expect(store.dayCount(connectionId)).toBe(0);
+      expect(sync.getSnapshot().history).toHaveLength(0);
+    });
+
+    it('keeps the live data connected when an import step fails, and retries later', async () => {
+      mock.entries = syntheticEntries(10, clock - 60_000);
+      const { store, connectionId } = setup(undefined, { historyDays: 10 });
+      sync.reload();
+      await sync.pollNow();
+      const from = store.coverage(connectionId)!.fromMs;
+      mock.mode = '500';
+      await sync.importNow();
+      expect(sync.getSyncStatus()).toMatchObject({ state: 'connected', lastError: null });
+      expect(store.coverage(connectionId)!.fromMs).toBe(from);
+      expect(sync.getSeries(clock - DAY, clock).importing).toBe(false); // waiting to retry
+      clock += 5 * 60_000 + 1;
+      mock.mode = 'ok';
+      expect(sync.getSeries(clock - DAY, clock).importing).toBe(true);
+      await sync.importNow();
+      expect(store.coverage(connectionId)!.fromMs).toBeLessThan(from);
+    });
   });
 });

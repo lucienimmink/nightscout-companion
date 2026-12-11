@@ -13,6 +13,9 @@ site. You don't need to change Nightscout.
   SQLite, and the credentials are encrypted.
 - **Read-only treatments** (carbs and insulin) as markers in the charts, and **Time in Range**
   statistics with the formulas spelled out.
+- **Insights over up to 90 days:** a daily pattern (median and percentile bands by time of
+  day) and GMI, the estimated HbA1c. The server keeps its own encrypted copy of the readings, so
+  long periods don't depend on Nightscout answering.
 - **Installable (PWA).** When the server can't be reached, the last data saved on the device is
   shown, always labelled with its age.
 - **One Docker image** that serves both the API and the frontend.
@@ -20,11 +23,13 @@ site. You don't need to change Nightscout.
 ![Dashboard with current glucose, time in range and the last 24 hours](docs/screenshots/dashboard-light.png)
 
 <details>
-<summary>More screenshots: dark style, history, mobile</summary>
+<summary>More screenshots: dark style, history, insights, mobile</summary>
 
 ![Dashboard in the dark style](docs/screenshots/dashboard-dark.png)
 
 ![History of one day with time in range and statistics](docs/screenshots/history.png)
+
+![30 days of history: the daily pattern, time in range, statistics and GMI](docs/screenshots/insights.png)
 
 <img src="docs/screenshots/mobile.png" alt="Dashboard on a phone, with the view switcher at the bottom" width="390" />
 
@@ -139,6 +144,7 @@ variant reads the value from a file, for use with Docker secrets.
 | `NSC_LOGIN_RATE_LIMIT`                                                      | `10`             | Login and setup attempts per minute per client IP.                                                                                                                 |
 | `NSC_POLL_INTERVAL_SECONDS`                                                 | `30`             | Nightscout poll interval (10–300). Backs off on errors.                                                                                                            |
 | `NSC_STALE_AFTER_MINUTES`                                                   | `15`             | When the latest reading is older than this, it is shown as "no recent data" (5–60).                                                                                |
+| `NSC_HISTORY_DAYS`                                                          | `90`             | Days of readings to import from Nightscout and keep, encrypted, in the database (1–3650). See [stored readings](#stored-readings).                                 |
 | `NSC_UPSTREAM_TIMEOUT_MS`                                                   | `10000`          | Timeout per Nightscout request.                                                                                                                                    |
 | `NSC_UPSTREAM_MAX_BYTES`                                                    | `16777216`       | Maximum Nightscout response size.                                                                                                                                  |
 | `NSC_PORT` / `NSC_HOST`                                                     | `8080`/`0.0.0.0` | Listen address.                                                                                                                                                    |
@@ -239,7 +245,7 @@ services:
   container refuses to start until you restore it, instead of silently losing the stored
   credentials.
 - Anyone with a copy of this folder (or a backup of it) can decrypt the stored Nightscout
-  credentials. Treat backups of it like the credentials themselves.
+  credentials and glucose readings. Treat backups of it like the credentials themselves.
 
 ## Accounts, passkeys and password reset
 
@@ -331,15 +337,35 @@ encryption key.
 startup, and the volume and settings are kept. Nightscout itself is not touched.
 
 **Lost the encryption key?** Users and settings stay readable, but stored Nightscout credentials
-can't be decrypted. Re-enter them in _Settings → Edit_.
+can't be decrypted. Re-enter them in _Settings → Edit_. The stored readings are removed at the
+next start and imported from Nightscout again.
+
+## Stored readings
+
+The server copies every reading it fetches from Nightscout into the database, and in the
+background imports older history until `NSC_HISTORY_DAYS` (default 90) are stored: a few days per
+request, every two seconds, between the normal polls. 90 days take about a minute and a half.
+After a restart the dashboard shows the stored readings straight away (marked as not recent
+until Nightscout answers), and after downtime the server fetches everything it missed.
+
+- History and insights are read from this copy wherever it is complete; a 1–14 day period that
+  it doesn't cover yet is fetched from Nightscout as before. The 30 and 90 day periods use only
+  the copy, and say from which date it starts while the import is still running; the page then reloads itself every 3 seconds until it is done.
+- Readings older than `NSC_HISTORY_DAYS` are removed, once an hour.
+- Deleting a connection deletes its readings. Changing its Nightscout URL removes them too, and
+  imports again from the new site.
+- A reading deleted or changed in Nightscout after it was copied stays as it was in the copy.
+- Size: about 7 KB per day of 5-minute readings (33 KB with 1-minute readings), so 90 days take
+  about 0.6 MB (3 MB).
 
 ## Encryption key and rotation
 
 1. Generate a new key.
 2. Set the new key as `NSC_ENCRYPTION_KEY(_FILE)` and the old one as
    `NSC_ENCRYPTION_KEY_PREVIOUS(_FILE)`.
-3. Restart. All secrets are re-encrypted with the new key at startup; the log says
-   `re-encrypted secrets with the current encryption key`.
+3. Restart. All secrets and stored readings are re-encrypted with the new key at startup; the
+   log says `re-encrypted secrets with the current encryption key` (and the same for stored
+   readings).
 4. Remove `NSC_ENCRYPTION_KEY_PREVIOUS` and restart again. Update your backups.
 
 ## Logging
@@ -388,6 +414,9 @@ the last successful sync, and the last error.
   current one and ends all other sessions.
 - Nightscout credentials: AES-256-GCM. The key is outside the database, and the row id is bound
   in as AAD.
+- Stored readings: compressed and encrypted per connection and day with the same key
+  (AES-256-GCM, with the connection and day as AAD). The database shows which days hold data,
+  not the readings themselves.
 - SSRF: scheme and host policy, a connect-time IP check (which covers DNS rebinding), no
   redirects, timeouts, and a response size cap.
 - Strict CSP (`default-src 'self'`, no inline scripts or styles), no third-party requests, no

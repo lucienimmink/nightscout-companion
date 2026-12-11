@@ -12,6 +12,7 @@ import { UpstreamPolicy, UrlPolicyError } from './nightscout/ssrf.ts';
 import { openDatabase, type Db } from './persistence/db.ts';
 import { PreferenceRepository } from './preferences/repository.ts';
 import { SecretStore } from './persistence/secrets.ts';
+import { ReadingStore } from './history/store.ts';
 import { SyncService } from './sync/service.ts';
 import { SSE_EVENTS } from '@nsc/contracts';
 
@@ -26,6 +27,7 @@ export interface Services {
   challenges: ChallengeStore;
   setupGuard: SetupTokenGuard;
   secrets: SecretStore;
+  readings: ReadingStore;
   connections: ConnectionRepository;
   policy: UpstreamPolicy;
   clientOptions: ClientOptions;
@@ -41,6 +43,18 @@ export function createServices(config: AppConfig, logger: FastifyBaseLogger): Se
   const rotated = secrets.rotate();
   if (rotated > 0)
     logger.info({ count: rotated }, 're-encrypted secrets with the current encryption key');
+  const readings = new ReadingStore(db, config.encryptionKeys);
+  const { reencrypted, cleared } = readings.rotate();
+  if (reencrypted > 0)
+    logger.info(
+      { days: reencrypted },
+      're-encrypted stored readings with the current encryption key',
+    );
+  if (cleared > 0)
+    logger.warn(
+      { connections: cleared },
+      'stored readings used an unknown encryption key; they are removed and imported again',
+    );
 
   const users = new UserRepository(db);
   const sessions = new SessionStore(db, config.sessionTtlMs);
@@ -53,6 +67,8 @@ export function createServices(config: AppConfig, logger: FastifyBaseLogger): Se
   };
   const sync = new SyncService({
     repo: connections,
+    store: readings,
+    historyDays: config.historyDays,
     client: clientOptions,
     pollIntervalMs: config.pollIntervalMs,
     staleAfterMs: config.staleAfterMs,
@@ -101,6 +117,7 @@ export function createServices(config: AppConfig, logger: FastifyBaseLogger): Se
     challenges: new ChallengeStore(),
     setupGuard: new SetupTokenGuard(config.setupToken),
     secrets,
+    readings,
     connections,
     policy,
     clientOptions,

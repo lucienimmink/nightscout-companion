@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { TREND_DIRECTIONS } from './constants.ts';
+import { SERIES_MAX_DAYS, TREND_DIRECTIONS } from './constants.ts';
 
 export { TREND_DIRECTIONS };
 export const TrendDirectionSchema = z.enum(TREND_DIRECTIONS);
@@ -102,6 +102,42 @@ export const HistoryResponseSchema = z.object({
   treatmentsError: z.string().nullable(),
 });
 export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;
+
+/** Long periods for insights (statistics, GMI, daily pattern): values only, from storage. */
+export const SeriesQuerySchema = z
+  .object({
+    from: z.iso.datetime({ offset: true }),
+    to: z.iso.datetime({ offset: true }),
+  })
+  .refine((q) => Date.parse(q.from) < Date.parse(q.to), {
+    message: '`from` must be before `to`',
+  })
+  // 90 local days plus slack for daylight saving changes.
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= SERIES_MAX_DAYS * 24 * 3600 * 1000, {
+    message: `Range may not exceed ${SERIES_MAX_DAYS} days`,
+  });
+export type SeriesQuery = z.infer<typeof SeriesQuerySchema>;
+
+export const SeriesResponseSchema = z
+  .object({
+    from: z.iso.datetime(),
+    to: z.iso.datetime(),
+    /** Reading times in seconds since the epoch (UTC), ascending. */
+    times: z.array(z.number().int()),
+    /** mg/dL, one per entry in `times`. */
+    values: z.array(z.number().positive()),
+    /**
+     * Where the stored readings start; before it nothing is known yet (null: nothing stored).
+     * Gaps after it are real gaps in the Nightscout data.
+     */
+    storedFrom: z.iso.datetime().nullable(),
+    /** True while older history is still being imported from Nightscout. */
+    importing: z.boolean(),
+  })
+  .refine((r) => r.times.length === r.values.length, {
+    message: '`times` and `values` must have the same length',
+  });
+export type SeriesResponse = z.infer<typeof SeriesResponseSchema>;
 
 export const GlucoseCurrentResponseSchema = z.object({
   current: GlucoseReadingSchema.nullable(),

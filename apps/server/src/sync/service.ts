@@ -5,11 +5,13 @@ import type {
   GlucoseReading,
   GlucoseSnapshot,
   HistoryResponse,
+  SeriesResponse,
   SyncStatus,
   Treatment,
 } from '@nsc/contracts';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ConnectionRepository } from '../connections/repository.ts';
+import type { ReadingStore } from '../history/store.ts';
 import { NightscoutClient, type ClientOptions } from '../nightscout/client.ts';
 import { withDeltas } from '../nightscout/normalize.ts';
 import { UpstreamError } from '../nightscout/http.ts';
@@ -19,6 +21,16 @@ const DAY_MS = 24 * 3600_000;
 const OVERLAP_MS = 15 * 60_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
 const HISTORY_MAX_COUNT = 10_000;
+/** Entries per request to Nightscout; older pages are fetched with an upper time bound. */
+const PAGE_SIZE = 1000;
+/** A catch-up after downtime may page through this many requests in one poll. */
+const LIVE_MAX_PAGES = 200;
+/** The history import fetches this much per step, with a pause between steps. */
+const IMPORT_CHUNK_MS = 2 * DAY_MS;
+const IMPORT_MAX_PAGES = 4;
+const IMPORT_DELAY_MS = 2000;
+const IMPORT_RETRY_MS = 5 * 60_000;
+const PRUNE_EVERY_MS = 3600_000;
 const HISTORY_CACHE_TTL_MS = 60_000;
 const HISTORY_CACHE_SIZE = 20;
 /** Treatments can be edited or deleted upstream, so the 24 h window is re-read, not appended. */
@@ -27,6 +39,9 @@ const TREATMENTS_MAX_COUNT = 1000;
 
 export interface SyncServiceOptions {
   repo: ConnectionRepository;
+  store: ReadingStore;
+  /** Days of readings to import and keep in the database. */
+  historyDays: number;
   client: ClientOptions;
   pollIntervalMs: number;
   staleAfterMs: number;
@@ -46,10 +61,15 @@ export interface SyncEvents {
  * One poll loop for the single active connection. Browsers never trigger upstream polls;
  * they receive the results via SSE. On errors it backs off exponentially with jitter and
  * keeps the last known data, marked stale, without ever inventing values.
+ *
+ * Every reading it fetches is also stored, encrypted, in the database (ReadingStore). Between
+ * live polls the same loop imports older history from Nightscout, a few days per step, until
+ * `historyDays` are stored. History requests are answered from the database wherever the
+ * stored readings are complete.
  */
 export class SyncService extends EventEmitter<SyncEvents> {
   private readonly cache = new ReadingCache(DAY_MS + OVERLAP_MS, 5000);
-  private connection: { id: string; name: string } | null = null;
+  private connection: { id: string; name: string; baseUrl: string } | null = null;
   private client: NightscoutClient | null = null;
   private generation = 0;
   private timer: NodeJS.Timeout | undefined;
@@ -69,8 +89,14 @@ export class SyncService extends EventEmitter<SyncEvents> {
   private treatmentsFetchedAt: number | null = null;
   private treatmentsError: { code: string; message: string } | null = null;
   private treatmentsKey = '';
+  private lastLiveAt: number | null = null;
+  private forceLive = false;
+  private importRetryAt = 0;
+  private importErrorCode: string | null = null;
+  private lastPruneAt = 0;
   private readonly now: () => number;
   private readonly random: () => number;
+  private readonly retentionMs: number;
 
   private readonly opts: SyncServiceOptions;
 
@@ -79,6 +105,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.opts = opts;
     this.now = opts.now ?? Date.now;
     this.random = opts.random ?? Math.random;
+    this.retentionMs = opts.historyDays * DAY_MS;
   }
 
   private initialStatus() {
@@ -104,6 +131,11 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.treatmentsKey = '';
     this.connection = null;
     this.client = null;
+    this.lastLiveAt = null;
+    this.forceLive = false;
+    this.importRetryAt = 0;
+    this.importErrorCode = null;
+    this.lastPruneAt = 0;
 
     const active = this.opts.repo.getActive();
     if (active) {
@@ -116,15 +148,16 @@ export class SyncService extends EventEmitter<SyncEvents> {
           },
           this.opts.client,
         );
-        this.connection = { id: active.id, name: active.name };
+        this.connection = { id: active.id, name: active.name, baseUrl: active.baseUrl };
       } catch (err) {
-        this.connection = { id: active.id, name: active.name };
+        this.connection = { id: active.id, name: active.name, baseUrl: active.baseUrl };
         this.status.lastError = { code: 'blocked', message: (err as Error).message };
         this.opts.logger.warn(
           { connectionId: active.id },
           'active connection is not allowed by upstream policy',
         );
       }
+      this.loadStored(this.connection);
     }
     this.emitStatus(true);
     this.emit('resync', reason);
@@ -155,58 +188,230 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.timer.unref?.();
   }
 
-  /** Exposed for tests: runs one poll immediately. */
+  /** Exposed for tests: runs one live poll immediately. */
   async pollNow(): Promise<void> {
     clearTimeout(this.timer);
+    this.forceLive = true;
     await this.poll(this.generation);
   }
 
+  /** Exposed for tests: runs one history import step immediately. */
+  async importNow(): Promise<void> {
+    clearTimeout(this.timer);
+    const client = this.client;
+    if (client && this.connection) {
+      await this.importStep(
+        client,
+        this.connection.id,
+        this.generation,
+        new AbortController().signal,
+      );
+    }
+  }
+
+  /**
+   * Fills the in-memory 24 h with what is stored, so the dashboard has the last known data
+   * right after a restart (marked stale until a poll succeeds). A changed URL means another
+   * Nightscout, so its stored readings are dropped.
+   */
+  private loadStored(conn: { id: string; baseUrl: string }): void {
+    const { store, logger } = this.opts;
+    try {
+      const cov = store.coverage(conn.id);
+      if (cov && cov.sourceUrl !== conn.baseUrl) {
+        store.clear(conn.id);
+        logger.info({ connectionId: conn.id }, 'nightscout url changed, stored readings removed');
+        return;
+      }
+      const now = this.now();
+      this.cache.merge(store.range(conn.id, now - DAY_MS - OVERLAP_MS, now + 5 * 60_000), now);
+    } catch (err) {
+      store.clear(conn.id);
+      logger.error({ err, connectionId: conn.id }, 'stored readings unreadable, importing again');
+    }
+  }
+
+  /** One tick: a live poll when due, otherwise one step of the history import. */
   private async poll(gen: number): Promise<void> {
     const client = this.client;
-    if (!client) return;
+    const conn = this.connection;
+    if (!client || !conn) return;
     const controller = new AbortController();
     this.inflight = controller;
-    const now = this.now();
-    this.status.lastAttemptAt = now;
-    const latest = this.cache.latest;
-    const fromMs = latest ? Date.parse(latest.timestamp) - OVERLAP_MS : now - DAY_MS - OVERLAP_MS;
     try {
-      const { readings, truncated } = await client.fetchEntries(
-        { count: latest ? 200 : 3000, fromMs },
-        controller.signal,
-      );
-      if (gen !== this.generation) return;
-      if (this.cache.coverageStartMs === null) {
-        this.cache.coverageStartMs = truncated
-          ? Date.parse(readings[0]?.timestamp ?? '') || now
-          : fromMs;
+      const now = this.now();
+      const liveDue =
+        this.forceLive ||
+        this.lastLiveAt === null ||
+        this.status.consecutiveFailures > 0 ||
+        now - this.lastLiveAt >= this.opts.pollIntervalMs - 1000;
+      this.forceLive = false;
+      if (liveDue) {
+        try {
+          await this.pollLive(client, conn, gen, controller.signal);
+        } catch (err) {
+          if (gen === this.generation) this.handleFailure(err);
+          return;
+        }
+        if (gen !== this.generation) return;
+        await this.refreshTreatments(client, gen, controller.signal);
+      } else {
+        await this.importStep(client, conn.id, gen, controller.signal);
       }
-      const added = this.cache.merge(readings, this.now());
-      const recoveredAfter = this.status.consecutiveFailures;
-      this.status = {
-        ...this.status,
-        state: 'connected',
-        lastSuccessAt: this.now(),
-        consecutiveFailures: 0,
-        lastError: null,
-      };
-      if (recoveredAfter > 0) {
-        this.opts.logger.info({ failures: recoveredAfter }, 'nightscout reachable again');
-      }
-      this.opts.logger.debug({ received: readings.length, added: added.length }, 'nightscout poll');
-      if (added.length > 0) {
-        this.historyCache.clear();
-        this.emit('glucose', added);
-      }
-      await this.refreshTreatments(client, gen, controller.signal);
       if (gen !== this.generation) return;
-      this.schedule(this.opts.pollIntervalMs);
-      this.emitStatus(false);
-    } catch (err) {
-      if (gen !== this.generation) return;
-      this.handleFailure(err);
+      const untilLive = Math.max(0, (this.lastLiveAt ?? 0) + this.opts.pollIntervalMs - this.now());
+      this.schedule(this.importPending(conn.id) ? Math.min(untilLive, IMPORT_DELAY_MS) : untilLive);
+      if (liveDue) this.emitStatus(false);
     } finally {
       if (this.inflight === controller) this.inflight = undefined;
+    }
+  }
+
+  /**
+   * Fetches everything since the stored readings end (or the last 24 h), stores it and
+   * updates the in-memory 24 h. After downtime this pages back until the gap is closed.
+   */
+  private async pollLive(
+    client: NightscoutClient,
+    conn: { id: string; baseUrl: string },
+    gen: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const { store, logger } = this.opts;
+    const now = this.now();
+    this.status.lastAttemptAt = now;
+    const cov = store.coverage(conn.id);
+    const continues = cov !== null && cov.toMs >= now - this.retentionMs;
+    const fromMs = continues ? cov.toMs - OVERLAP_MS : now - DAY_MS - OVERLAP_MS;
+    const { readings, completeFromMs } = await this.fetchRange(
+      client,
+      fromMs,
+      undefined,
+      signal,
+      LIVE_MAX_PAGES,
+    );
+    if (gen !== this.generation) return;
+
+    store.merge(conn.id, readings);
+    // Contiguous with what was stored: extend it. Otherwise a new period starts here and the
+    // import fills in the rest.
+    const joined = continues && completeFromMs <= cov.toMs;
+    store.setCoverage(conn.id, {
+      sourceUrl: conn.baseUrl,
+      fromMs: joined ? cov.fromMs : completeFromMs,
+      toMs: now,
+    });
+    if (now - this.lastPruneAt >= PRUNE_EVERY_MS) {
+      this.lastPruneAt = now;
+      const removed = store.prune(conn.id, now - this.retentionMs);
+      if (removed > 0) logger.debug({ days: removed }, 'removed stored readings past retention');
+    }
+
+    const added = this.cache.merge(readings, this.now());
+    const recoveredAfter = this.status.consecutiveFailures;
+    this.lastLiveAt = this.now();
+    this.status = {
+      ...this.status,
+      state: 'connected',
+      lastSuccessAt: this.now(),
+      consecutiveFailures: 0,
+      lastError: null,
+    };
+    if (recoveredAfter > 0) {
+      logger.info({ failures: recoveredAfter }, 'nightscout reachable again');
+    }
+    logger.debug({ received: readings.length, added: added.length }, 'nightscout poll');
+    if (added.length > 0) {
+      this.historyCache.clear();
+      this.emit('glucose', added);
+    }
+  }
+
+  /**
+   * All entries in [fromMs, toMs]. Nightscout returns the newest `count` entries of a range,
+   * so a full page means older ones were cut off: the next request ends just before the
+   * oldest one received. `completeFromMs` is the start of what was fetched completely.
+   */
+  private async fetchRange(
+    client: NightscoutClient,
+    fromMs: number,
+    toMs: number | undefined,
+    signal: AbortSignal,
+    maxPages: number,
+  ): Promise<{ readings: GlucoseReading[]; completeFromMs: number }> {
+    const all: GlucoseReading[] = [];
+    let upper = toMs;
+    for (let page = 0; page < maxPages; page++) {
+      const { readings, truncated } = await client.fetchEntries(
+        { count: PAGE_SIZE, fromMs, ...(upper === undefined ? {} : { toMs: upper }) },
+        signal,
+      );
+      all.push(...readings);
+      if (!truncated) return { readings: all, completeFromMs: fromMs };
+      const oldest = readings[0];
+      if (!oldest) break;
+      upper = Date.parse(oldest.timestamp) - 1;
+      if (upper < fromMs) return { readings: all, completeFromMs: fromMs };
+    }
+    const oldestMs = all.reduce((min, r) => Math.min(min, Date.parse(r.timestamp)), Infinity);
+    return { readings: all, completeFromMs: Number.isFinite(oldestMs) ? oldestMs : this.now() };
+  }
+
+  private importPending(connectionId: string): boolean {
+    if (this.now() < this.importRetryAt) return false;
+    const cov = this.opts.store.coverage(connectionId);
+    return cov !== null && cov.fromMs > this.now() - this.retentionMs;
+  }
+
+  /**
+   * One step of the history import: the days just before the stored period. Best effort: a
+   * failure never affects the live data; it is retried after a few minutes.
+   */
+  private async importStep(
+    client: NightscoutClient,
+    connectionId: string,
+    gen: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const { store, logger } = this.opts;
+    const cov = store.coverage(connectionId);
+    const target = this.now() - this.retentionMs;
+    if (!cov || cov.fromMs <= target) return;
+    const chunkFrom = Math.max(target, cov.fromMs - IMPORT_CHUNK_MS);
+    try {
+      const { readings, completeFromMs } = await this.fetchRange(
+        client,
+        chunkFrom,
+        cov.fromMs,
+        signal,
+        IMPORT_MAX_PAGES,
+      );
+      if (gen !== this.generation) return;
+      store.merge(connectionId, readings);
+      const latest = store.coverage(connectionId) ?? cov;
+      store.setCoverage(connectionId, {
+        ...latest,
+        fromMs: Math.min(latest.fromMs, completeFromMs),
+      });
+      this.importErrorCode = null;
+      if (completeFromMs <= target) {
+        logger.info({ days: this.opts.historyDays }, 'history import complete');
+      } else {
+        logger.debug({ received: readings.length }, 'history import step');
+      }
+    } catch (err) {
+      if (gen !== this.generation) return;
+      this.importRetryAt = this.now() + IMPORT_RETRY_MS;
+      const e = err instanceof UpstreamError ? err : undefined;
+      const code = e?.kind ?? 'internal';
+      if (!e) logger.error({ err }, 'unexpected history import error');
+      else {
+        logger[this.importErrorCode === code ? 'debug' : 'warn'](
+          { kind: e.kind, status: e.status },
+          'history import failed, retrying later',
+        );
+      }
+      this.importErrorCode = code;
     }
   }
 
@@ -380,16 +585,21 @@ export class SyncService extends EventEmitter<SyncEvents> {
     return this.client !== null;
   }
 
-  /** History for an arbitrary range: from the cache when it covers the range, else upstream. */
+  /**
+   * History for an arbitrary range: from the database when the stored readings cover it,
+   * else from Nightscout (while the import has not reached that far back yet).
+   */
   async getHistory(fromMs: number, toMs: number): Promise<HistoryResponse> {
     const range = { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() };
-    const coverage = this.cache.coverageStartMs;
-    if (coverage !== null && fromMs >= coverage && this.status.lastSuccessAt !== null) {
+    const conn = this.connection;
+    const cov = conn ? this.opts.store.coverage(conn.id) : null;
+    if (conn && cov && fromMs >= cov.fromMs) {
       const client = this.client;
       const t = client
         ? await this.historyTreatments(client, fromMs, toMs)
         : { treatments: [], treatmentsError: null };
-      return { ...range, readings: this.cache.range(fromMs, toMs), truncated: false, ...t };
+      const readings = this.opts.store.range(conn.id, fromMs, toMs);
+      return { ...range, readings, truncated: false, ...t };
     }
     const client = this.client;
     if (!client)
@@ -409,5 +619,25 @@ export class SyncService extends EventEmitter<SyncEvents> {
       this.historyCache.delete(this.historyCache.keys().next().value!);
     }
     return value;
+  }
+
+  /**
+   * Values only, for long periods (insights): straight from the database, never from
+   * Nightscout. `storedFrom` says where the stored readings start, so a period before it is
+   * reported as not available instead of looking like missing data.
+   */
+  getSeries(fromMs: number, toMs: number): SeriesResponse {
+    const conn = this.connection;
+    const cov = conn ? this.opts.store.coverage(conn.id) : null;
+    const { t, v } = conn ? this.opts.store.values(conn.id, fromMs, toMs) : { t: [], v: [] };
+    return {
+      from: new Date(fromMs).toISOString(),
+      to: new Date(toMs).toISOString(),
+      times: t.map((ms) => Math.round(ms / 1000)),
+      values: v,
+      storedFrom: cov ? new Date(cov.fromMs).toISOString() : null,
+      importing:
+        conn !== null && this.client !== null && (cov === null || this.importPending(conn.id)),
+    };
   }
 }

@@ -1,14 +1,71 @@
 import { LitElement, css, html, nothing } from 'lit';
-import type { HistoryResponse } from '@nsc/contracts/client';
+import type {
+  GlucoseReading,
+  HistoryResponse,
+  SeriesResponse,
+  Treatment,
+} from '@nsc/contracts/client';
 import { api, ApiError } from '../services/api.ts';
 import { PreferencesController } from '../state/controllers.ts';
 import { shared } from '../styles/shared.ts';
 import '../components/glucose-chart.ts';
 import '../components/glucose-stats.ts';
+import '../components/glucose-pattern.ts';
 import { LOCALES } from '../lib/locale.ts';
+import { GMI_MIN_DAYS } from '../lib/stats.ts';
 
-const SPANS = [1, 3, 7, 14] as const;
+const SPANS = [1, 3, 7, 14, 30, 90] as const;
 type Span = (typeof SPANS)[number];
+/** Up to this many days the readings are charted one by one (with treatments). */
+const MAX_CHART_DAYS = 3;
+/**
+ * Up to this many days the period comes from /glucose/history (Nightscout when not stored yet);
+ * longer periods only from the stored readings (/glucose/series).
+ */
+const MAX_HISTORY_DAYS = 14;
+/** From this many days on, the daily pattern is shown. */
+const MIN_PATTERN_DAYS = 7;
+/** While older history is being imported, the period is reloaded this often. */
+const IMPORT_REFRESH_MS = 3000;
+
+/** What the page shows, from either endpoint. */
+interface PeriodData {
+  readings: GlucoseReading[];
+  treatments: Treatment[];
+  treatmentsError: string | null;
+  truncated: boolean;
+  /** Long periods only: where the stored history starts, and whether it is still importing. */
+  storedFrom: number | null;
+  importing: boolean;
+}
+
+function fromHistory(h: HistoryResponse): PeriodData {
+  return {
+    readings: h.readings,
+    treatments: h.treatments,
+    treatmentsError: h.treatmentsError,
+    truncated: h.truncated,
+    storedFrom: null,
+    importing: false,
+  };
+}
+
+function fromSeries(s: SeriesResponse): PeriodData {
+  return {
+    readings: s.times.map((t, i) => ({
+      id: String(t),
+      timestamp: new Date(t * 1000).toISOString(),
+      valueMgDl: s.values[i]!,
+    })),
+    treatments: [],
+    treatmentsError: null,
+    truncated: false,
+    storedFrom: s.storedFrom === null ? null : Date.parse(s.storedFrom),
+    importing: s.importing,
+  };
+}
+
+const DATE_FORMAT = new Intl.DateTimeFormat(LOCALES, { dateStyle: 'medium' });
 
 /**
  * The user's preferred locale (see LOCALES): a medium date with the weekday, e.g. "Fri, Dec 4,
@@ -46,8 +103,9 @@ export class HistoryView extends LitElement {
   declare span: Span;
   declare loading: boolean;
   declare error: string | null;
-  declare data: HistoryResponse | null;
+  declare data: PeriodData | null;
   private requestId = 0;
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   static override styles = [
     shared,
@@ -82,6 +140,29 @@ export class HistoryView extends LitElement {
         .controls .row-title {
           flex-basis: 100%;
         }
+        /* Six periods do not fit in one row on a phone: two rows of three. */
+        .controls .linked.spans {
+          flex: 1 1 100%;
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 1px;
+        }
+        .linked.spans > button {
+          margin: 0;
+          border-radius: 0;
+        }
+        .linked.spans > button:nth-child(1) {
+          border-top-left-radius: var(--radius-button);
+        }
+        .linked.spans > button:nth-child(3) {
+          border-top-right-radius: var(--radius-button);
+        }
+        .linked.spans > button:nth-child(4) {
+          border-bottom-left-radius: var(--radius-button);
+        }
+        .linked.spans > button:nth-child(6) {
+          border-bottom-right-radius: var(--radius-button);
+        }
       }
     `,
   ];
@@ -108,7 +189,18 @@ export class HistoryView extends LitElement {
     return { from, to: to > now ? now : to };
   }
 
-  private async load() {
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this.refreshTimer);
+    this.requestId++;
+  }
+
+  /**
+   * Loads the selected period. `quiet` is the automatic reload while history is imported: no
+   * spinner, and a failed attempt keeps what is shown and simply tries again.
+   */
+  private async load(quiet = false) {
+    clearTimeout(this.refreshTimer);
     const id = ++this.requestId;
     const { from, to } = this.range();
     if (from >= to) {
@@ -116,18 +208,28 @@ export class HistoryView extends LitElement {
       this.error = 'This period is in the future.';
       return;
     }
-    this.loading = true;
-    this.error = null;
+    if (!quiet) {
+      this.loading = true;
+      this.error = null;
+    }
     try {
-      const data = await api.history(from, to);
+      const data =
+        this.span <= MAX_HISTORY_DAYS
+          ? fromHistory(await api.history(from, to))
+          : fromSeries(await api.series(from, to));
       if (id === this.requestId) this.data = data;
     } catch (err) {
-      if (id === this.requestId) {
+      if (id === this.requestId && !quiet) {
         this.data = null;
         this.error = err instanceof ApiError ? err.message : 'Could not load history';
       }
     } finally {
-      if (id === this.requestId) this.loading = false;
+      if (id === this.requestId) {
+        if (!quiet) this.loading = false;
+        if (this.data?.importing && this.isConnected) {
+          this.refreshTimer = setTimeout(() => void this.load(true), IMPORT_REFRESH_MS);
+        }
+      }
     }
   }
 
@@ -139,8 +241,95 @@ export class HistoryView extends LitElement {
     void this.load();
   }
 
-  override render() {
+  private renderData(data: PeriodData, from: Date, to: Date) {
     const p = this.prefs.value;
+    const charted = this.span <= MAX_CHART_DAYS;
+    const storedOnly = this.span > MAX_HISTORY_DAYS;
+    const missingStart = data.storedFrom === null || data.storedFrom > from.getTime();
+    return html`
+      ${
+        data.truncated
+          ? html`<div class="banner warning" role="status">
+              <span class="icon" aria-hidden="true">!</span>Too many readings: only part of this
+              period is shown. Choose a shorter period.
+            </div>`
+          : nothing
+      }
+      ${
+        storedOnly && missingStart
+          ? html`<div class="banner" role="status">
+              <span class="icon" aria-hidden="true">i</span>
+              <span
+                >${
+                  data.storedFrom === null
+                    ? 'No readings are stored yet.'
+                    : `Readings are stored from ${DATE_FORMAT.format(data.storedFrom)}; earlier days of this period are not included.`
+                }
+                ${
+                  data.importing
+                    ? 'Older readings are still being imported from Nightscout; this page updates by itself.'
+                    : nothing
+                }</span
+              >
+            </div>`
+          : nothing
+      }
+      ${
+        charted
+          ? html`<section class="card" aria-labelledby="hist-h" aria-busy=${this.loading}>
+              <h2 id="hist-h" class="visually-hidden">Readings</h2>
+              ${
+                p.showTreatments && data.treatmentsError
+                  ? html`<div class="banner" role="status">
+                      <span class="icon" aria-hidden="true">i</span>
+                      <span>Treatments are not shown: ${data.treatmentsError}.</span>
+                    </div>`
+                  : nothing
+              }
+              <glucose-chart
+                .readings=${data.readings}
+                .treatments=${p.showTreatments ? data.treatments : []}
+                .unit=${p.unit}
+                .thresholds=${p.thresholds}
+                .fromMs=${from.getTime()}
+                .toMs=${to.getTime()}
+                label="Glucose history"
+              ></glucose-chart>
+            </section>`
+          : nothing
+      }
+      ${
+        this.span >= MIN_PATTERN_DAYS
+          ? html`<section class="card" aria-labelledby="pattern-h" aria-busy=${this.loading}>
+              <h2 id="pattern-h" class="heading">Daily pattern</h2>
+              <p class="caption dim">
+                All days of the period laid over one another, by time of day.
+              </p>
+              <glucose-pattern
+                .readings=${data.readings}
+                .unit=${p.unit}
+                .thresholds=${p.thresholds}
+                .fromMs=${from.getTime()}
+                .toMs=${to.getTime()}
+              ></glucose-pattern>
+            </section>`
+          : nothing
+      }
+      <section class="card" aria-labelledby="stats-h" aria-busy=${this.loading}>
+        <h2 id="stats-h" class="heading">Time in range and statistics</h2>
+        <glucose-stats
+          .readings=${data.readings}
+          .unit=${p.unit}
+          .thresholds=${p.thresholds}
+          .fromMs=${from.getTime()}
+          .toMs=${to.getTime()}
+          ?showGmi=${this.span >= GMI_MIN_DAYS}
+        ></glucose-stats>
+      </section>
+    `;
+  }
+
+  override render() {
     const { from, to } = this.range();
     const today = toDateInput(new Date());
 
@@ -189,7 +378,7 @@ export class HistoryView extends LitElement {
         </li>
         <li>
           <span class="row-title" id="span-l">Period</span>
-          <div class="linked" role="group" aria-labelledby="span-l">
+          <div class="linked spans" role="group" aria-labelledby="span-l">
             ${SPANS.map(
               (s) =>
                 html`<button
@@ -213,48 +402,7 @@ export class HistoryView extends LitElement {
             </div>`
           : nothing
       }
-      ${
-        this.data
-          ? html`<section class="card" aria-labelledby="hist-h" aria-busy=${this.loading}>
-                <h2 id="hist-h" class="visually-hidden">Readings</h2>
-                ${
-                  this.data.truncated
-                    ? html`<div class="banner warning" role="status">
-                        <span class="icon" aria-hidden="true">!</span>Too many readings: only part
-                        of this period is shown. Choose a shorter period.
-                      </div>`
-                    : nothing
-                }
-                ${
-                  p.showTreatments && this.data.treatmentsError
-                    ? html`<div class="banner" role="status">
-                        <span class="icon" aria-hidden="true">i</span>
-                        <span>Treatments are not shown: ${this.data.treatmentsError}.</span>
-                      </div>`
-                    : nothing
-                }
-                <glucose-chart
-                  .readings=${this.data.readings}
-                  .treatments=${p.showTreatments ? this.data.treatments : []}
-                  .unit=${p.unit}
-                  .thresholds=${p.thresholds}
-                  .fromMs=${from.getTime()}
-                  .toMs=${to.getTime()}
-                  label="Glucose history"
-                ></glucose-chart>
-              </section>
-              <section class="card" aria-labelledby="stats-h" aria-busy=${this.loading}>
-                <h2 id="stats-h" class="heading">Time in range and statistics</h2>
-                <glucose-stats
-                  .readings=${this.data.readings}
-                  .unit=${p.unit}
-                  .thresholds=${p.thresholds}
-                  .fromMs=${from.getTime()}
-                  .toMs=${to.getTime()}
-                ></glucose-stats>
-              </section>`
-          : nothing
-      }
+      ${this.data ? this.renderData(this.data, from, to) : nothing}
     `;
   }
 }

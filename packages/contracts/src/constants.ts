@@ -48,3 +48,6 @@ export const TREND_ARROWS = {
 
 /** Prefix of device tokens, so a leaked one is recognisable (e.g. by secret scanners). */
 export const DEVICE_TOKEN_PREFIX = 'nscd_';
+
+/** Longest period one /glucose/series request may cover: 90 local days plus DST slack. */
+export const SERIES_MAX_DAYS = 92;

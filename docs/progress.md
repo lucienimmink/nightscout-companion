@@ -7,7 +7,9 @@ followed by the follow-ups listed below.
 
 The MVP (WP1–WP7) is done, and so are these follow-ups: password change and reset, treatments,
 statistics, the PWA with an offline copy, widgets (device tokens, pop-out window, Cinnamon
-desklet), passkeys, display preferences saved to the account, and user management. All tests, lint, typecheck and `pnpm audit` pass. The main open items are
+desklet), passkeys, display preferences saved to the account, user management, quieter
+logging, and insights over up to 90 days (GMI and a daily pattern) from an encrypted copy of the
+readings on the server. All tests, lint, typecheck and `pnpm audit` pass. The main open items are
 in [Known limitations and open risks](#known-limitations-and-open-risks); options for later
 versions are in [Options for future versions](#options-for-future-versions).
 
@@ -188,6 +190,26 @@ See [widgets.md](widgets.md).
   recovery. `debug` adds a line per request and every poll and retry; `trace` everything. See
   the README, section Logging.
 
+### Insights and stored history ✅
+
+- **Stored readings:** the server keeps an encrypted copy of the readings in SQLite (one row per
+  connection and day, deflated and sealed with AES-256-GCM, same keys as the secrets). Each poll
+  stores what it fetched; between polls a background import fetches older history, 2 days every
+  2 seconds, until `NSC_HISTORY_DAYS` (default 90) are stored. After downtime a poll pages back
+  until the gap is closed. After a restart the dashboard shows the stored readings at once,
+  marked as not recent. Older days are pruned hourly; deleting a connection or changing its URL
+  removes its copy. Key rotation re-encrypts it; with a lost key it is imported again.
+- **History** is served from the copy where it is complete, so ranges no longer depend on
+  Nightscout answering. New periods of 30 and 90 days use `GET /api/v1/glucose/series` (values
+  only, never from Nightscout), with a note from which date the copy starts while it imports; the page reloads itself every 3 seconds until the import is done.
+- **Daily pattern** (AGP-style) for periods of 7 days or more: median, middle 50 % and middle
+  90 % per half hour of the day, over the target range; keyboard and pointer exploration, a
+  tooltip and a table view.
+- **GMI** (estimated HbA1c, in % and mmol/mol) for periods of 14 days or more with at least
+  70 % coverage, with the formula under "How is this calculated?".
+- Periods of 7 days or more show the pattern and statistics instead of a chart of every
+  reading; 1 and 3 days keep that chart. On phones the six period buttons wrap into two rows.
+
 ### Polish ✅
 
 - Dates, times and numbers follow the browser's language list (`navigator.languages`), not the
@@ -201,15 +223,15 @@ See [widgets.md](widgets.md).
 
 ## Test results
 
-Run on 2026-12-11 on `901bbba` plus the server-side preferences, user management and logging
-changes (not yet committed).
+Run on 2026-12-11 on `a483c4f` plus the insights and stored history changes (not yet
+committed).
 
 | Suite                                       | Result                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/contracts` (unit conversion)      | 4 / 4 passed                                                             |
-| `apps/server` (unit + integration)          | 154 / 154 passed                                                         |
-| `apps/web` (unit)                           | 24 / 24 passed                                                           |
-| Playwright E2E (Chromium, production build) | 22 / 22 passed                                                           |
+| `apps/server` (unit + integration)          | 169 / 169 passed                                                         |
+| `apps/web` (unit)                           | 28 / 28 passed                                                           |
+| Playwright E2E (Chromium, production build) | 23 / 23 passed                                                           |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | clean                                                                    |
 | `pnpm audit --prod`                         | no known vulnerabilities                                                 |
 | Docker image                                | builds; healthy; settings survive container replacement; stops in ~0.5 s |
@@ -228,7 +250,11 @@ The E2E suite runs against the real server build and a mock Nightscout. It cover
 - treatments in the chart and table, and the preference to hide them
 - history, including the statistics card and its explanation
 - upstream failure and automatic recovery
-- stale data, never shown as in range
+- stale data from another Nightscout URL (the stored readings are dropped), never shown as in
+  range
+- 30, 14, 7 and 3 day periods: the import note, the daily pattern with keyboard tooltip and
+  table, GMI only with enough data and only from 14 days, the chart of every reading only up to
+  3 days
 - browser offline and recovery
 - a reload without network, served by the service worker, showing the saved copy with its age
 - user management: adding a viewer who can test the connection but has no buttons to change
@@ -254,8 +280,9 @@ The suite also fails on any CSP violation or console error.
 2. **Treatments filter not verified live:** the `find[created_at]` filter is assumed to compare
    ISO strings (see [nightscout-api.md](nightscout-api.md)). We filter again by time ourselves.
 3. **E2E runs in Chromium only.** Firefox and Safari (WebKit) are not covered.
-4. **History is capped at 15 days per request and 10,000 readings.** When the cap is hit, the UI
-   says so (`truncated`).
+4. **Stored readings are not re-checked.** A reading deleted or corrected in Nightscout after the
+   server copied it stays in the copy, and so in history and statistics. Only a changed URL or a
+   deleted connection clears it.
 5. **No push source.** The server polls Nightscout. Nightscout's socket.io or the v3 API could
    push changes instead, which would mean fewer requests and faster updates.
 6. **Session store and rate limiter are in-process.** That is fine for a single container.
@@ -294,13 +321,11 @@ Grouped by theme, with a rough size (S, M, L). Nothing here is planned yet.
 
 ### Insights and reports
 
-| Option                                                                                                              | Size | Why                                                         |
-| ------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------------------------------- |
-| GMI (estimated HbA1c) and separate time below / very low / above / very high, as in the international TIR consensus | S    | Standard figures clinicians ask for                         |
-| Daily pattern (AGP-style): median and percentile bands by time of day over 14 or more days                          | M    | Shows recurring highs and lows at a glance                  |
-| Overlay of several days in one chart                                                                                | M    | Compare days directly                                       |
-| CSV export and a printable report (print stylesheet or PDF) for a chosen period                                     | M    | Take to an appointment                                      |
-| Longer history ranges (30 / 90 days) with server-side aggregation                                                   | M    | Lifts the 15-day cap (risk 4) without sending every reading |
+| Option                                                                          | Size | Why                                                     |
+| ------------------------------------------------------------------------------- | ---- | ------------------------------------------------------- |
+| Overlay of several days in one chart                                            | M    | Compare days directly                                   |
+| CSV export and a printable report (print stylesheet or PDF) for a chosen period | M    | Take to an appointment                                  |
+| Re-check the stored copy against Nightscout (e.g. nightly for the last 7 days)  | S    | Deletions and corrections in Nightscout follow (risk 4) |
 
 ### Widgets and surfaces
 
@@ -326,5 +351,6 @@ Grouped by theme, with a rough size (S, M, L). Nothing here is planned yet.
 1. The testing items (real Nightscout in CI, more browsers): small, and they reduce the most
    risk.
 2. The sessions list: small, and useful after a lost or replaced device.
-3. GMI and the full TIR split, then CSV export: small steps towards a report for appointments.
+3. CSV export and a printable report: the daily pattern, time in range and GMI are in place, so
+   a report for appointments is mostly layout.
 4. The push source, once the nightly real-Nightscout job exists to catch regressions.

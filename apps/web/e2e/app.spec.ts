@@ -201,9 +201,55 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('list', { name: 'Time in range' })).toContainText('In range');
     await page.getByText('How is this calculated?').click();
     await expect(page.getByText(/Standard deviation.*square root/)).toBeVisible();
-    await page.getByRole('button', { name: '14 days' }).click();
+    await page.getByRole('button', { name: '3 days' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
     await page.getByRole('button', { name: 'Earlier' }).click();
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
+  });
+
+  test('long periods show the daily pattern and GMI from the stored history', async ({ page }) => {
+    await login(page);
+    await page.getByRole('link', { name: 'History' }).first().click();
+    await page.getByRole('button', { name: '30 days' }).click();
+    // The mock has 20 days: the period starts before the stored history.
+    await expect(page.getByText(/Readings are stored from/)).toBeVisible();
+    // The import runs in the background and the page reloads itself every 3 s, without a
+    // button, until the import is done.
+    await expect(page.getByText(/updates by itself/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(0);
+    const reload = () => page.waitForRequest(/\/api\/v1\/glucose\/series/, { timeout: 5000 });
+    await reload();
+    await reload();
+    const pattern = page.getByRole('img', { name: /Daily pattern over \d+ days/ });
+    await expect(pattern).toBeVisible({ timeout: 45_000 });
+    // Long periods are not charted reading by reading.
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toHaveCount(0);
+    // 20 of 30 days have data: below 70 % coverage, so no GMI value.
+    await expect(page.getByText('GMI (estimated HbA1c)')).toBeVisible();
+    await expect(page.getByText('Not enough data')).toBeVisible();
+
+    await pattern.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('status').filter({ hasText: 'Median' })).toContainText(
+      'Middle 50%',
+    );
+    await page.getByRole('button', { name: 'Show as table' }).click();
+    await expect(page.getByRole('region', { name: 'Daily pattern as table' })).toBeVisible();
+
+    // 14 days: the pattern and a GMI value, no chart of every reading.
+    await page.getByRole('button', { name: '14 days' }).click();
+    await expect(page.getByRole('heading', { name: 'Daily pattern' })).toBeVisible();
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toHaveCount(0);
+    await expect(page.getByText(/\d[.,]\d% · \d+\s+mmol\/mol/)).toBeVisible();
+
+    // One week: the pattern and statistics, no GMI and no chart of every reading.
+    await page.getByRole('button', { name: '7 days' }).click();
+    await expect(page.getByRole('heading', { name: 'Daily pattern' })).toBeVisible();
+    await expect(page.getByText('GMI (estimated HbA1c)')).toHaveCount(0);
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Time in range and statistics' })).toBeVisible();
+    // Three days: every reading is charted again.
+    await page.getByRole('button', { name: '3 days' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
   });
 
@@ -223,16 +269,23 @@ test.describe.serial('Nightscout Companion', () => {
   test('stale data is never shown as in range', async ({ page }) => {
     await login(page);
     await control('stale');
-    // Re-activating the connection clears the cache and reloads from Nightscout.
-    await openSettings(page, 'Connection');
-    await page.getByRole('button', { name: 'Edit' }).click();
-    await page.getByRole('button', { name: 'Save changes' }).click();
+    // Another Nightscout URL drops the stored readings and loads from that site, whose latest
+    // reading is 40 minutes old.
+    const setUrl = async (url: string) => {
+      await openSettings(page, 'Connection');
+      await page.getByRole('button', { name: 'Edit' }).click();
+      await page.getByLabel('Nightscout URL').fill(url);
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    };
+    await setUrl(`${MOCK}/other`);
     await page.getByRole('link', { name: 'Dashboard' }).first().click();
     await expect(page.getByTestId('status-badge')).toHaveText(/No recent data/, {
       timeout: 15_000,
     });
     await expect(page.getByText('may no longer be accurate')).toBeVisible();
     await control('reset');
+    await setUrl(MOCK);
   });
 
   test('browser offline is shown and recovers', async ({ page, context }) => {

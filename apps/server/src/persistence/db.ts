@@ -103,6 +103,34 @@ const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 5,
+    name: 'stored_readings',
+    sql: `
+      -- Glucose readings copied from Nightscout, one row per connection and UTC day. The
+      -- readings are compressed and encrypted (AES-256-GCM, same keys as the secrets); only
+      -- which days hold data is visible in the database.
+      CREATE TABLE reading_days (
+        connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        key_id TEXT NOT NULL,
+        iv BLOB NOT NULL,
+        tag BLOB NOT NULL,
+        ciphertext BLOB NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (connection_id, day)
+      ) WITHOUT ROWID;
+
+      -- The period the stored readings are complete for: everything Nightscout had between
+      -- complete_from and complete_to (epoch ms) is stored. source_url detects a changed URL.
+      CREATE TABLE reading_coverage (
+        connection_id TEXT PRIMARY KEY REFERENCES connections(id) ON DELETE CASCADE,
+        source_url TEXT NOT NULL,
+        complete_from INTEGER NOT NULL,
+        complete_to INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

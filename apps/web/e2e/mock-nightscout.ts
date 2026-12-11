@@ -1,10 +1,11 @@
 /**
  * Stand-alone fake Nightscout for browser tests. Synthetic data only.
  * Control endpoints (test-only): POST /__control/reading?sgv=N, /__control/mode?m=ok|500,
- * /__control/stale (moves all data 40 minutes into the past).
+ * /__control/stale (moves all data 40 minutes into the past). A path prefix before /api/ is
+ * ignored, so http://127.0.0.1:18337/other is the same data under another URL.
  *
- * MOCK_SCENARIO=demo serves three days of plausible-looking synthetic data (meals, a high and a
- * low, carbs and insulin) for the README screenshots.
+ * MOCK_SCENARIO=demo serves 30 days of plausible-looking synthetic data (meals, a high and a
+ * low, carbs and insulin, a little different every day) for the README screenshots.
  */
 import http from 'node:http';
 
@@ -19,8 +20,11 @@ let entries: {
   device: string;
 }[] = [];
 
+/** Enough days for the daily pattern and GMI of the long history periods. */
+const SEED_DAYS = 20;
+
 function seed(endMs: number) {
-  entries = Array.from({ length: 288 }, (_, i) => {
+  entries = Array.from({ length: SEED_DAYS * 288 }, (_, i) => {
     const date = endMs - i * 5 * 60_000;
     return {
       _id: `e2e${date}`,
@@ -52,25 +56,38 @@ let treatments: Record<string, unknown>[] = [
   },
 ];
 
+/** Repeatable pseudo-random number in [0, 1) per day and slot, so every day differs a little. */
+function dayNoise(ms: number, slot: number): number {
+  const day = Math.floor(ms / 86_400_000);
+  const x = Math.sin(day * 12.9898 + slot * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
 /** A made-up but realistic-looking day: flat night, three meal rises, a low in the evening. */
 function demoValue(ms: number): number {
   const d = new Date(ms);
   const h = d.getHours() + d.getMinutes() / 60;
   const bump = (c: number, w: number, a: number) => a * Math.exp(-(((h - c) / w) ** 2));
+  // Meals a bit earlier or later and bigger or smaller from day to day.
+  const n = (slot: number, spread: number) => (dayNoise(ms, slot) - 0.5) * 2 * spread;
   const v =
     112 +
+    n(0, 10) +
     8 * Math.sin((2 * Math.PI * h) / 24) +
-    bump(8.1, 0.9, 95) +
-    bump(13.1, 1.0, 70) +
-    bump(19.1, 1.1, 125) -
-    bump(21.7, 0.7, 52) -
+    bump(8.1 + n(1, 0.5), 0.9, 95 * (1 + n(2, 0.35))) +
+    bump(13.1 + n(3, 0.6), 1.0, 70 * (1 + n(4, 0.4))) +
+    bump(19.1 + n(5, 0.6), 1.1, 125 * (1 + n(6, 0.35))) -
+    bump(21.7 + n(7, 0.5), 0.7, 52 * (1 + n(8, 0.6))) -
     bump(3.5, 1.2, 22) +
     5 * Math.sin(ms / (17 * 60_000));
   return Math.round(Math.min(400, Math.max(45, v)));
 }
 
+/** Days of demo data: enough for the daily pattern and GMI over 30 days. */
+const DEMO_DAYS = 30;
+
 function seedDemo(endMs: number) {
-  const n = 3 * 288;
+  const n = DEMO_DAYS * 288;
   const values = Array.from({ length: n }, (_, i) => demoValue(endMs - i * 5 * 60_000));
   entries = values.map((sgv, i) => {
     const date = endMs - i * 5 * 60_000;
@@ -88,7 +105,7 @@ function seedDemo(endMs: number) {
     return { _id: `demo${date}`, type: 'sgv', sgv, date, direction, device: 'demo-fixture' };
   });
   treatments = [];
-  for (let day = 0; day < 3; day++) {
+  for (let day = 0; day < DEMO_DAYS; day++) {
     const base = new Date(endMs - day * 86_400_000);
     for (const [h, m, eventType, carbs, insulin] of [
       [7, 40, 'Meal Bolus', 45, 4.5],
@@ -114,6 +131,8 @@ if (process.env.MOCK_SCENARIO === 'demo') seedDemo(Date.now() - 60_000);
 http
   .createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
+    // A path prefix (e.g. /other/api/v1/...) serves the same data as another "site".
+    url.pathname = url.pathname.replace(/^\/[\w-]+(?=\/api\/)/, '');
     const json = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));

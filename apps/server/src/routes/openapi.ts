@@ -128,6 +128,28 @@ export function buildOpenApi() {
           ],
         }),
       },
+      '/api/v1/glucose/series': {
+        get: op(
+          'Stored values in a range (max 92 days), for statistics and the daily pattern',
+          c.SeriesResponseSchema,
+          {
+            parameters: [
+              {
+                name: 'from',
+                in: 'query',
+                required: true,
+                schema: { type: 'string', format: 'date-time' },
+              },
+              {
+                name: 'to',
+                in: 'query',
+                required: true,
+                schema: { type: 'string', format: 'date-time' },
+              },
+            ],
+          },
+        ),
+      },
       '/api/v1/users': {
         get: op('List users (admin)', c.UserListResponseSchema),
         post: op('Create a user (admin)', c.UserSchema, {
