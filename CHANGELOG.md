@@ -7,11 +7,16 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-11
+
 ### Changed
 
-- History shows time in range and the statistics in separate panels. The statistics are a list
-  of rows with the value on the right, like a GNOME settings page, and "How is this
-  calculated?" opens inside that list.
+- **History:** time in range and the statistics are separate panels. The statistics are a
+  list of rows with the value on the right, like a GNOME settings page, and "How is this
+  calculated?" opens as the last row of that list. Both panels move smoothly when you change
+  the period.
+- For translators: `history.stats` is now just the heading "Statistics"; it used to be "Time
+  in range and statistics". All languages have been updated.
 - Translations use Markdown `**bold**` for emphasis instead of HTML tags. Translation files may
   no longer contain any HTML; see [TRANSLATING.md](TRANSLATING.md).
 
@@ -129,7 +134,8 @@ The first tagged release.
 - One Docker image for the API and the web app.
 - Light animations in the charts, README screenshots, and no indexing by search engines.
 
-[Unreleased]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.1...v0.1.2
