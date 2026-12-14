@@ -377,7 +377,14 @@ until Nightscout answers), and after downtime the server fetches everything it m
 
 ## Logging
 
-By default (`NSC_LOG_LEVEL=info`) the log holds only key events, as JSON lines:
+By default (`NSC_LOG_LEVEL=info`) the log holds only key events, one plain-text line each
+(time, level, message, then `key=value` fields; error stacks follow on indented lines):
+
+```
+2026-12-14T15:18:10.394Z INFO  signed in with a password reqId=req-1 username=alice
+```
+
+The key events are:
 
 - startup, the setup token on first run, a new encryption key, shutdown
 - sign-ins (password or passkey), failed sign-ins and password changes

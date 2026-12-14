@@ -10,6 +10,7 @@ import { SESSION_COOKIE } from './auth/sessions.ts';
 import type { AppConfig } from './config.ts';
 import { AppError } from './errors.ts';
 import { assertSameOrigin } from './http-helpers.ts';
+import { textLogStream } from './log-format.ts';
 import { connectionRoutes } from './routes/connections.ts';
 import { eventRoutes } from './routes/events.ts';
 import { glucoseRoutes } from './routes/glucose.ts';
@@ -50,7 +51,8 @@ export async function buildApp(
         ? false
         : {
             level: config.logLevel,
-            ...(options.logStream ? { stream: options.logStream } : {}),
+            // Plain text lines instead of pino's JSON.
+            stream: textLogStream(options.logStream),
             serializers: {
               // Fastify's default request fields, with device tokens taken out of the URL.
               req: (req: FastifyRequest) => ({
