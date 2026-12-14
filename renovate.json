@@ -15,8 +15,8 @@
     {
       "description": "Apply patch and minor updates automatically once CI passes",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "automerge": true
+      "automerge": true,
+      "rangeStrategy": "replace"
     }
-  ],
-  "preserveSemverRanges": true
+  ]
 }
