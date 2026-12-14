@@ -2,7 +2,7 @@
 # Nightscout Companion: one image, the BFF also serves the built frontend.
 
 # renovate: datasource=node-version depName=node
-ARG NODE_VERSION=26.14.0
+ARG NODE_VERSION=26.15.0
 # renovate: datasource=npm depName=pnpm
 ARG PNPM_VERSION=12.16.1
 
