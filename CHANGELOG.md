@@ -31,28 +31,16 @@ changes that need attention when updating; they are listed under **Upgrade notes
 - **Readings are kept for two years** by default (`NSC_HISTORY_DAYS` 730, was 90).
 - **History:** the daily pattern is shown for every period, also 1 and 3 days. Under 14 days it
   still says that 14 days give a more reliable pattern.
+- **History:** time in range and the statistics are separate panels. The statistics are a
+  list of rows with the value on the right, like a GNOME settings page, and "How is this
+  calculated?" opens as the last row of that list. Both panels move smoothly when you change
+  the period.
 - **History:** time in range and the statistics are shown next to each other when the window
   is wide enough, and one below the other otherwise.
 - For translators: `pattern.summary` and `pattern.fewDays` now get the number of days as a
   whole phrase ("14 days"), so it is correct for 1 day too; `pattern.needsDays` and
   `pattern.needsDaysNow` are gone. New: `slots.*`, `storage.*`, `history.lows*`,
   `history.average*`, `history.view*` and `settings.storage*`. All languages have been updated.
-
-### Upgrade notes
-
-- The default `NSC_HISTORY_DAYS` is now 730. After updating, the server imports older history
-  from Nightscout in the background until two years are stored (about 12 minutes; the newest
-  days first), and the database grows to about 5 MB (24 MB with 1-minute readings). Set
-  `NSC_HISTORY_DAYS=90` to keep the old behaviour.
-
-## [0.2.1] - 2026-12-11
-
-### Changed
-
-- **History:** time in range and the statistics are separate panels. The statistics are a
-  list of rows with the value on the right, like a GNOME settings page, and "How is this
-  calculated?" opens as the last row of that list. Both panels move smoothly when you change
-  the period.
 - For translators: `history.stats` is now just the heading "Statistics"; it used to be "Time
   in range and statistics". All languages have been updated.
 - Translations use Markdown `**bold**` for emphasis instead of HTML tags. Translation files may
@@ -62,6 +50,13 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 - On narrow screens the header stays visible during page transitions, like the bottom bar.
   Before, it disappeared behind the sliding page when the page was scrolled.
+
+### Upgrade notes
+
+- The default `NSC_HISTORY_DAYS` is now 730. After updating, the server imports older history
+  from Nightscout in the background until two years are stored (about 12 minutes; the newest
+  days first), and the database grows to about 5 MB (24 MB with 1-minute readings). Set
+  `NSC_HISTORY_DAYS=90` to keep the old behaviour.
 
 ## [0.2.0] - 2026-12-11
 
@@ -173,8 +168,7 @@ The first tagged release.
 - Light animations in the charts, README screenshots, and no indexing by search engines.
 
 [Unreleased]: https://github.com/lucienimmink/nightscout-companion/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.1...v0.3.0
-[0.2.1]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.0...v0.2.1
+[0.3.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.1...v0.1.2
