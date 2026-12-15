@@ -7,6 +7,8 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
 
 - **History: low events by time of day.** A bar per 3 hours of the day counts how often glucose
@@ -29,6 +31,8 @@ changes that need attention when updating; they are listed under **Upgrade notes
 - **Readings are kept for two years** by default (`NSC_HISTORY_DAYS` 730, was 90).
 - **History:** the daily pattern is shown for every period, also 1 and 3 days. Under 14 days it
   still says that 14 days give a more reliable pattern.
+- **History:** time in range and the statistics are shown next to each other when the window
+  is wide enough, and one below the other otherwise.
 - For translators: `pattern.summary` and `pattern.fewDays` now get the number of days as a
   whole phrase ("14 days"), so it is correct for 1 day too; `pattern.needsDays` and
   `pattern.needsDaysNow` are gone. New: `slots.*`, `storage.*`, `history.lows*`,
@@ -40,9 +44,6 @@ changes that need attention when updating; they are listed under **Upgrade notes
   from Nightscout in the background until two years are stored (about 12 minutes; the newest
   days first), and the database grows to about 5 MB (24 MB with 1-minute readings). Set
   `NSC_HISTORY_DAYS=90` to keep the old behaviour.
-
-- **History:** time in range and the statistics are shown next to each other when the window
-  is wide enough, and one below the other otherwise.
 
 ## [0.2.1] - 2026-12-11
 
@@ -171,7 +172,8 @@ The first tagged release.
 - One Docker image for the API and the web app.
 - Light animations in the charts, README screenshots, and no indexing by search engines.
 
-[Unreleased]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/lucienimmink/nightscout-companion/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.2...v0.1.3
