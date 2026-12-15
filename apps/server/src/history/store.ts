@@ -28,6 +28,20 @@ interface DayRow extends Sealed {
   day: string;
 }
 
+/** What is stored for one connection (see ReadingStore.stats). */
+export interface StoredStats {
+  count: number;
+  days: number;
+  oldestMs: number | null;
+  newestMs: number | null;
+  /** The readings as JSON, before compression and encryption. */
+  rawBytes: number;
+  /** The sealed rows: ciphertext, IV and tag. */
+  storedBytes: number;
+  /** Median seconds between consecutive readings; null with fewer than 2. */
+  intervalSeconds: number | null;
+}
+
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const aad = (connectionId: string, day: string) => `reading-day:${connectionId}:${day}`;
 
@@ -59,6 +73,8 @@ function fromStored(r: StoredReading): GlucoseReading {
 export class ReadingStore {
   private readonly db: Db;
   private readonly keyring: Keyring;
+  /** stats() decrypts every day, so its result is kept until a day is written or removed. */
+  private statsCache = new Map<string, { version: string; value: StoredStats }>();
 
   constructor(db: Db, keys: { current: Buffer; previous: Buffer[] }) {
     this.db = db;
@@ -237,6 +253,61 @@ export class ReadingStore {
     });
     for (const id of lost) this.clear(id);
     return { reencrypted, cleared: lost.size };
+  }
+
+  /**
+   * Counts and sizes of what is stored for a connection. Reading counts are inside the encrypted
+   * rows, so every day is opened once; the result is cached until the rows change.
+   */
+  stats(connectionId: string): StoredStats {
+    const version = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n, MAX(updated_at) AS at, MIN(day) AS lo, MAX(day) AS hi
+         FROM reading_days WHERE connection_id = ?`,
+      )
+      .get(connectionId) as { n: number; at: string | null; lo: string | null; hi: string | null };
+    const key = `${version.n}:${version.at}:${version.lo}:${version.hi}`;
+    const hit = this.statsCache.get(connectionId);
+    if (hit?.version === key) return hit.value;
+
+    const rows = this.db
+      .prepare(
+        `SELECT day, key_id, iv, tag, ciphertext FROM reading_days
+         WHERE connection_id = ? ORDER BY day`,
+      )
+      .all(connectionId) as unknown as DayRow[];
+    let count = 0;
+    let rawBytes = 0;
+    let storedBytes = 0;
+    let oldestMs: number | null = null;
+    let newestMs: number | null = null;
+    const gaps: number[] = [];
+    let prev: number | null = null;
+    for (const row of rows) {
+      storedBytes += row.ciphertext.length + row.iv.length + row.tag.length;
+      const plain = inflateRawSync(this.keyring.open(row, aad(connectionId, row.day)));
+      rawBytes += plain.length;
+      const readings = JSON.parse(plain.toString('utf8')) as StoredReading[];
+      for (const r of readings) {
+        count++;
+        oldestMs = oldestMs === null ? r.t : Math.min(oldestMs, r.t);
+        newestMs = newestMs === null ? r.t : Math.max(newestMs, r.t);
+        if (prev !== null && r.t > prev) gaps.push(r.t - prev);
+        prev = r.t;
+      }
+    }
+    gaps.sort((a, b) => a - b);
+    const value: StoredStats = {
+      count,
+      days: rows.length,
+      oldestMs,
+      newestMs,
+      rawBytes,
+      storedBytes,
+      intervalSeconds: gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]! / 1000) : null,
+    };
+    this.statsCache.set(connectionId, { version: key, value });
+    return value;
   }
 
   /** For tests and diagnostics: the number of stored days of a connection. */

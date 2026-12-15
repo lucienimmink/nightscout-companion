@@ -2,8 +2,6 @@
 export const PATTERN_BIN_MINUTES = 30;
 /** Fewer readings than this in a bin: no percentiles for it (shown as a gap). */
 export const PATTERN_MIN_PER_BIN = 5;
-/** The daily pattern needs readings from at least this many different days. */
-export const PATTERN_MIN_DAYS = 5;
 
 export interface PatternBin {
   /** Minutes after local midnight where the bin starts. */

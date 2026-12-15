@@ -14,9 +14,10 @@ site. You don't need to change Nightscout.
 - **Read-only treatments** (carbs and insulin) as markers in the charts, and **Time in Range**
   statistics with the formulas spelled out, including carbs, bolus, basal and total insulin per
   day (basal worked out from the Nightscout profile and temp basals, like Nightscout does).
-- **Insights over up to 90 days:** a daily pattern (median and percentile bands by time of
-  day) and GMI, the estimated HbA1c. The server keeps its own encrypted copy of the readings, so
-  long periods don't depend on Nightscout answering.
+- **Insights over 1 to 90 days:** a daily pattern (median and percentile bands by time of
+  day), low events and average glucose per 3 hours of the day, and GMI, the estimated HbA1c.
+  The server keeps its own encrypted copy of the readings, so long periods don't depend on
+  Nightscout answering. **Settings → Stored data** shows what is kept, in numbers.
 - **Optional prediction** on the dashboard chart, up to 2 hours ahead (Nightscout's AR2 model).
   Off by default, and always marked as an estimate that is not for treatment decisions.
 - **In 11 languages:** English, Chinese, Hindi, Spanish, Arabic (right to left), French,
@@ -150,7 +151,7 @@ variant reads the value from a file, for use with Docker secrets.
 | `NSC_LOGIN_RATE_LIMIT`                                                      | `10`             | Login and setup attempts per minute per client IP.                                                                                                                 |
 | `NSC_POLL_INTERVAL_SECONDS`                                                 | `30`             | Nightscout poll interval (10–300). Backs off on errors.                                                                                                            |
 | `NSC_STALE_AFTER_MINUTES`                                                   | `15`             | When the latest reading is older than this, it is shown as "no recent data" (5–60).                                                                                |
-| `NSC_HISTORY_DAYS`                                                          | `90`             | Days of readings to import from Nightscout and keep, encrypted, in the database (1–3650). See [stored readings](#stored-readings).                                 |
+| `NSC_HISTORY_DAYS`                                                          | `730`            | Days of readings to import from Nightscout and keep, encrypted, in the database (1–3650). See [stored readings](#stored-readings).                                 |
 | `NSC_UPSTREAM_TIMEOUT_MS`                                                   | `10000`          | Timeout per Nightscout request.                                                                                                                                    |
 | `NSC_UPSTREAM_MAX_BYTES`                                                    | `16777216`       | Maximum Nightscout response size.                                                                                                                                  |
 | `NSC_PORT` / `NSC_HOST`                                                     | `8080`/`0.0.0.0` | Listen address.                                                                                                                                                    |
@@ -349,8 +350,9 @@ next start and imported from Nightscout again.
 ## Stored readings
 
 The server copies every reading it fetches from Nightscout into the database, and in the
-background imports older history until `NSC_HISTORY_DAYS` (default 90) are stored: a few days per
-request, every two seconds, between the normal polls. 90 days take about a minute and a half.
+background imports older history until `NSC_HISTORY_DAYS` (default 730, two years) are stored: a
+few days per request, every two seconds, between the normal polls. 90 days take about a minute
+and a half, two years about 12 minutes; the newest days come first.
 After a restart the dashboard shows the stored readings straight away (marked as not recent
 until Nightscout answers), and after downtime the server fetches everything it missed.
 
@@ -362,8 +364,8 @@ until Nightscout answers), and after downtime the server fetches everything it m
 - Deleting a connection deletes its readings. Changing its Nightscout URL removes them too, and
   imports again from the new site.
 - A reading deleted or changed in Nightscout after it was copied stays as it was in the copy.
-- Size: about 7 KB per day of 5-minute readings (33 KB with 1-minute readings), so 90 days take
-  about 0.6 MB (3 MB).
+- Size: about 7 KB per day of 5-minute readings (33 KB with 1-minute readings), so two years take
+  about 5 MB (24 MB).
 
 ## Encryption key and rotation
 

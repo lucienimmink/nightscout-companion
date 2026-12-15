@@ -312,3 +312,34 @@ export const PreferencesResponseSchema = z.object({
   updatedAt: z.iso.datetime().nullable(),
 });
 export type PreferencesResponse = z.infer<typeof PreferencesResponseSchema>;
+
+/**
+ * What is stored, for the curious (GET /api/v1/storage): the stored copy of the active
+ * connection's readings, in counts and sizes (`readings` is null without a connection).
+ */
+export const StorageStatsResponseSchema = z.object({
+  readings: z
+    .object({
+      connectionName: z.string(),
+      /** Stored readings. */
+      count: z.number().int().nonnegative(),
+      /** Stored UTC days (one encrypted row each). */
+      days: z.number().int().nonnegative(),
+      oldest: z.iso.datetime().nullable(),
+      newest: z.iso.datetime().nullable(),
+      /** Everything Nightscout had in this period is stored. */
+      completeFrom: z.iso.datetime().nullable(),
+      completeTo: z.iso.datetime().nullable(),
+      /** Size of the readings as JSON, before compression and encryption. */
+      rawBytes: z.number().int().nonnegative(),
+      /** Size of the compressed and encrypted rows (ciphertext, IV and tag). */
+      storedBytes: z.number().int().nonnegative(),
+      /** Median time between consecutive readings, seconds; null with fewer than 2. */
+      intervalSeconds: z.number().nonnegative().nullable(),
+      /** Readings are kept this many days. */
+      retentionDays: z.number().int().positive(),
+      importing: z.boolean(),
+    })
+    .nullable(),
+});
+export type StorageStatsResponse = z.infer<typeof StorageStatsResponseSchema>;

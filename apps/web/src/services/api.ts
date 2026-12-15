@@ -10,6 +10,7 @@ import {
   type ErrorResponse,
   type HistoryResponse,
   type SeriesResponse,
+  type StorageStatsResponse,
   type Passkey,
   type PasskeyListResponse,
   type PreferencesDto,
@@ -148,4 +149,5 @@ export const api = {
       'GET',
       `/glucose/series?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
     ),
+  storage: () => request<StorageStatsResponse>('GET', '/storage'),
 };

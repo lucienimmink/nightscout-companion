@@ -7,7 +7,39 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ## [Unreleased]
 
+### Added
+
+- **History: low events by time of day.** A bar per 3 hours of the day counts how often glucose
+  was below your low limit for at least 15 minutes, by when it started (the international
+  consensus definition). The tooltip and the table also say how many went below the urgent-low
+  limit.
+- **History: average by time of day.** A bar per 3 hours of the day with the mean glucose, over
+  the target range. The heading shows the average of the whole period, and a bar whose average is
+  above or below the target range is drawn in the warning color (also said in the tooltip, the
+  legend and the table).
+- **History on phones:** one chart at a time instead of one long column. A view switcher under
+  the period chooses between Readings (1 and 3 days), Pattern, Lows, Average and Statistics; the
+  choice is kept when you change the period.
+- **Settings → Stored data:** the stored readings in numbers: readings, days, oldest and newest
+  reading, the complete period, how long they are kept, the typical interval, and the size
+  before and after compression. No glucose values. Also available as `GET /api/v1/storage`.
+
 ### Changed
+
+- **Readings are kept for two years** by default (`NSC_HISTORY_DAYS` 730, was 90).
+- **History:** the daily pattern is shown for every period, also 1 and 3 days. Under 14 days it
+  still says that 14 days give a more reliable pattern.
+- For translators: `pattern.summary` and `pattern.fewDays` now get the number of days as a
+  whole phrase ("14 days"), so it is correct for 1 day too; `pattern.needsDays` and
+  `pattern.needsDaysNow` are gone. New: `slots.*`, `storage.*`, `history.lows*`,
+  `history.average*`, `history.view*` and `settings.storage*`. All languages have been updated.
+
+### Upgrade notes
+
+- The default `NSC_HISTORY_DAYS` is now 730. After updating, the server imports older history
+  from Nightscout in the background until two years are stored (about 12 minutes; the newest
+  days first), and the database grows to about 5 MB (24 MB with 1-minute readings). Set
+  `NSC_HISTORY_DAYS=90` to keep the old behaviour.
 
 - **History:** time in range and the statistics are shown next to each other when the window
   is wide enough, and one below the other otherwise.

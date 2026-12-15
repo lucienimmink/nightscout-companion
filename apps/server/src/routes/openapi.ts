@@ -128,6 +128,12 @@ export function buildOpenApi() {
           ],
         }),
       },
+      '/api/v1/storage': {
+        get: op(
+          'Counts and sizes of the stored readings (no data itself)',
+          c.StorageStatsResponseSchema,
+        ),
+      },
       '/api/v1/glucose/series': {
         get: op(
           'Stored values and treatments in a range (max 92 days), for statistics and the daily pattern',

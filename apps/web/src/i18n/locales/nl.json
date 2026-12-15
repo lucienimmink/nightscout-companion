@@ -228,9 +228,7 @@
     "treatmentsCaption": "Behandelingen"
   },
   "pattern": {
-    "summary": "Dagpatroon over {days} dagen ({count} metingen). De mediaan is het laagst rond {lowTime} ({low} {unit}) en het hoogst rond {highTime} ({high} {unit}). Gebruik de pijltjestoetsen om elk halfuur te verkennen.",
-    "needsDays": "Voor het dagpatroon zijn metingen van minstens {minimum} dagen in deze periode nodig.",
-    "needsDaysNow": "Voor het dagpatroon zijn metingen van minstens {minimum} dagen in deze periode nodig (nu {days}).",
+    "summary": "Dagpatroon over {days} ({count} metingen). De mediaan is het laagst rond {lowTime} ({low} {unit}) en het hoogst rond {highTime} ({high} {unit}). Gebruik de pijltjestoetsen om elk halfuur te verkennen.",
     "median": "Mediaan",
     "middle50": "Middelste 50%",
     "middle90": "Middelste 90%",
@@ -241,11 +239,34 @@
       "one": "{count} meting",
       "other": "{count} metingen"
     },
-    "fewDays": "Gebaseerd op {days} dagen. Met minstens {recommended} dagen is het patroon betrouwbaarder.",
+    "fewDays": "Gebaseerd op {days}. Met minstens {recommended} dagen is het patroon betrouwbaarder.",
     "tableLabel": "Dagpatroon als tabel",
     "medianUnit": "Mediaan ({unit})",
     "readingsColumn": "Metingen",
     "tooFew": "Minder dan {minimum} metingen"
+  },
+  "slots": {
+    "events": {
+      "one": "{count} keer laag",
+      "other": "{count} keer laag"
+    },
+    "urgentOf": {
+      "one": "waarvan {count} onder {value} {unit}",
+      "other": "waarvan {count} onder {value} {unit}"
+    },
+    "lowsSummary": "Lage waarden per tijd van de dag: {total} in {period}, het vaakst tussen {from} en {to}. Gebruik de pijltjestoetsen om elk blok van 3 uur te verkennen.",
+    "lowsNone": "Lage waarden per tijd van de dag: geen in {period}.",
+    "lowsColumn": "Keer laag",
+    "urgentColumn": "Onder {value} {unit}",
+    "lowsTable": "Lage waarden per tijd van de dag als tabel",
+    "averageSummary": "Gemiddelde glucose per tijd van de dag over {period}: het laagst tussen {lowFrom} en {lowTo} ({low} {unit}), het hoogst tussen {highFrom} en {highTo} ({high} {unit}). Gebruik de pijltjestoetsen om elk blok van 3 uur te verkennen.",
+    "averageValue": "Gemiddeld **{value}** {unit}",
+    "averageColumn": "Gemiddelde ({unit})",
+    "averageTable": "Gemiddelde per tijd van de dag als tabel",
+    "inRange": "Binnen het doelbereik",
+    "aboveRange": "Boven het doelbereik",
+    "belowRange": "Onder het doelbereik",
+    "outsideRange": "Buiten het doelbereik"
   },
   "stats": {
     "notAvailable": "Niet beschikbaar",
@@ -306,7 +327,18 @@
     "days": {
       "one": "{count} dag",
       "other": "{count} dagen"
-    }
+    },
+    "lows": "Lage waarden per tijd van de dag",
+    "lowsIntro": "Elke keer dat de glucose minstens 15 minuten onder {value} {unit} was, geteld in de 3 uur waarin het begon.",
+    "average": "Gemiddelde per tijd van de dag",
+    "averageWith": "Gemiddelde per tijd van de dag · {value} {unit}",
+    "averageIntro": "Het gemiddelde van alle metingen in elk blok van 3 uur van de dag.",
+    "views": "Grafieken",
+    "viewReadings": "Metingen",
+    "viewPattern": "Patroon",
+    "viewLows": "Laag",
+    "viewAverage": "Gemiddeld",
+    "viewStats": "Statistiek"
   },
   "settings": {
     "title": "Instellingen",
@@ -318,6 +350,8 @@
     "appearanceSub": "Taal, stijl en accentkleur",
     "connection": "Verbinding",
     "connectionSub": "Je Nightscout-site",
+    "storage": "Opgeslagen gegevens",
+    "storageSub": "Opgeslagen metingen in cijfers",
     "users": "Gebruikers",
     "usersSub": "Accounts en rollen",
     "security": "Beveiliging",
@@ -427,6 +461,29 @@
     "add": "Verbinding toevoegen…",
     "deleteTitle": "“{name}” verwijderen?",
     "deleteText": "Het opgeslagen adres en de inloggegevens worden uit deze companion verwijderd. Aan Nightscout zelf verandert niets."
+  },
+  "storage": {
+    "loadFailed": "Kan de opslaggegevens niet laden",
+    "readingsTitle": "Opgeslagen metingen",
+    "readingsIntro": "Een kopie van de metingen van {name}, gecomprimeerd en versleuteld op deze server.",
+    "noConnection": "Er is geen actieve Nightscout-koppeling, dus er worden geen metingen opgeslagen.",
+    "importing": "Oudere metingen worden nog uit Nightscout geïmporteerd.",
+    "count": "Metingen",
+    "days": "Dagen",
+    "daysHint": "Eén versleutelde rij per dag (UTC)",
+    "oldest": "Oudste meting",
+    "newest": "Nieuwste meting",
+    "complete": "Volledige periode",
+    "completeHint": "Alles wat Nightscout in deze periode had, is opgeslagen",
+    "retention": "Bewaard voor",
+    "interval": "Gebruikelijk interval",
+    "seconds": "{value} s",
+    "minutes": "{value} min",
+    "rawSize": "Grootte als JSON",
+    "rawSizeHint": "Vóór compressie en versleuteling",
+    "storedSize": "Grootte op schijf",
+    "ratio": "{ratio}× kleiner na compressie",
+    "perReading": "Per meting"
   },
   "tokens": {
     "loadFailed": "De apparaattokens konden niet worden geladen",

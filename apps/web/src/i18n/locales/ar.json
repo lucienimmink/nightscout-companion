@@ -244,9 +244,7 @@
     "treatmentsCaption": "العلاجات"
   },
   "pattern": {
-    "summary": "النمط اليومي (عدد الأيام: {days}، عدد القراءات: {count}). يكون الوسيط في أدنى مستوياته نحو {lowTime} ({low} {unit}) وفي أعلاها نحو {highTime} ({high} {unit}). استخدم مفاتيح الأسهم لاستعراض كل نصف ساعة.",
-    "needsDays": "يحتاج النمط اليومي إلى قراءات من {minimum} أيام على الأقل في هذه الفترة.",
-    "needsDaysNow": "يحتاج النمط اليومي إلى قراءات من {minimum} أيام على الأقل في هذه الفترة (عدد الأيام حاليًا: {days}).",
+    "summary": "النمط اليومي ({days}، عدد القراءات: {count}). يكون الوسيط في أدنى مستوياته نحو {lowTime} ({low} {unit}) وفي أعلاها نحو {highTime} ({high} {unit}). استخدم مفاتيح الأسهم لاستعراض كل نصف ساعة.",
     "median": "الوسيط",
     "middle50": "الـ 50% الوسطى",
     "middle90": "الـ 90% الوسطى",
@@ -261,11 +259,42 @@
       "many": "{count} قراءة",
       "other": "{count} قراءة"
     },
-    "fewDays": "عدد الأيام: {days}. تعطي {recommended} يومًا على الأقل نمطًا أكثر موثوقية.",
+    "fewDays": "استنادًا إلى {days}. تعطي {recommended} يومًا على الأقل نمطًا أكثر موثوقية.",
     "tableLabel": "النمط اليومي كجدول",
     "medianUnit": "الوسيط ({unit})",
     "readingsColumn": "القراءات",
     "tooFew": "أقل من {minimum} قراءات"
+  },
+  "slots": {
+    "events": {
+      "zero": "{count} حالة انخفاض",
+      "one": "حالة انخفاض واحدة",
+      "two": "حالتا انخفاض",
+      "few": "{count} حالات انخفاض",
+      "many": "{count} حالة انخفاض",
+      "other": "{count} حالة انخفاض"
+    },
+    "urgentOf": {
+      "zero": "منها {count} أقل من {value} {unit}",
+      "one": "منها {count} أقل من {value} {unit}",
+      "two": "منها {count} أقل من {value} {unit}",
+      "few": "منها {count} أقل من {value} {unit}",
+      "many": "منها {count} أقل من {value} {unit}",
+      "other": "منها {count} أقل من {value} {unit}"
+    },
+    "lowsSummary": "حالات الانخفاض حسب وقت اليوم: {total} خلال {period}، وأكثرها بين {from} و{to}. استخدم مفاتيح الأسهم لاستعراض كل 3 ساعات.",
+    "lowsNone": "حالات الانخفاض حسب وقت اليوم: لا شيء خلال {period}.",
+    "lowsColumn": "حالات الانخفاض",
+    "urgentColumn": "أقل من {value} {unit}",
+    "lowsTable": "حالات الانخفاض حسب وقت اليوم في جدول",
+    "averageSummary": "متوسط الجلوكوز حسب وقت اليوم خلال {period}: أدناه بين {lowFrom} و{lowTo} ({low} {unit})، وأعلاه بين {highFrom} و{highTo} ({high} {unit}). استخدم مفاتيح الأسهم لاستعراض كل 3 ساعات.",
+    "averageValue": "المتوسط **{value}** {unit}",
+    "averageColumn": "المتوسط ({unit})",
+    "averageTable": "المتوسط حسب وقت اليوم في جدول",
+    "inRange": "ضمن النطاق المستهدف",
+    "aboveRange": "فوق النطاق المستهدف",
+    "belowRange": "تحت النطاق المستهدف",
+    "outsideRange": "خارج النطاق المستهدف"
   },
   "stats": {
     "notAvailable": "غير متاح",
@@ -330,7 +359,18 @@
       "few": "{count} أيام",
       "many": "{count} يومًا",
       "other": "{count} يوم"
-    }
+    },
+    "lows": "حالات الانخفاض حسب وقت اليوم",
+    "lowsIntro": "كل مرة كان فيها الجلوكوز أقل من {value} {unit} لمدة 15 دقيقة على الأقل، محسوبة في فترة الساعات الثلاث التي بدأت فيها.",
+    "average": "المتوسط حسب وقت اليوم",
+    "averageWith": "المتوسط حسب وقت اليوم · {value} {unit}",
+    "averageIntro": "متوسط كل القراءات في كل فترة من 3 ساعات من اليوم.",
+    "views": "الرسوم البيانية",
+    "viewReadings": "القراءات",
+    "viewPattern": "النمط",
+    "viewLows": "الانخفاض",
+    "viewAverage": "المتوسط",
+    "viewStats": "الإحصاءات"
   },
   "settings": {
     "title": "الإعدادات",
@@ -342,6 +382,8 @@
     "appearanceSub": "اللغة والنمط ولون التمييز",
     "connection": "الاتصال",
     "connectionSub": "موقع Nightscout الخاص بك",
+    "storage": "البيانات المخزنة",
+    "storageSub": "القراءات المخزنة بالأرقام",
     "users": "المستخدمون",
     "usersSub": "الحسابات والأدوار",
     "security": "الأمان",
@@ -451,6 +493,29 @@
     "add": "إضافة اتصال…",
     "deleteTitle": "حذف «{name}»؟",
     "deleteText": "يُزال العنوان وبيانات الاعتماد المخزّنة من Companion. لا يتغيّر Nightscout نفسه."
+  },
+  "storage": {
+    "loadFailed": "تعذّر تحميل أرقام التخزين",
+    "readingsTitle": "القراءات المخزنة",
+    "readingsIntro": "نسخة من قراءات {name}، مضغوطة ومشفّرة على هذا الخادم.",
+    "noConnection": "لا يوجد اتصال Nightscout نشط، لذلك لا تُخزَّن أي قراءات.",
+    "importing": "لا يزال استيراد القراءات الأقدم من Nightscout جاريًا.",
+    "count": "القراءات",
+    "days": "الأيام",
+    "daysHint": "صف مشفّر واحد لكل يوم (UTC)",
+    "oldest": "أقدم قراءة",
+    "newest": "أحدث قراءة",
+    "complete": "الفترة الكاملة",
+    "completeHint": "كل ما كان لدى Nightscout في هذه الفترة مخزَّن",
+    "retention": "مدة الاحتفاظ",
+    "interval": "الفاصل المعتاد",
+    "seconds": "{value} ث",
+    "minutes": "{value} د",
+    "rawSize": "الحجم بصيغة JSON",
+    "rawSizeHint": "قبل الضغط والتشفير",
+    "storedSize": "الحجم على القرص",
+    "ratio": "أصغر بمقدار {ratio}× بعد الضغط",
+    "perReading": "لكل قراءة"
   },
   "tokens": {
     "loadFailed": "تعذّر تحميل رموز الأجهزة",

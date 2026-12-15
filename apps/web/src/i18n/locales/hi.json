@@ -228,9 +228,7 @@
     "treatmentsCaption": "उपचार"
   },
   "pattern": {
-    "summary": "{days} दिनों का दैनिक पैटर्न ({count} रीडिंग)। माध्यिका {lowTime} के आसपास सबसे कम ({low} {unit}) और {highTime} के आसपास सबसे अधिक ({high} {unit}) है। हर आधे घंटे को देखने के लिए तीर कुंजियों का उपयोग करें।",
-    "needsDays": "दैनिक पैटर्न के लिए इस अवधि में कम से कम {minimum} दिनों की रीडिंग चाहिए।",
-    "needsDaysNow": "दैनिक पैटर्न के लिए इस अवधि में कम से कम {minimum} दिनों की रीडिंग चाहिए (अभी {days})।",
+    "summary": "{days} का दैनिक पैटर्न ({count} रीडिंग)। माध्यिका {lowTime} के आसपास सबसे कम ({low} {unit}) और {highTime} के आसपास सबसे अधिक ({high} {unit}) है। हर आधे घंटे को देखने के लिए तीर कुंजियों का उपयोग करें।",
     "median": "माध्यिका",
     "middle50": "बीच के 50%",
     "middle90": "बीच के 90%",
@@ -241,11 +239,34 @@
       "one": "{count} रीडिंग",
       "other": "{count} रीडिंग"
     },
-    "fewDays": "{days} दिनों पर आधारित। कम से कम {recommended} दिनों से पैटर्न अधिक भरोसेमंद होता है।",
+    "fewDays": "{days} पर आधारित। कम से कम {recommended} दिनों से पैटर्न अधिक भरोसेमंद होता है।",
     "tableLabel": "दैनिक पैटर्न तालिका के रूप में",
     "medianUnit": "माध्यिका ({unit})",
     "readingsColumn": "रीडिंग",
     "tooFew": "{minimum} से कम रीडिंग"
+  },
+  "slots": {
+    "events": {
+      "one": "{count} लो",
+      "other": "{count} लो"
+    },
+    "urgentOf": {
+      "one": "इनमें से {count} {value} {unit} से नीचे",
+      "other": "इनमें से {count} {value} {unit} से नीचे"
+    },
+    "lowsSummary": "दिन के समय के अनुसार लो: {period} में {total}, सबसे अधिक {from} और {to} के बीच। हर 3 घंटे को देखने के लिए तीर कुंजियों का उपयोग करें।",
+    "lowsNone": "दिन के समय के अनुसार लो: {period} में कोई नहीं।",
+    "lowsColumn": "लो",
+    "urgentColumn": "{value} {unit} से नीचे",
+    "lowsTable": "दिन के समय के अनुसार लो, तालिका के रूप में",
+    "averageSummary": "{period} में दिन के समय के अनुसार औसत ग्लूकोज़: {lowFrom} और {lowTo} के बीच सबसे कम ({low} {unit}), {highFrom} और {highTo} के बीच सबसे अधिक ({high} {unit})। हर 3 घंटे को देखने के लिए तीर कुंजियों का उपयोग करें।",
+    "averageValue": "औसत **{value}** {unit}",
+    "averageColumn": "औसत ({unit})",
+    "averageTable": "दिन के समय के अनुसार औसत, तालिका के रूप में",
+    "inRange": "लक्ष्य सीमा के भीतर",
+    "aboveRange": "लक्ष्य सीमा से ऊपर",
+    "belowRange": "लक्ष्य सीमा से नीचे",
+    "outsideRange": "लक्ष्य सीमा से बाहर"
   },
   "stats": {
     "notAvailable": "उपलब्ध नहीं",
@@ -306,7 +327,18 @@
     "days": {
       "one": "{count} दिन",
       "other": "{count} दिन"
-    }
+    },
+    "lows": "दिन के समय के अनुसार लो",
+    "lowsIntro": "हर बार जब ग्लूकोज़ कम से कम 15 मिनट तक {value} {unit} से नीचे रहा, उसे उन 3 घंटों में गिना गया जिनमें वह शुरू हुआ।",
+    "average": "दिन के समय के अनुसार औसत",
+    "averageWith": "दिन के समय के अनुसार औसत · {value} {unit}",
+    "averageIntro": "दिन के हर 3 घंटे में सभी रीडिंग का औसत।",
+    "views": "चार्ट",
+    "viewReadings": "रीडिंग",
+    "viewPattern": "पैटर्न",
+    "viewLows": "लो",
+    "viewAverage": "औसत",
+    "viewStats": "आँकड़े"
   },
   "settings": {
     "title": "सेटिंग्स",
@@ -318,6 +350,8 @@
     "appearanceSub": "भाषा, शैली और एक्सेंट रंग",
     "connection": "कनेक्शन",
     "connectionSub": "आपकी Nightscout साइट",
+    "storage": "सहेजा गया डेटा",
+    "storageSub": "सहेजी गई रीडिंग आँकड़ों में",
     "users": "उपयोगकर्ता",
     "usersSub": "खाते और भूमिकाएँ",
     "security": "सुरक्षा",
@@ -427,6 +461,29 @@
     "add": "कनेक्शन जोड़ें…",
     "deleteTitle": "“{name}” हटाएँ?",
     "deleteText": "संग्रहीत पता और क्रेडेंशियल Companion से हटा दिए जाते हैं। Nightscout में कोई बदलाव नहीं होता।"
+  },
+  "storage": {
+    "loadFailed": "संग्रहण के आँकड़े लोड नहीं हो सके",
+    "readingsTitle": "सहेजी गई रीडिंग",
+    "readingsIntro": "{name} की रीडिंग की एक प्रति, इस सर्वर पर संपीड़ित और एन्क्रिप्ट की गई।",
+    "noConnection": "कोई सक्रिय Nightscout कनेक्शन नहीं है, इसलिए कोई रीडिंग सहेजी नहीं जाती।",
+    "importing": "पुरानी रीडिंग अभी भी Nightscout से आयात की जा रही हैं।",
+    "count": "रीडिंग",
+    "days": "दिन",
+    "daysHint": "हर दिन (UTC) के लिए एक एन्क्रिप्टेड पंक्ति",
+    "oldest": "सबसे पुरानी रीडिंग",
+    "newest": "सबसे नई रीडिंग",
+    "complete": "पूर्ण अवधि",
+    "completeHint": "इस अवधि में Nightscout के पास जो कुछ था, वह सब सहेजा गया है",
+    "retention": "रखी जाती हैं",
+    "interval": "सामान्य अंतराल",
+    "seconds": "{value} से.",
+    "minutes": "{value} मिनट",
+    "rawSize": "JSON के रूप में आकार",
+    "rawSizeHint": "संपीड़न और एन्क्रिप्शन से पहले",
+    "storedSize": "डिस्क पर आकार",
+    "ratio": "संपीड़न के बाद {ratio}× छोटा",
+    "perReading": "प्रति रीडिंग"
   },
   "tokens": {
     "loadFailed": "डिवाइस टोकन लोड नहीं हो सके",

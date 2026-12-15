@@ -430,6 +430,22 @@ describe('glucose data', () => {
     }
   });
 
+  it('reports what is stored, in counts and sizes only', async () => {
+    const auth = await withActiveConnection();
+    const res = await app.inject({ url: '/api/v1/storage', headers: { cookie: auth.cookie } });
+    expect(res.statusCode).toBe(200);
+    const { readings } = res.json();
+    expect(readings).toMatchObject({ connectionName: 'Mock', count: 50, intervalSeconds: 300 });
+    expect(readings.days).toBeGreaterThanOrEqual(1);
+    expect(Date.parse(readings.oldest)).toBeLessThan(Date.parse(readings.newest));
+    expect(readings.rawBytes).toBeGreaterThan(readings.storedBytes);
+    expect(readings.retentionDays).toBeGreaterThan(0);
+    // No glucose values, only counts and sizes.
+    expect(res.body).not.toMatch(/valueMgDl|sgv/);
+    const anon = await app.inject({ url: '/api/v1/storage' });
+    expect(anon.statusCode).toBe(401);
+  });
+
   it('works out the basal from the profile and temp basals', async () => {
     const now = Date.now();
     const iso = (ms: number) => new Date(ms).toISOString();

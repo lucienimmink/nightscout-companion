@@ -228,9 +228,7 @@
     "treatmentsCaption": "علاج"
   },
   "pattern": {
-    "summary": "{days} دنوں کا یومیہ پیٹرن ({count} ریڈنگز)۔ میڈین {lowTime} کے قریب سب سے کم ({low} {unit}) اور {highTime} کے قریب سب سے زیادہ ({high} {unit}) ہے۔ ہر آدھے گھنٹے کو دیکھنے کے لیے تیر والی کلیدیں استعمال کریں۔",
-    "needsDays": "یومیہ پیٹرن کے لیے اس مدت میں کم از کم {minimum} دنوں کی ریڈنگز درکار ہیں۔",
-    "needsDaysNow": "یومیہ پیٹرن کے لیے اس مدت میں کم از کم {minimum} دنوں کی ریڈنگز درکار ہیں (اب {days})۔",
+    "summary": "{days} کا یومیہ پیٹرن ({count} ریڈنگز)۔ میڈین {lowTime} کے قریب سب سے کم ({low} {unit}) اور {highTime} کے قریب سب سے زیادہ ({high} {unit}) ہے۔ ہر آدھے گھنٹے کو دیکھنے کے لیے تیر والی کلیدیں استعمال کریں۔",
     "median": "میڈین",
     "middle50": "درمیانی 50%",
     "middle90": "درمیانی 90%",
@@ -241,11 +239,34 @@
       "one": "{count} ریڈنگ",
       "other": "{count} ریڈنگز"
     },
-    "fewDays": "{days} دنوں پر مبنی۔ کم از کم {recommended} دنوں سے پیٹرن زیادہ قابل اعتماد ہوتا ہے۔",
+    "fewDays": "{days} پر مبنی۔ کم از کم {recommended} دنوں سے پیٹرن زیادہ قابل اعتماد ہوتا ہے۔",
     "tableLabel": "یومیہ پیٹرن جدول کی صورت میں",
     "medianUnit": "میڈین ({unit})",
     "readingsColumn": "ریڈنگز",
     "tooFew": "{minimum} سے کم ریڈنگز"
+  },
+  "slots": {
+    "events": {
+      "one": "{count} بار کم",
+      "other": "{count} بار کم"
+    },
+    "urgentOf": {
+      "one": "ان میں سے {count} بار {value} {unit} سے نیچے",
+      "other": "ان میں سے {count} بار {value} {unit} سے نیچے"
+    },
+    "lowsSummary": "دن کے وقت کے لحاظ سے کم گلوکوز: {period} میں {total}، سب سے زیادہ {from} اور {to} کے درمیان۔ ہر 3 گھنٹوں کو دیکھنے کے لیے تیر والی کلیدیں استعمال کریں۔",
+    "lowsNone": "دن کے وقت کے لحاظ سے کم گلوکوز: {period} میں ایک بار بھی نہیں۔",
+    "lowsColumn": "کم گلوکوز",
+    "urgentColumn": "{value} {unit} سے نیچے",
+    "lowsTable": "دن کے وقت کے لحاظ سے کم گلوکوز بطور جدول",
+    "averageSummary": "{period} میں دن کے وقت کے لحاظ سے اوسط گلوکوز: {lowFrom} اور {lowTo} کے درمیان سب سے کم ({low} {unit})، {highFrom} اور {highTo} کے درمیان سب سے زیادہ ({high} {unit})۔ ہر 3 گھنٹوں کو دیکھنے کے لیے تیر والی کلیدیں استعمال کریں۔",
+    "averageValue": "اوسط **{value}** {unit}",
+    "averageColumn": "اوسط ({unit})",
+    "averageTable": "دن کے وقت کے لحاظ سے اوسط بطور جدول",
+    "inRange": "ہدف کی حد کے اندر",
+    "aboveRange": "ہدف کی حد سے اوپر",
+    "belowRange": "ہدف کی حد سے نیچے",
+    "outsideRange": "ہدف کی حد سے باہر"
   },
   "stats": {
     "notAvailable": "دستیاب نہیں",
@@ -306,7 +327,18 @@
     "days": {
       "one": "{count} دن",
       "other": "{count} دن"
-    }
+    },
+    "lows": "دن کے وقت کے لحاظ سے کم گلوکوز",
+    "lowsIntro": "ہر بار جب گلوکوز کم از کم 15 منٹ تک {value} {unit} سے نیچے رہا، اسے ان 3 گھنٹوں میں گنا گیا جن میں یہ شروع ہوا۔",
+    "average": "دن کے وقت کے لحاظ سے اوسط",
+    "averageWith": "دن کے وقت کے لحاظ سے اوسط · {value} {unit}",
+    "averageIntro": "دن کے ہر 3 گھنٹوں میں تمام ریڈنگز کی اوسط۔",
+    "views": "چارٹس",
+    "viewReadings": "ریڈنگز",
+    "viewPattern": "پیٹرن",
+    "viewLows": "کم",
+    "viewAverage": "اوسط",
+    "viewStats": "اعداد و شمار"
   },
   "settings": {
     "title": "ترتیبات",
@@ -318,6 +350,8 @@
     "appearanceSub": "زبان، انداز اور نمایاں رنگ",
     "connection": "کنکشن",
     "connectionSub": "آپ کی Nightscout سائٹ",
+    "storage": "محفوظ ڈیٹا",
+    "storageSub": "محفوظ ریڈنگز اعداد میں",
     "users": "صارفین",
     "usersSub": "اکاؤنٹس اور کردار",
     "security": "سیکیورٹی",
@@ -427,6 +461,29 @@
     "add": "کنکشن شامل کریں…",
     "deleteTitle": "“{name}” حذف کریں؟",
     "deleteText": "محفوظ پتہ اور اسناد Companion سے ہٹا دی جاتی ہیں۔ Nightscout میں کوئی تبدیلی نہیں ہوتی۔"
+  },
+  "storage": {
+    "loadFailed": "اسٹوریج کے اعداد لوڈ نہیں ہو سکے",
+    "readingsTitle": "محفوظ ریڈنگز",
+    "readingsIntro": "{name} کی ریڈنگز کی ایک نقل، اس سرور پر کمپریس اور انکرپٹ شدہ۔",
+    "noConnection": "کوئی فعال Nightscout کنکشن نہیں ہے، اس لیے کوئی ریڈنگ محفوظ نہیں ہوتی۔",
+    "importing": "پرانی ریڈنگز ابھی Nightscout سے درآمد ہو رہی ہیں۔",
+    "count": "ریڈنگز",
+    "days": "دن",
+    "daysHint": "ہر دن (UTC) کے لیے ایک انکرپٹ شدہ قطار",
+    "oldest": "سب سے پرانی ریڈنگ",
+    "newest": "سب سے نئی ریڈنگ",
+    "complete": "مکمل مدت",
+    "completeHint": "اس مدت میں Nightscout کے پاس جو کچھ تھا وہ سب محفوظ ہے",
+    "retention": "محفوظ رکھنے کی مدت",
+    "interval": "عام وقفہ",
+    "seconds": "{value} سیکنڈ",
+    "minutes": "{value} منٹ",
+    "rawSize": "JSON کے طور پر سائز",
+    "rawSizeHint": "کمپریشن اور انکرپشن سے پہلے",
+    "storedSize": "ڈسک پر سائز",
+    "ratio": "کمپریشن کے بعد {ratio}× چھوٹا",
+    "perReading": "فی ریڈنگ"
   },
   "tokens": {
     "loadFailed": "ڈیوائس ٹوکن لوڈ نہیں ہو سکے",

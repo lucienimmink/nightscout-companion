@@ -49,7 +49,7 @@ const EnvSchema = z.object({
     .default(24 * 14),
   NSC_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(300).default(30),
   NSC_STALE_AFTER_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
-  NSC_HISTORY_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  NSC_HISTORY_DAYS: z.coerce.number().int().min(1).max(3650).default(730),
   NSC_UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   NSC_UPSTREAM_MAX_BYTES: z.coerce
     .number()

@@ -228,9 +228,7 @@
     "treatmentsCaption": "Tratamientos"
   },
   "pattern": {
-    "summary": "Patrón diario de {days} días ({count} lecturas). La mediana es más baja hacia las {lowTime} ({low} {unit}) y más alta hacia las {highTime} ({high} {unit}). Usa las teclas de flecha para recorrer cada media hora.",
-    "needsDays": "El patrón diario necesita lecturas de al menos {minimum} días en este periodo.",
-    "needsDaysNow": "El patrón diario necesita lecturas de al menos {minimum} días en este periodo (ahora {days}).",
+    "summary": "Patrón diario de {days} ({count} lecturas). La mediana es más baja hacia las {lowTime} ({low} {unit}) y más alta hacia las {highTime} ({high} {unit}). Usa las teclas de flecha para recorrer cada media hora.",
     "median": "Mediana",
     "middle50": "50 % central",
     "middle90": "90 % central",
@@ -241,11 +239,34 @@
       "one": "{count} lectura",
       "other": "{count} lecturas"
     },
-    "fewDays": "Basado en {days} días. Con al menos {recommended} días el patrón es más fiable.",
+    "fewDays": "Basado en {days}. Con al menos {recommended} días el patrón es más fiable.",
     "tableLabel": "Patrón diario como tabla",
     "medianUnit": "Mediana ({unit})",
     "readingsColumn": "Lecturas",
     "tooFew": "Menos de {minimum} lecturas"
+  },
+  "slots": {
+    "events": {
+      "one": "{count} hipoglucemia",
+      "other": "{count} hipoglucemias"
+    },
+    "urgentOf": {
+      "one": "{count} de ellas por debajo de {value} {unit}",
+      "other": "{count} de ellas por debajo de {value} {unit}"
+    },
+    "lowsSummary": "Hipoglucemias por hora del día: {total} en {period}, sobre todo entre las {from} y las {to}. Usa las teclas de flecha para recorrer cada tramo de 3 horas.",
+    "lowsNone": "Hipoglucemias por hora del día: ninguna en {period}.",
+    "lowsColumn": "Hipoglucemias",
+    "urgentColumn": "Por debajo de {value} {unit}",
+    "lowsTable": "Hipoglucemias por hora del día como tabla",
+    "averageSummary": "Glucosa media por hora del día en {period}: más baja entre las {lowFrom} y las {lowTo} ({low} {unit}), más alta entre las {highFrom} y las {highTo} ({high} {unit}). Usa las teclas de flecha para recorrer cada tramo de 3 horas.",
+    "averageValue": "Media **{value}** {unit}",
+    "averageColumn": "Media ({unit})",
+    "averageTable": "Media por hora del día como tabla",
+    "inRange": "Dentro del rango objetivo",
+    "aboveRange": "Por encima del rango objetivo",
+    "belowRange": "Por debajo del rango objetivo",
+    "outsideRange": "Fuera del rango objetivo"
   },
   "stats": {
     "notAvailable": "No disponible",
@@ -306,7 +327,18 @@
     "days": {
       "one": "{count} día",
       "other": "{count} días"
-    }
+    },
+    "lows": "Hipoglucemias por hora del día",
+    "lowsIntro": "Cada vez que la glucosa estuvo por debajo de {value} {unit} durante al menos 15 minutos, contada en las 3 horas en que empezó.",
+    "average": "Media por hora del día",
+    "averageWith": "Media por hora del día · {value} {unit}",
+    "averageIntro": "La media de todas las lecturas en cada tramo de 3 horas del día.",
+    "views": "Gráficos",
+    "viewReadings": "Lecturas",
+    "viewPattern": "Patrón",
+    "viewLows": "Bajas",
+    "viewAverage": "Media",
+    "viewStats": "Estadísticas"
   },
   "settings": {
     "title": "Ajustes",
@@ -318,6 +350,8 @@
     "appearanceSub": "Idioma, estilo y color de acento",
     "connection": "Conexión",
     "connectionSub": "Tu sitio de Nightscout",
+    "storage": "Datos guardados",
+    "storageSub": "Lecturas guardadas en cifras",
     "users": "Usuarios",
     "usersSub": "Cuentas y roles",
     "security": "Seguridad",
@@ -427,6 +461,29 @@
     "add": "Añadir conexión…",
     "deleteTitle": "¿Eliminar «{name}»?",
     "deleteText": "La dirección y las credenciales guardadas se eliminan de Companion. Nightscout no cambia."
+  },
+  "storage": {
+    "loadFailed": "No se pudieron cargar los datos de almacenamiento",
+    "readingsTitle": "Lecturas guardadas",
+    "readingsIntro": "Una copia de las lecturas de {name}, comprimida y cifrada en este servidor.",
+    "noConnection": "No hay ninguna conexión de Nightscout activa, así que no se guardan lecturas.",
+    "importing": "Todavía se están importando lecturas anteriores de Nightscout.",
+    "count": "Lecturas",
+    "days": "Días",
+    "daysHint": "Una fila cifrada por día (UTC)",
+    "oldest": "Lectura más antigua",
+    "newest": "Lectura más reciente",
+    "complete": "Periodo completo",
+    "completeHint": "Todo lo que Nightscout tenía en este periodo está guardado",
+    "retention": "Se conservan",
+    "interval": "Intervalo habitual",
+    "seconds": "{value} s",
+    "minutes": "{value} min",
+    "rawSize": "Tamaño como JSON",
+    "rawSizeHint": "Antes de comprimir y cifrar",
+    "storedSize": "Tamaño en disco",
+    "ratio": "{ratio}× más pequeño tras comprimir",
+    "perReading": "Por lectura"
   },
   "tokens": {
     "loadFailed": "No se han podido cargar los tokens de dispositivo",

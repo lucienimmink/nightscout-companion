@@ -333,6 +333,26 @@ test.describe.serial('Nightscout Companion', () => {
       'Carbs and bolus per day',
     );
     await expect(explained.filter({ hasText: 'temp basals' })).toContainText('Basal per day');
+    // Every period has the daily pattern and the charts per 3 hours of the day.
+    await expect(page.getByRole('img', { name: /^Daily pattern over 1 day \(/ })).toBeVisible();
+    // The mock never goes below 85 mg/dL: no low events, said in words as well.
+    await expect(
+      page.getByRole('img', { name: 'Low events by time of day: none over 1 day.' }),
+    ).toBeVisible();
+    const average = page.getByRole('img', { name: /^Average glucose by time of day over 1 day/ });
+    await expect(average).toBeVisible();
+    await average.focus();
+    await page.keyboard.press('Home');
+    await expect(page.getByRole('status').filter({ hasText: /Average \d/ })).toContainText(
+      /readings?/,
+    );
+    await page
+      .locator('glucose-slot-average')
+      .getByRole('button', { name: 'Show as table' })
+      .click();
+    await expect(
+      page.getByRole('region', { name: 'Average by time of day as table' }).getByRole('row'),
+    ).toHaveCount(9);
     await page.getByRole('button', { name: '3 days' }).click();
     await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
     await page.getByRole('button', { name: 'Earlier' }).click();
@@ -372,7 +392,7 @@ test.describe.serial('Nightscout Companion', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Median' })).toContainText(
       'Middle 50%',
     );
-    await page.getByRole('button', { name: 'Show as table' }).click();
+    await page.locator('glucose-pattern').getByRole('button', { name: 'Show as table' }).click();
     await expect(page.getByRole('region', { name: 'Daily pattern as table' })).toBeVisible();
 
     // 14 days: the pattern and a GMI value, no chart of every reading.
@@ -424,14 +444,30 @@ test.describe.serial('Nightscout Companion', () => {
     // and resize.
     const same = await animatedOnPeriod('3 days');
     expect(same).toContain('::view-transition-group(history-readings)');
+    expect(same).toContain('::view-transition-group(history-pattern)');
+    expect(same).toContain('::view-transition-group(history-lows)');
+    expect(same).toContain('::view-transition-group(history-average)');
     expect(same).toContain('::view-transition-group(history-stats)');
     await expect(page.locator('html')).not.toHaveAttribute('data-nav-direction', /.*/);
-    // 3 → 7 days: the chart of every reading leaves, the daily pattern arrives.
+    // 3 → 7 days: the chart of every reading leaves, the other cards move up.
     const swap = await animatedOnPeriod('7 days');
     expect(swap).toContain('::view-transition-old(history-readings)');
     expect(swap).not.toContain('::view-transition-new(history-readings)');
-    expect(swap).toContain('::view-transition-new(history-pattern)');
+    expect(swap).toContain('::view-transition-group(history-pattern)');
     await expect(page.getByRole('heading', { name: 'Daily pattern' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('stored data shows counts and sizes of the stored readings', async ({ page }) => {
+    const errors = watchErrors(page);
+    await login(page);
+    await openSettings(page, 'Stored data');
+    const readings = page.getByRole('list', { name: 'Stored readings' });
+    await expect(readings).toContainText(/Readings\s*[\d,.\s]+/);
+    await expect(readings).toContainText(/Typical interval\s*5 min/);
+    await expect(readings).toContainText(/smaller after compression/);
+    // Kept for two years by default.
+    await expect(readings).toContainText(/Kept for\s*730 days/);
     expect(errors).toEqual([]);
   });
 
@@ -702,6 +738,53 @@ test.describe.serial('Nightscout Companion', () => {
     // A category can be opened directly.
     await page.goto('/settings#apps');
     await expect(page.getByRole('heading', { name: 'Connected apps', level: 1 })).toBeVisible();
+    await ctx.close();
+  });
+
+  test('history on a phone shows one chart at a time, chosen with a view switcher', async ({
+    browser,
+  }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    const errors = watchErrors(page);
+    await login(page);
+    await page.getByRole('link', { name: 'History' }).first().click();
+    const tabs = page.getByRole('tablist', { name: 'Charts' });
+    await expect(tabs.getByRole('tab')).toHaveText([
+      'Readings',
+      'Pattern',
+      'Lows',
+      'Average',
+      'Statistics',
+    ]);
+    // The first view: the chart of every reading, and nothing else.
+    await expect(page.getByRole('tab', { name: 'Readings' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Daily pattern' })).toHaveCount(0);
+    // Arrow keys move along the tabs.
+    await page.getByRole('tab', { name: 'Readings' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Pattern' })).toBeFocused();
+    await expect(page.getByRole('tabpanel')).toContainText('Daily pattern');
+    await expect(page.getByRole('img', { name: /Glucose history/ })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Average' }).click();
+    await expect(
+      page.getByRole('heading', { name: /^Average by time of day · [\d.,]+ mmol\/L$/ }),
+    ).toBeVisible();
+    await page.getByRole('tab', { name: 'Statistics' }).click();
+    await expect(page.getByRole('heading', { name: 'Time in range', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Statistics' })).toBeVisible();
+    // A long period has no chart of every reading, so no tab for it; the view stays.
+    await page.getByRole('button', { name: '7 days' }).click();
+    await expect(tabs.getByRole('tab')).toHaveCount(4);
+    await expect(page.getByRole('tab', { name: 'Statistics' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(errors).toEqual([]);
     await ctx.close();
   });
 

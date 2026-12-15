@@ -21,6 +21,9 @@ describe('encryption key in the data directory', () => {
     const config = loadConfig(env(dir));
     expect(config.encryptionKeys.current.equals(key)).toBe(true);
     expect(config.encryptionKeyGenerated).toBeUndefined();
+    // Readings are kept for at least two years unless configured otherwise.
+    expect(config.historyDays).toBe(730);
+    expect(loadConfig(env(dir, { NSC_HISTORY_DAYS: '1095' })).historyDays).toBe(1095);
   });
 
   it('explains a missing key file instead of crashing', () => {

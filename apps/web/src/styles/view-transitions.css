@@ -91,6 +91,12 @@ html[data-nav-direction='period'] app-shell::part(history-pattern) {
 html[data-nav-direction='period'] app-shell::part(history-tir) {
   view-transition-name: history-tir;
 }
+html[data-nav-direction='period'] app-shell::part(history-lows) {
+  view-transition-name: history-lows;
+}
+html[data-nav-direction='period'] app-shell::part(history-average) {
+  view-transition-name: history-average;
+}
 html[data-nav-direction='period'] app-shell::part(history-stats) {
   view-transition-name: history-stats;
 }

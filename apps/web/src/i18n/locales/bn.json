@@ -228,9 +228,7 @@
     "treatmentsCaption": "চিকিৎসা"
   },
   "pattern": {
-    "summary": "{days} দিনের দৈনিক প্যাটার্ন ({count}টি রিডিং)। মধ্যমা {lowTime}-এর কাছাকাছি সবচেয়ে কম ({low} {unit}) এবং {highTime}-এর কাছাকাছি সবচেয়ে বেশি ({high} {unit})। প্রতিটি আধা ঘণ্টা দেখতে তীর কী ব্যবহার করুন।",
-    "needsDays": "দৈনিক প্যাটার্নের জন্য এই সময়কালে অন্তত {minimum} দিনের রিডিং দরকার।",
-    "needsDaysNow": "দৈনিক প্যাটার্নের জন্য এই সময়কালে অন্তত {minimum} দিনের রিডিং দরকার (এখন {days})।",
+    "summary": "{days}-এর দৈনিক প্যাটার্ন ({count}টি রিডিং)। মধ্যমা {lowTime}-এর কাছাকাছি সবচেয়ে কম ({low} {unit}) এবং {highTime}-এর কাছাকাছি সবচেয়ে বেশি ({high} {unit})। প্রতিটি আধা ঘণ্টা দেখতে তীর কী ব্যবহার করুন।",
     "median": "মধ্যমা",
     "middle50": "মাঝের ৫০%",
     "middle90": "মাঝের ৯০%",
@@ -241,11 +239,34 @@
       "one": "{count}টি রিডিং",
       "other": "{count}টি রিডিং"
     },
-    "fewDays": "{days} দিনের উপর ভিত্তি করে। অন্তত {recommended} দিনের ডেটায় প্যাটার্ন আরও নির্ভরযোগ্য হয়।",
+    "fewDays": "{days}-এর উপর ভিত্তি করে। অন্তত {recommended} দিনের ডেটায় প্যাটার্ন আরও নির্ভরযোগ্য হয়।",
     "tableLabel": "দৈনিক প্যাটার্ন সারণি হিসেবে",
     "medianUnit": "মধ্যমা ({unit})",
     "readingsColumn": "রিডিং",
     "tooFew": "{minimum}টির কম রিডিং"
+  },
+  "slots": {
+    "events": {
+      "one": "{count}টি লো",
+      "other": "{count}টি লো"
+    },
+    "urgentOf": {
+      "one": "এর মধ্যে {count}টি {value} {unit}-এর নিচে",
+      "other": "এর মধ্যে {count}টি {value} {unit}-এর নিচে"
+    },
+    "lowsSummary": "দিনের সময় অনুযায়ী লো: {period}-এ {total}, সবচেয়ে বেশি {from} থেকে {to}-এর মধ্যে। প্রতিটি ৩ ঘণ্টা দেখতে তীর কী ব্যবহার করুন।",
+    "lowsNone": "দিনের সময় অনুযায়ী লো: {period}-এ একটিও নেই।",
+    "lowsColumn": "লো",
+    "urgentColumn": "{value} {unit}-এর নিচে",
+    "lowsTable": "দিনের সময় অনুযায়ী লো, টেবিল হিসেবে",
+    "averageSummary": "{period}-এ দিনের সময় অনুযায়ী গড় গ্লুকোজ: {lowFrom} থেকে {lowTo}-এর মধ্যে সবচেয়ে কম ({low} {unit}), {highFrom} থেকে {highTo}-এর মধ্যে সবচেয়ে বেশি ({high} {unit})। প্রতিটি ৩ ঘণ্টা দেখতে তীর কী ব্যবহার করুন।",
+    "averageValue": "গড় **{value}** {unit}",
+    "averageColumn": "গড় ({unit})",
+    "averageTable": "দিনের সময় অনুযায়ী গড়, টেবিল হিসেবে",
+    "inRange": "লক্ষ্য সীমার মধ্যে",
+    "aboveRange": "লক্ষ্য সীমার উপরে",
+    "belowRange": "লক্ষ্য সীমার নিচে",
+    "outsideRange": "লক্ষ্য সীমার বাইরে"
   },
   "stats": {
     "notAvailable": "পাওয়া যাচ্ছে না",
@@ -306,7 +327,18 @@
     "days": {
       "one": "{count} দিন",
       "other": "{count} দিন"
-    }
+    },
+    "lows": "দিনের সময় অনুযায়ী লো",
+    "lowsIntro": "যতবার গ্লুকোজ অন্তত ১৫ মিনিট {value} {unit}-এর নিচে ছিল, সেটি যে ৩ ঘণ্টায় শুরু হয়েছিল সেখানে গোনা হয়েছে।",
+    "average": "দিনের সময় অনুযায়ী গড়",
+    "averageWith": "দিনের সময় অনুযায়ী গড় · {value} {unit}",
+    "averageIntro": "দিনের প্রতি ৩ ঘণ্টার সব রিডিংয়ের গড়।",
+    "views": "চার্ট",
+    "viewReadings": "রিডিং",
+    "viewPattern": "প্যাটার্ন",
+    "viewLows": "লো",
+    "viewAverage": "গড়",
+    "viewStats": "পরিসংখ্যান"
   },
   "settings": {
     "title": "সেটিংস",
@@ -318,6 +350,8 @@
     "appearanceSub": "ভাষা, স্টাইল ও অ্যাকসেন্ট রং",
     "connection": "সংযোগ",
     "connectionSub": "আপনার Nightscout সাইট",
+    "storage": "সংরক্ষিত ডেটা",
+    "storageSub": "সংখ্যায় সংরক্ষিত রিডিং",
     "users": "ব্যবহারকারী",
     "usersSub": "অ্যাকাউন্ট ও ভূমিকা",
     "security": "নিরাপত্তা",
@@ -427,6 +461,29 @@
     "add": "সংযোগ যোগ করুন…",
     "deleteTitle": "“{name}” মুছবেন?",
     "deleteText": "সংরক্ষিত ঠিকানা ও পরিচয়পত্র Companion থেকে মুছে ফেলা হয়। Nightscout নিজে বদলায় না।"
+  },
+  "storage": {
+    "loadFailed": "স্টোরেজের তথ্য লোড করা যায়নি",
+    "readingsTitle": "সংরক্ষিত রিডিং",
+    "readingsIntro": "{name}-এর রিডিংয়ের একটি কপি, এই সার্ভারে সংকুচিত ও এনক্রিপ্ট করা।",
+    "noConnection": "কোনো সক্রিয় Nightscout সংযোগ নেই, তাই কোনো রিডিং সংরক্ষিত হয় না।",
+    "importing": "পুরোনো রিডিং এখনও Nightscout থেকে আমদানি করা হচ্ছে।",
+    "count": "রিডিং",
+    "days": "দিন",
+    "daysHint": "প্রতিদিন (UTC) একটি এনক্রিপ্ট করা সারি",
+    "oldest": "সবচেয়ে পুরোনো রিডিং",
+    "newest": "সবচেয়ে নতুন রিডিং",
+    "complete": "সম্পূর্ণ সময়কাল",
+    "completeHint": "এই সময়কালে Nightscout-এ যা ছিল সবই সংরক্ষিত",
+    "retention": "রাখা হয়",
+    "interval": "সাধারণ ব্যবধান",
+    "seconds": "{value} সে.",
+    "minutes": "{value} মিনিট",
+    "rawSize": "JSON হিসেবে আকার",
+    "rawSizeHint": "সংকোচন ও এনক্রিপশনের আগে",
+    "storedSize": "ডিস্কে আকার",
+    "ratio": "সংকোচনের পরে {ratio}× ছোট",
+    "perReading": "প্রতি রিডিং"
   },
   "tokens": {
     "loadFailed": "ডিভাইস টোকেন লোড করা যায়নি",

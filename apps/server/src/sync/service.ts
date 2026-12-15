@@ -6,6 +6,7 @@ import type {
   GlucoseSnapshot,
   HistoryResponse,
   SeriesResponse,
+  StorageStatsResponse,
   SyncStatus,
   Treatment,
 } from '@nsc/contracts';
@@ -604,6 +605,29 @@ export class SyncService extends EventEmitter<SyncEvents> {
   /** Basal of a period, from the Nightscout profile and temp basals (see history/basal.ts). */
   private basalSummary(fromMs: number, toMs: number): Promise<BasalSummary> {
     return this.basal ? this.basal.summary(fromMs, toMs) : Promise.resolve(NO_BASAL);
+  }
+
+  /** What is stored for the active connection (see ReadingStore.stats), or null without one. */
+  storedReadings(): StorageStatsResponse['readings'] {
+    const conn = this.connection;
+    if (!conn) return null;
+    const st = this.opts.store.stats(conn.id);
+    const cov = this.opts.store.coverage(conn.id);
+    const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
+    return {
+      connectionName: conn.name,
+      count: st.count,
+      days: st.days,
+      oldest: iso(st.oldestMs),
+      newest: iso(st.newestMs),
+      completeFrom: iso(cov?.fromMs ?? null),
+      completeTo: iso(cov?.toMs ?? null),
+      rawBytes: st.rawBytes,
+      storedBytes: st.storedBytes,
+      intervalSeconds: st.intervalSeconds,
+      retentionDays: Math.round(this.retentionMs / DAY_MS),
+      importing: this.client !== null && (cov === null || this.importPending(conn.id)),
+    };
   }
 
   hasActiveConnection(): boolean {

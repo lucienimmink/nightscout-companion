@@ -224,9 +224,7 @@
     "treatmentsCaption": "治疗记录"
   },
   "pattern": {
-    "summary": "{days} 天的每日模式（{count} 次读数）。中位数在 {lowTime} 左右最低（{low} {unit}），在 {highTime} 左右最高（{high} {unit}）。使用方向键浏览每半小时。",
-    "needsDays": "每日模式需要此时间段内至少 {minimum} 天的读数。",
-    "needsDaysNow": "每日模式需要此时间段内至少 {minimum} 天的读数（目前 {days} 天）。",
+    "summary": "{days}的每日模式（{count} 次读数）。中位数在 {lowTime} 左右最低（{low} {unit}），在 {highTime} 左右最高（{high} {unit}）。使用方向键浏览每半小时。",
     "median": "中位数",
     "middle50": "中间 50%",
     "middle90": "中间 90%",
@@ -236,11 +234,32 @@
     "readings": {
       "other": "{count} 次读数"
     },
-    "fewDays": "基于 {days} 天。至少 {recommended} 天的数据能得到更可靠的模式。",
+    "fewDays": "基于 {days}。至少 {recommended} 天的数据能得到更可靠的模式。",
     "tableLabel": "每日模式（表格）",
     "medianUnit": "中位数（{unit}）",
     "readingsColumn": "读数",
     "tooFew": "少于 {minimum} 次读数"
+  },
+  "slots": {
+    "events": {
+      "other": "{count} 次低血糖"
+    },
+    "urgentOf": {
+      "other": "其中 {count} 次低于 {value} {unit}"
+    },
+    "lowsSummary": "按时段的低血糖次数：{period}内共 {total}，最常出现在 {from} 至 {to}。使用方向键浏览每 3 小时。",
+    "lowsNone": "按时段的低血糖次数：{period}内没有。",
+    "lowsColumn": "低血糖次数",
+    "urgentColumn": "低于 {value} {unit}",
+    "lowsTable": "按时段的低血糖次数（表格）",
+    "averageSummary": "{period}内按时段的平均血糖：{lowFrom} 至 {lowTo} 最低（{low} {unit}），{highFrom} 至 {highTo} 最高（{high} {unit}）。使用方向键浏览每 3 小时。",
+    "averageValue": "平均 **{value}** {unit}",
+    "averageColumn": "平均值（{unit}）",
+    "averageTable": "按时段的平均值（表格）",
+    "inRange": "在目标范围内",
+    "aboveRange": "高于目标范围",
+    "belowRange": "低于目标范围",
+    "outsideRange": "超出目标范围"
   },
   "stats": {
     "notAvailable": "不可用",
@@ -300,7 +319,18 @@
     "period": "时间段",
     "days": {
       "other": "{count} 天"
-    }
+    },
+    "lows": "按时段的低血糖次数",
+    "lowsIntro": "血糖低于 {value} {unit} 且持续至少 15 分钟即计为一次，按开始时所在的 3 小时时段统计。",
+    "average": "按时段的平均值",
+    "averageWith": "按时段的平均值 · {value} {unit}",
+    "averageIntro": "一天中每 3 小时内所有读数的平均值。",
+    "views": "图表",
+    "viewReadings": "读数",
+    "viewPattern": "模式",
+    "viewLows": "低血糖",
+    "viewAverage": "平均",
+    "viewStats": "统计"
   },
   "settings": {
     "title": "设置",
@@ -312,6 +342,8 @@
     "appearanceSub": "语言、样式和强调色",
     "connection": "连接",
     "connectionSub": "你的 Nightscout 网站",
+    "storage": "已存储的数据",
+    "storageSub": "已存储读数的数字概览",
     "users": "用户",
     "usersSub": "账户和角色",
     "security": "安全",
@@ -421,6 +453,29 @@
     "add": "添加连接…",
     "deleteTitle": "删除“{name}”？",
     "deleteText": "存储的地址和凭据将从 Companion 中删除。Nightscout 本身不会改变。"
+  },
+  "storage": {
+    "loadFailed": "无法加载存储数据",
+    "readingsTitle": "已存储的读数",
+    "readingsIntro": "{name} 读数的副本，已在此服务器上压缩并加密。",
+    "noConnection": "没有活动的 Nightscout 连接，因此不会存储读数。",
+    "importing": "仍在从 Nightscout 导入较早的读数。",
+    "count": "读数",
+    "days": "天数",
+    "daysHint": "每天一行加密数据（UTC）",
+    "oldest": "最早的读数",
+    "newest": "最新的读数",
+    "complete": "完整时间段",
+    "completeHint": "此时间段内 Nightscout 中的所有数据都已存储",
+    "retention": "保留时长",
+    "interval": "常见间隔",
+    "seconds": "{value} 秒",
+    "minutes": "{value} 分钟",
+    "rawSize": "JSON 大小",
+    "rawSizeHint": "压缩和加密之前",
+    "storedSize": "磁盘占用",
+    "ratio": "压缩后缩小 {ratio} 倍",
+    "perReading": "每个读数"
   },
   "tokens": {
     "loadFailed": "无法加载设备令牌",

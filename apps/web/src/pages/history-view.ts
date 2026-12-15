@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from 'lit';
+import { formatGlucose } from '@nsc/contracts/client';
 import type {
   GlucoseReading,
   HistoryResponse,
@@ -12,9 +13,11 @@ import '../components/glucose-chart.ts';
 import '../components/glucose-tir.ts';
 import '../components/glucose-stats.ts';
 import '../components/glucose-pattern.ts';
+import '../components/glucose-slots.ts';
 import { dateTimeFormat } from '../lib/locale.ts';
 import { withViewTransition } from '../app/view-transition.ts';
 import { GMI_MIN_DAYS } from '../lib/stats.ts';
+import { periodMean } from '../lib/slots.ts';
 import { t, serverText } from '../i18n/index.ts';
 
 const SPANS = [1, 3, 7, 14, 30, 90] as const;
@@ -26,8 +29,14 @@ const MAX_CHART_DAYS = 3;
  * longer periods only from the stored readings (/glucose/series).
  */
 const MAX_HISTORY_DAYS = 14;
-/** From this many days on, the daily pattern is shown. */
-const MIN_PATTERN_DAYS = 7;
+/** Up to this width the cards are separate views with a switcher, not one long column. */
+const NARROW_QUERY = '(max-width: 640px)';
+type ViewId = 'readings' | 'pattern' | 'lows' | 'average' | 'stats';
+/**
+ * The view chosen on a narrow screen; null: the first one. Module state, so it survives leaving
+ * the page and coming back in the same session, like the selected tab of a GNOME app.
+ */
+let chosenView: ViewId | null = null;
 /** While older history is being imported, the period is reloaded this often. */
 const IMPORT_REFRESH_MS = 3000;
 
@@ -105,6 +114,8 @@ function toDateInput(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+type Cards = Record<'readings' | 'pattern' | 'lows' | 'average' | 'tir' | 'stats', () => unknown>;
+
 /** Readings for a chosen period ending on a chosen day (local time). */
 export class HistoryView extends LitElement {
   private prefs = new PreferencesController(this);
@@ -114,13 +125,20 @@ export class HistoryView extends LitElement {
     loading: { state: true },
     error: { state: true },
     data: { state: true },
+    narrow: { state: true },
+    view: { state: true },
   };
   declare day: string;
   declare span: Span;
   declare loading: boolean;
   declare error: string | null;
   declare data: PeriodData | null;
+  /** Narrow screen: one card at a time, chosen with the view switcher. */
+  declare narrow: boolean;
+  declare view: ViewId | null;
   private requestId = 0;
+  private narrowQuery = matchMedia(NARROW_QUERY);
+  private onNarrow = () => (this.narrow = this.narrowQuery.matches);
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   static override styles = [
@@ -144,12 +162,43 @@ export class HistoryView extends LitElement {
         margin: 0 1px;
         font-variant-numeric: tabular-nums;
       }
-      /* Time in range and the statistics side by side when both fit, else one below the other. */
-      .summary {
+      /* Two cards side by side when both fit, else one below the other. */
+      .summary,
+      .slots {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
         gap: 16px;
         align-items: start;
+      }
+      /*
+       * Narrow screens: AdwInlineViewSwitcher, a toggle group of the views. It scrolls sideways
+       * when the labels do not fit, rather than wrapping.
+       */
+      .view-switcher {
+        display: flex;
+        gap: 3px;
+        padding: 3px;
+        border-radius: calc(var(--radius-button) + 3px);
+        background: var(--hover-color);
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .view-switcher > button {
+        flex: 1 0 auto;
+        min-height: 32px;
+        padding: 5px 10px;
+        border-radius: var(--radius-button);
+        background: transparent;
+        font-size: 0.9rem;
+      }
+      .view-switcher > button:hover {
+        background: var(--hover-color);
+      }
+      .view-switcher > button[aria-selected='true'] {
+        background: var(--popover-bg-color);
+        box-shadow:
+          0 1px 3px var(--card-shade-color),
+          0 0 0 1px var(--card-shade-color);
       }
       .icon-button {
         min-width: 36px;
@@ -197,10 +246,14 @@ export class HistoryView extends LitElement {
     this.loading = false;
     this.error = null;
     this.data = null;
+    this.narrow = this.narrowQuery.matches;
+    this.view = chosenView;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.narrowQuery.addEventListener('change', this.onNarrow);
+    this.onNarrow();
     void this.load();
   }
 
@@ -214,6 +267,7 @@ export class HistoryView extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.narrowQuery.removeEventListener('change', this.onNarrow);
     clearTimeout(this.refreshTimer);
     this.requestId++;
   }
@@ -278,6 +332,135 @@ export class HistoryView extends LitElement {
     const charted = span <= MAX_CHART_DAYS;
     const storedOnly = span > MAX_HISTORY_DAYS;
     const missingStart = data.storedFrom === null || data.storedFrom > fromMs;
+    const mean = periodMean(data.readings, fromMs, toMs);
+    const cards = {
+      readings: () =>
+        html`<section
+          class="card"
+          part="history-readings"
+          aria-labelledby="hist-h"
+          aria-busy=${this.loading}
+        >
+          <h2 id="hist-h" class="visually-hidden">${t('history.readings')}</h2>
+          ${
+            p.showTreatments && data.treatmentsError
+              ? html`<div class="banner" role="status">
+                  <span class="icon" aria-hidden="true">i</span>
+                  <span
+                    >${t('history.treatmentsHidden', {
+                      reason: serverText(data.treatmentsError).replace(/[.。।]\s*$/u, ''),
+                    })}</span
+                  >
+                </div>`
+              : nothing
+          }
+          <glucose-chart
+            .readings=${data.readings}
+            .treatments=${p.showTreatments ? data.treatments : []}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+            label=${t('history.chartLabel')}
+          ></glucose-chart>
+        </section>`,
+      pattern: () =>
+        html`<section
+          class="card"
+          part="history-pattern"
+          aria-labelledby="pattern-h"
+          aria-busy=${this.loading}
+        >
+          <h2 id="pattern-h" class="heading">${t('history.pattern')}</h2>
+          <p class="caption dim">${t('history.patternIntro')}</p>
+          <glucose-pattern
+            .readings=${data.readings}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+          ></glucose-pattern>
+        </section>`,
+      lows: () =>
+        html`<section
+          class="card"
+          part="history-lows"
+          aria-labelledby="lows-h"
+          aria-busy=${this.loading}
+        >
+          <h2 id="lows-h" class="heading">${t('history.lows')}</h2>
+          <p class="caption dim">
+            ${t('history.lowsIntro', { value: formatGlucose(p.thresholds.low, p.unit), unit: p.unit })}
+          </p>
+          <glucose-lows
+            .readings=${data.readings}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+            .days=${span}
+          ></glucose-lows>
+        </section>`,
+      average: () =>
+        html`<section
+          class="card"
+          part="history-average"
+          aria-labelledby="average-h"
+          aria-busy=${this.loading}
+        >
+          <h2 id="average-h" class="heading">
+            ${
+              mean === null
+                ? t('history.average')
+                : t('history.averageWith', { value: formatGlucose(mean, p.unit), unit: p.unit })
+            }
+          </h2>
+          <p class="caption dim">${t('history.averageIntro')}</p>
+          <glucose-slot-average
+            .readings=${data.readings}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+            .days=${span}
+          ></glucose-slot-average>
+        </section>`,
+      tir: () =>
+        html`<section
+          class="card"
+          part="history-tir"
+          aria-labelledby="tir-h"
+          aria-busy=${this.loading}
+        >
+          <h2 id="tir-h" class="heading">${t('stats.timeInRange')}</h2>
+          <glucose-tir
+            .readings=${data.readings}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+          ></glucose-tir>
+        </section>`,
+      stats: () =>
+        html`<section
+          part="history-stats"
+          aria-label=${t('history.stats')}
+          aria-busy=${this.loading}
+        >
+          <glucose-stats
+            .readings=${data.readings}
+            .unit=${p.unit}
+            .thresholds=${p.thresholds}
+            .fromMs=${fromMs}
+            .toMs=${toMs}
+            ?showGmi=${span >= GMI_MIN_DAYS}
+            .treatments=${p.showTreatments ? data.treatments : null}
+            .treatmentsError=${data.treatmentsError}
+            .basalUnits=${data.basalUnits}
+            .basalError=${data.basalError}
+          ></glucose-stats>
+        </section>`,
+    };
     return html`
       ${
         data.truncated
@@ -301,85 +484,88 @@ export class HistoryView extends LitElement {
             </div>`
           : nothing
       }
-      ${
-        charted
-          ? html`<section
-              class="card"
-              part="history-readings"
-              aria-labelledby="hist-h"
-              aria-busy=${this.loading}
+      ${this.narrow ? this.renderNarrow(cards, charted) : this.renderWide(cards, charted)}
+    `;
+  }
+
+  /** Wide screens: every card, the smaller ones side by side. */
+  private renderWide(cards: Cards, charted: boolean) {
+    return html`
+      ${charted ? cards.readings() : nothing} ${cards.pattern()}
+      <div class="slots">${cards.lows()} ${cards.average()}</div>
+      <div class="summary">${cards.tir()} ${cards.stats()}</div>
+    `;
+  }
+
+  /** The views of a narrow screen; the chart of every reading only where it is shown. */
+  private views(charted: boolean): { id: ViewId; label: string }[] {
+    return [
+      ...(charted ? [{ id: 'readings' as const, label: t('history.viewReadings') }] : []),
+      { id: 'pattern', label: t('history.viewPattern') },
+      { id: 'lows', label: t('history.viewLows') },
+      { id: 'average', label: t('history.viewAverage') },
+      { id: 'stats', label: t('history.viewStats') },
+    ];
+  }
+
+  private selectView(id: ViewId, focus = false) {
+    this.view = chosenView = id;
+    if (focus) {
+      void this.updateComplete.then(() => {
+        const tab = this.renderRoot.querySelector<HTMLElement>(`#tab-${id}`);
+        tab?.focus();
+        tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+    }
+  }
+
+  /** Tabs pattern: arrow keys move between the views (mirrored right to left), Home and End. */
+  private onTabKey(e: KeyboardEvent, views: { id: ViewId }[], current: number) {
+    const rtl = getComputedStyle(this).direction === 'rtl';
+    const step =
+      e.key === 'ArrowRight' ? (rtl ? -1 : 1) : e.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+    let next: number | null = null;
+    if (step) next = (current + step + views.length) % views.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = views.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    this.selectView(views[next]!.id, true);
+  }
+
+  /**
+   * Narrow screens: one view at a time, like AdwViewStack with an inline view switcher, instead
+   * of a long column of charts. Time in range and the statistics share a view.
+   */
+  private renderNarrow(cards: Cards, charted: boolean) {
+    const views = this.views(charted);
+    // Nothing chosen yet: the first view. The chart of every reading is not there for long
+    // periods: the pattern instead.
+    let index = this.view === null ? 0 : views.findIndex((v) => v.id === this.view);
+    if (index < 0) index = views.findIndex((v) => v.id === 'pattern');
+    const view = views[index]!.id;
+    const content =
+      view === 'stats'
+        ? html`<div class="summary">${cards.tir()} ${cards.stats()}</div>`
+        : cards[view]();
+    return html`
+      <div class="view-switcher" role="tablist" aria-label=${t('history.views')}>
+        ${views.map(
+          (v, i) =>
+            html`<button
+              id="tab-${v.id}"
+              role="tab"
+              aria-selected=${i === index}
+              aria-controls="view-panel"
+              tabindex=${i === index ? 0 : -1}
+              @click=${() => this.selectView(v.id)}
+              @keydown=${(e: KeyboardEvent) => this.onTabKey(e, views, index)}
             >
-              <h2 id="hist-h" class="visually-hidden">${t('history.readings')}</h2>
-              ${
-                p.showTreatments && data.treatmentsError
-                  ? html`<div class="banner" role="status">
-                      <span class="icon" aria-hidden="true">i</span>
-                      <span
-                        >${t('history.treatmentsHidden', {
-                          reason: serverText(data.treatmentsError).replace(/[.。।]\s*$/u, ''),
-                        })}</span
-                      >
-                    </div>`
-                  : nothing
-              }
-              <glucose-chart
-                .readings=${data.readings}
-                .treatments=${p.showTreatments ? data.treatments : []}
-                .unit=${p.unit}
-                .thresholds=${p.thresholds}
-                .fromMs=${fromMs}
-                .toMs=${toMs}
-                label=${t('history.chartLabel')}
-              ></glucose-chart>
-            </section>`
-          : nothing
-      }
-      ${
-        span >= MIN_PATTERN_DAYS
-          ? html`<section
-              class="card"
-              part="history-pattern"
-              aria-labelledby="pattern-h"
-              aria-busy=${this.loading}
-            >
-              <h2 id="pattern-h" class="heading">${t('history.pattern')}</h2>
-              <p class="caption dim">${t('history.patternIntro')}</p>
-              <glucose-pattern
-                .readings=${data.readings}
-                .unit=${p.unit}
-                .thresholds=${p.thresholds}
-                .fromMs=${fromMs}
-                .toMs=${toMs}
-              ></glucose-pattern>
-            </section>`
-          : nothing
-      }
-      <div class="summary">
-        <section class="card" part="history-tir" aria-labelledby="tir-h" aria-busy=${this.loading}>
-          <h2 id="tir-h" class="heading">${t('stats.timeInRange')}</h2>
-          <glucose-tir
-            .readings=${data.readings}
-            .unit=${p.unit}
-            .thresholds=${p.thresholds}
-            .fromMs=${fromMs}
-            .toMs=${toMs}
-          ></glucose-tir>
-        </section>
-        <section part="history-stats" aria-label=${t('history.stats')} aria-busy=${this.loading}>
-          <glucose-stats
-            .readings=${data.readings}
-            .unit=${p.unit}
-            .thresholds=${p.thresholds}
-            .fromMs=${fromMs}
-            .toMs=${toMs}
-            ?showGmi=${span >= GMI_MIN_DAYS}
-            .treatments=${p.showTreatments ? data.treatments : null}
-            .treatmentsError=${data.treatmentsError}
-            .basalUnits=${data.basalUnits}
-            .basalError=${data.basalError}
-          ></glucose-stats>
-        </section>
+              ${v.label}
+            </button>`,
+        )}
       </div>
+      <div id="view-panel" role="tabpanel" aria-labelledby="tab-${view}">${content}</div>
     `;
   }
 
@@ -395,7 +581,7 @@ export class HistoryView extends LitElement {
         this.loading = false;
         await this.updateComplete;
         const children = this.renderRoot.querySelectorAll<LitElement>(
-          'glucose-chart, glucose-pattern, glucose-tir, glucose-stats',
+          'glucose-chart, glucose-pattern, glucose-lows, glucose-slot-average, glucose-tir, glucose-stats, slot-bars',
         );
         await Promise.all([...children].map((c) => c.updateComplete));
         resolve();

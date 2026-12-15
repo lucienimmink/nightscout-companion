@@ -228,9 +228,7 @@
     "treatmentsCaption": "Treatments"
   },
   "pattern": {
-    "summary": "Daily pattern over {days} days ({count} readings). The median is lowest around {lowTime} ({low} {unit}) and highest around {highTime} ({high} {unit}). Use the arrow keys to explore each half hour.",
-    "needsDays": "The daily pattern needs readings from at least {minimum} days in this period.",
-    "needsDaysNow": "The daily pattern needs readings from at least {minimum} days in this period (now {days}).",
+    "summary": "Daily pattern over {days} ({count} readings). The median is lowest around {lowTime} ({low} {unit}) and highest around {highTime} ({high} {unit}). Use the arrow keys to explore each half hour.",
     "median": "Median",
     "middle50": "Middle 50%",
     "middle90": "Middle 90%",
@@ -241,11 +239,34 @@
       "one": "{count} reading",
       "other": "{count} readings"
     },
-    "fewDays": "Based on {days} days. At least {recommended} days give a more reliable pattern.",
+    "fewDays": "Based on {days}. At least {recommended} days give a more reliable pattern.",
     "tableLabel": "Daily pattern as table",
     "medianUnit": "Median ({unit})",
     "readingsColumn": "Readings",
     "tooFew": "Fewer than {minimum} readings"
+  },
+  "slots": {
+    "events": {
+      "one": "{count} low event",
+      "other": "{count} low events"
+    },
+    "urgentOf": {
+      "one": "{count} of them below {value} {unit}",
+      "other": "{count} of them below {value} {unit}"
+    },
+    "lowsSummary": "Low events by time of day: {total} over {period}, most often between {from} and {to}. Use the arrow keys to explore each 3 hours.",
+    "lowsNone": "Low events by time of day: none over {period}.",
+    "lowsColumn": "Low events",
+    "urgentColumn": "Below {value} {unit}",
+    "lowsTable": "Low events by time of day as table",
+    "averageSummary": "Average glucose by time of day over {period}: lowest between {lowFrom} and {lowTo} ({low} {unit}), highest between {highFrom} and {highTo} ({high} {unit}). Use the arrow keys to explore each 3 hours.",
+    "averageValue": "Average **{value}** {unit}",
+    "averageColumn": "Average ({unit})",
+    "averageTable": "Average by time of day as table",
+    "inRange": "Within the target range",
+    "aboveRange": "Above the target range",
+    "belowRange": "Below the target range",
+    "outsideRange": "Outside the target range"
   },
   "stats": {
     "notAvailable": "Not available",
@@ -306,7 +327,18 @@
     "days": {
       "one": "{count} day",
       "other": "{count} days"
-    }
+    },
+    "lows": "Low events by time of day",
+    "lowsIntro": "Each time glucose was below {value} {unit} for at least 15 minutes, counted in the 3 hours in which it started.",
+    "average": "Average by time of day",
+    "averageWith": "Average by time of day · {value} {unit}",
+    "averageIntro": "The mean of all readings in each 3 hours of the day.",
+    "views": "Charts",
+    "viewReadings": "Readings",
+    "viewPattern": "Pattern",
+    "viewLows": "Lows",
+    "viewAverage": "Average",
+    "viewStats": "Statistics"
   },
   "settings": {
     "title": "Settings",
@@ -318,6 +350,8 @@
     "appearanceSub": "Language, style and accent color",
     "connection": "Connection",
     "connectionSub": "Your Nightscout site",
+    "storage": "Stored data",
+    "storageSub": "Stored readings in numbers",
     "users": "Users",
     "usersSub": "Accounts and roles",
     "security": "Security",
@@ -427,6 +461,29 @@
     "add": "Add connection…",
     "deleteTitle": "Delete “{name}”?",
     "deleteText": "The stored address and credentials are removed from this companion. Nightscout itself is not changed."
+  },
+  "storage": {
+    "loadFailed": "Could not load the storage figures",
+    "readingsTitle": "Stored readings",
+    "readingsIntro": "A copy of the readings of {name}, compressed and encrypted on this server.",
+    "noConnection": "There is no active Nightscout connection, so no readings are stored.",
+    "importing": "Older readings are still being imported from Nightscout.",
+    "count": "Readings",
+    "days": "Days",
+    "daysHint": "One encrypted row per day (UTC)",
+    "oldest": "Oldest reading",
+    "newest": "Newest reading",
+    "complete": "Complete period",
+    "completeHint": "Everything Nightscout had in this period is stored",
+    "retention": "Kept for",
+    "interval": "Typical interval",
+    "seconds": "{value} s",
+    "minutes": "{value} min",
+    "rawSize": "Size as JSON",
+    "rawSizeHint": "Before compression and encryption",
+    "storedSize": "Size on disk",
+    "ratio": "{ratio}× smaller after compression",
+    "perReading": "Per reading"
   },
   "tokens": {
     "loadFailed": "Could not load device tokens",

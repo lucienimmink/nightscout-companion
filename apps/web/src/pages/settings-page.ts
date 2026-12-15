@@ -15,10 +15,12 @@ import { shared } from '../styles/shared.ts';
 import '../components/connection-settings.ts';
 import '../components/device-token-settings.ts';
 import '../components/passkey-settings.ts';
+import '../components/storage-settings.ts';
 import '../components/user-settings.ts';
 import { t, LANGUAGES, resolveLanguage, type MessageKey } from '../i18n/index.ts';
 
-type SectionId = 'glucose' | 'appearance' | 'connection' | 'users' | 'security' | 'apps' | 'about';
+type SectionId =
+  'glucose' | 'appearance' | 'connection' | 'storage' | 'users' | 'security' | 'apps' | 'about';
 
 /**
  * Settings categories, most used first (GNOME HIG). Like AdwNavigationSplitView: a sidebar
@@ -29,6 +31,7 @@ const SECTIONS: { id: SectionId; adminOnly?: boolean }[] = [
   { id: 'glucose' },
   { id: 'appearance' },
   { id: 'connection' },
+  { id: 'storage' },
   { id: 'users', adminOnly: true },
   { id: 'security' },
   { id: 'apps' },
@@ -570,6 +573,8 @@ export class SettingsPage extends LitElement {
         `;
       case 'connection':
         return html`<connection-settings></connection-settings>`;
+      case 'storage':
+        return html`<storage-settings></storage-settings>`;
       case 'users':
         return html`<user-settings
           .me=${this.store.value.session?.user?.username ?? ''}

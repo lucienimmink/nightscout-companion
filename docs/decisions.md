@@ -116,10 +116,33 @@ statistics charts are needed in a later phase.
 - Daily pattern (AGP-style, `apps/web/src/lib/pattern.ts`): readings folded onto local time of
   day in 30-minute bins; per bin the median, 25th–75th and 5th–95th percentile (linear
   interpolation between ranks). No smoothing, so each bin shows only its own readings. A bin
-  with fewer than 5 readings is a gap, never bridged. Shown for periods of 7 days or more, and
-  only when at least 5 days have readings; under 14 days it says that 14 give a more reliable
-  pattern. Bands use the accent color in two strengths with the median as a 2 px line over the
+  with fewer than 5 readings is a gap, never bridged. Shown for every period (1 to 90 days, on
+  request; it used to need 7 days and 5 days with readings); under 14 days it says that 14 give
+  a more reliable pattern. Bands use the accent color in two strengths with the median as a 2 px line over the
   target range; a legend names all three, and the table view lists every bin.
+- Low events and average by time of day (`apps/web/src/lib/slots.ts`, on request): 8 slots of
+  3 hours in local time, for every period. A low event follows the international consensus
+  (Battelino et al., Diabetes Care 2023): below the low limit for at least 15 minutes; it ends
+  after 15 minutes at or above it, so shorter recoveries merge into one event; readings more
+  than 15 minutes apart are a gap that an event never spans. Each event counts in the slot where
+  it started; events that went below the urgent-low limit are counted too (tooltip and table).
+  The bars are a single series in the low range color, not stacked low/urgent-low: the two range
+  colors are too close to tell apart as adjacent fills (ΔE 14.9 light, 12.1 dark with normal
+  vision). The average is the plain mean of the readings in a slot, shown with fewer than 5
+  readings as a gap; the bars start at zero, over the target range band. Both charts share
+  `components/slot-bars.ts`: direct value labels, a tooltip per slot from pointer or keyboard,
+  and a table. The average card's heading carries the mean of the whole period (the same figure
+  as "Average" in the statistics). A slot whose average is outside the target range is drawn in
+  Adwaita's `warning_color` rather than `warning_bg_color`: the latter has only about 2:1
+  contrast on a light card, too little for a mark. The legend, tooltip and table say "outside
+  the target range" in words.
+- History on narrow screens (≤ 640 px, where the bottom bar appears): one card at a time, like
+  AdwViewStack with an AdwInlineViewSwitcher under the period, instead of a long column; on
+  request. Considered: a swipeable carousel (AdwCarousel), which fights the charts' own pointer
+  exploration, and a list that opens each chart as a sub-page, which costs an extra tap and a
+  back button for every chart. The switcher is an ARIA tab list (arrow keys, Home, End); only the
+  chosen view is rendered. Time in range and the statistics share a view. The choice is kept for
+  the session; when a period has no chart of every reading, Readings falls back to Pattern.
 - Only periods of 1 and 3 days are charted reading by reading. From 7 days on (on request) the
   page shows the daily pattern and the statistics instead; a chart of every reading gets too
   dense to read (2,000 dots a week, 26,000 for 90 days, five times that with 1-minute sensors).
@@ -180,6 +203,15 @@ statistics charts are needed in a later phase.
 - If the key that sealed a day is no longer configured, the copy of that connection is dropped
   at startup and imported again: it is a copy of Nightscout, so nothing is lost, unlike the
   credentials.
+
+- Readings are kept for two years by default (`NSC_HISTORY_DAYS` 730, on request; it was 90),
+  up to 3650. Two years of 5-minute readings is about 5 MB, and the import takes about 12
+  minutes in the background. The history periods stay at most 90 days; the rest of the copy is
+  there for longer periods later and for when Nightscout is unavailable.
+- Settings → Stored data (`GET /api/v1/storage`, any signed-in user): counts and sizes of the
+  stored readings only, never values; database internals were left out on request. The reading
+  count is inside the encrypted rows, so every stored day is opened once; the result is cached
+  until a row changes (count, newest `updated_at`, first and last day).
 
 ## PWA and offline copy
 

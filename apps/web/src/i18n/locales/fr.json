@@ -228,9 +228,7 @@
     "treatmentsCaption": "Traitements"
   },
   "pattern": {
-    "summary": "Profil journalier sur {days} jours ({count} mesures). La médiane est la plus basse vers {lowTime} ({low} {unit}) et la plus haute vers {highTime} ({high} {unit}). Utilisez les flèches du clavier pour parcourir chaque demi-heure.",
-    "needsDays": "Le profil journalier nécessite des mesures sur au moins {minimum} jours de cette période.",
-    "needsDaysNow": "Le profil journalier nécessite des mesures sur au moins {minimum} jours de cette période (actuellement {days}).",
+    "summary": "Profil journalier sur {days} ({count} mesures). La médiane est la plus basse vers {lowTime} ({low} {unit}) et la plus haute vers {highTime} ({high} {unit}). Utilisez les flèches du clavier pour parcourir chaque demi-heure.",
     "median": "Médiane",
     "middle50": "50 % central",
     "middle90": "90 % central",
@@ -241,11 +239,34 @@
       "one": "{count} mesure",
       "other": "{count} mesures"
     },
-    "fewDays": "Calculé sur {days} jours. Au moins {recommended} jours donnent un profil plus fiable.",
+    "fewDays": "Calculé sur {days}. Au moins {recommended} jours donnent un profil plus fiable.",
     "tableLabel": "Profil journalier en tableau",
     "medianUnit": "Médiane ({unit})",
     "readingsColumn": "Mesures",
     "tooFew": "Moins de {minimum} mesures"
+  },
+  "slots": {
+    "events": {
+      "one": "{count} hypoglycémie",
+      "other": "{count} hypoglycémies"
+    },
+    "urgentOf": {
+      "one": "dont {count} sous {value} {unit}",
+      "other": "dont {count} sous {value} {unit}"
+    },
+    "lowsSummary": "Hypoglycémies selon l’heure : {total} sur {period}, le plus souvent entre {from} et {to}. Utilisez les flèches du clavier pour parcourir chaque tranche de 3 heures.",
+    "lowsNone": "Hypoglycémies selon l’heure : aucune sur {period}.",
+    "lowsColumn": "Hypoglycémies",
+    "urgentColumn": "Sous {value} {unit}",
+    "lowsTable": "Hypoglycémies selon l’heure sous forme de tableau",
+    "averageSummary": "Glycémie moyenne selon l’heure sur {period} : la plus basse entre {lowFrom} et {lowTo} ({low} {unit}), la plus haute entre {highFrom} et {highTo} ({high} {unit}). Utilisez les flèches du clavier pour parcourir chaque tranche de 3 heures.",
+    "averageValue": "Moyenne **{value}** {unit}",
+    "averageColumn": "Moyenne ({unit})",
+    "averageTable": "Moyenne selon l’heure sous forme de tableau",
+    "inRange": "Dans la plage cible",
+    "aboveRange": "Au-dessus de la plage cible",
+    "belowRange": "En dessous de la plage cible",
+    "outsideRange": "Hors de la plage cible"
   },
   "stats": {
     "notAvailable": "Non disponible",
@@ -306,7 +327,18 @@
     "days": {
       "one": "{count} jour",
       "other": "{count} jours"
-    }
+    },
+    "lows": "Hypoglycémies selon l’heure",
+    "lowsIntro": "Chaque fois que la glycémie est restée sous {value} {unit} pendant au moins 15 minutes, comptée dans la tranche de 3 heures où elle a commencé.",
+    "average": "Moyenne selon l’heure",
+    "averageWith": "Moyenne selon l’heure · {value} {unit}",
+    "averageIntro": "La moyenne de toutes les mesures de chaque tranche de 3 heures de la journée.",
+    "views": "Graphiques",
+    "viewReadings": "Mesures",
+    "viewPattern": "Profil",
+    "viewLows": "Hypos",
+    "viewAverage": "Moyenne",
+    "viewStats": "Statistiques"
   },
   "settings": {
     "title": "Réglages",
@@ -318,6 +350,8 @@
     "appearanceSub": "Langue, style et couleur d'accent",
     "connection": "Connexion",
     "connectionSub": "Votre site Nightscout",
+    "storage": "Données enregistrées",
+    "storageSub": "Mesures enregistrées en chiffres",
     "users": "Utilisateurs",
     "usersSub": "Comptes et rôles",
     "security": "Sécurité",
@@ -427,6 +461,29 @@
     "add": "Ajouter une connexion…",
     "deleteTitle": "Supprimer « {name} » ?",
     "deleteText": "L'adresse et les identifiants enregistrés sont retirés de Companion. Nightscout lui-même n'est pas modifié."
+  },
+  "storage": {
+    "loadFailed": "Impossible de charger les chiffres de stockage",
+    "readingsTitle": "Mesures enregistrées",
+    "readingsIntro": "Une copie des mesures de {name}, compressée et chiffrée sur ce serveur.",
+    "noConnection": "Aucune connexion Nightscout n’est active : aucune mesure n’est enregistrée.",
+    "importing": "Des mesures plus anciennes sont encore en cours d’importation depuis Nightscout.",
+    "count": "Mesures",
+    "days": "Jours",
+    "daysHint": "Une ligne chiffrée par jour (UTC)",
+    "oldest": "Mesure la plus ancienne",
+    "newest": "Mesure la plus récente",
+    "complete": "Période complète",
+    "completeHint": "Tout ce que Nightscout avait sur cette période est enregistré",
+    "retention": "Conservées pendant",
+    "interval": "Intervalle habituel",
+    "seconds": "{value} s",
+    "minutes": "{value} min",
+    "rawSize": "Taille en JSON",
+    "rawSizeHint": "Avant compression et chiffrement",
+    "storedSize": "Taille sur le disque",
+    "ratio": "{ratio}× plus petit après compression",
+    "perReading": "Par mesure"
   },
   "tokens": {
     "loadFailed": "Impossible de charger les jetons d'appareil",

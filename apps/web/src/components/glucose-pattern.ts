@@ -3,7 +3,6 @@ import { ref } from 'lit/directives/ref.js';
 import { formatGlucose, type GlucoseReading, type GlucoseUnit } from '@nsc/contracts/client';
 import {
   dailyPattern,
-  PATTERN_MIN_DAYS,
   PATTERN_MIN_PER_BIN,
   type DailyPattern,
   type PatternBin,
@@ -319,7 +318,7 @@ export class GlucosePattern extends LitElement {
     const lowest = bins.reduce((a, b) => (b.p50 < a.p50 ? b : a));
     const highest = bins.reduce((a, b) => (b.p50 > a.p50 ? b : a));
     return t('pattern.summary', {
-      days: p.days,
+      days: t('history.days', { count: p.days }),
       count: p.count,
       lowTime: clock(lowest.startMinute),
       low: this.g(lowest.p50),
@@ -332,16 +331,8 @@ export class GlucosePattern extends LitElement {
   override render() {
     const p = this.pattern!;
     const bins = p.bins.filter((b): b is PatternBin => b !== null);
-    if (p.days < PATTERN_MIN_DAYS || bins.length === 0) {
-      return html`<div class="empty">
-        <p>
-          ${
-            p.days > 0
-              ? t('pattern.needsDaysNow', { minimum: PATTERN_MIN_DAYS, days: p.days })
-              : t('pattern.needsDays', { minimum: PATTERN_MIN_DAYS })
-          }
-        </p>
-      </div>`;
+    if (bins.length === 0) {
+      return html`<div class="empty"><p>${t('chart.empty')}</p></div>`;
     }
     const { x, y, min, max } = this.scales(bins);
     const th = this.thresholds;
@@ -465,7 +456,10 @@ export class GlucosePattern extends LitElement {
       ${
         p.days < RECOMMENDED_DAYS
           ? html`<p class="caption dim">
-              ${t('pattern.fewDays', { days: p.days, recommended: RECOMMENDED_DAYS })}
+              ${t('pattern.fewDays', {
+                days: t('history.days', { count: p.days }),
+                recommended: RECOMMENDED_DAYS,
+              })}
             </p>`
           : nothing
       }
