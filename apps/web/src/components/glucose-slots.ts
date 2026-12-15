@@ -1,5 +1,12 @@
 import { LitElement, css, html } from 'lit';
-import { formatGlucose, type GlucoseReading, type GlucoseUnit } from '@nsc/contracts/client';
+import {
+  formatGlucose,
+  mgDlToMmol,
+  mmolToMgDl,
+  type GlucoseReading,
+  type GlucoseUnit,
+} from '@nsc/contracts/client';
+import { niceTicks } from '../lib/ticks.ts';
 import {
   averageBySlot,
   lowEvents,
@@ -115,10 +122,16 @@ export class GlucoseLows extends SlotCard {
         ...(s.urgent > 0 ? [t('slots.urgentOf', { count: s.urgent, ...urgent })] : []),
       ],
     }));
+    // Counts: whole numbers from zero.
+    const ticks = niceTicks(Math.max(...this.slots.map((s) => s.events)), true).map((v) => ({
+      value: v,
+      label: String(v),
+    }));
     return html`<slot-bars
       tone="low"
       .bars=${bars}
-      .yMax=${Math.max(1, ...this.slots.map((s) => s.events))}
+      .yMax=${ticks.at(-1)!.value}
+      .ticks=${ticks}
       summary=${this.summary()}
       tableLabel=${t('slots.lowsTable')}
       .columns=${[t('slots.lowsColumn'), t('slots.urgentColumn', urgent)]}
@@ -182,11 +195,19 @@ export class GlucoseSlotAverage extends SlotCard {
           }
         : { value: null, label: '', tooltip: [tooFew] },
     );
-    const yMax = Math.max(th.high + 40, ...filled.map(([s]) => s.meanMgDl * 1.15));
+    // Round values in the user's unit, from zero to above the high limit and the highest bar.
+    const mmol = this.unit === 'mmol/L';
+    const topMg = Math.max(th.high * 1.1, ...filled.map(([s]) => s.meanMgDl * 1.1));
+    const ticks = niceTicks(mmol ? mgDlToMmol(topMg) : topMg).map((v) => {
+      const mg = mmol ? mmolToMgDl(v) : v;
+      return { value: mg, label: this.g(mg) };
+    });
+    const yMax = ticks.at(-1)!.value;
     return html`<slot-bars
       tone="accent"
       .bars=${bars}
       .yMax=${yMax}
+      .ticks=${ticks}
       .band=${{ from: th.low, to: th.high }}
       .refLines=${[th.low, th.high].map((v) => ({ value: v, label: this.g(v) }))}
       summary=${this.summary(filled)}

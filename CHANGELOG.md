@@ -17,6 +17,9 @@ changes that need attention when updating; they are listed under **Upgrade notes
 - **History on phones:** the day and the period share one compact toolbar: the date switcher,
   and the period as a drop-down instead of six buttons in two rows, with the dates it covers as
   a caption below. A chart now fits on the screen below it.
+- **History:** the low events and average charts have a value axis: an axis line with round
+  values from zero and faint gridlines. The limits of the target range are labelled on the
+  right of the average chart.
 
 ### Fixed
 

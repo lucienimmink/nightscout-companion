@@ -130,8 +130,10 @@ statistics charts are needed in a later phase.
   colors are too close to tell apart as adjacent fills (ΔE 14.9 light, 12.1 dark with normal
   vision). The average is the plain mean of the readings in a slot, shown with fewer than 5
   readings as a gap; the bars start at zero, over the target range band. Both charts share
-  `components/slot-bars.ts`: direct value labels, a tooltip per slot from pointer or keyboard,
-  and a table. The average card's heading carries the mean of the whole period (the same figure
+  `components/slot-bars.ts`: direct value labels, a value axis (axis line, round ticks from
+  zero in the user's unit from `lib/ticks.ts`, faint gridlines; on request), a tooltip per slot
+  from pointer or keyboard, and a table. The limit lines are labelled on the right, so their
+  values never collide with the ticks. The average card's heading carries the mean of the whole period (the same figure
   as "Average" in the statistics). A slot whose average is outside the target range is drawn in
   Adwaita's `warning_color` rather than `warning_bg_color`: the latter has only about 2:1
   contrast on a light card, too little for a mark. The legend, tooltip and table say "outside

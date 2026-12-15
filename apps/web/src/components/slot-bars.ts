@@ -7,6 +7,8 @@ import { shared } from '../styles/shared.ts';
 import { t } from '../i18n/index.ts';
 
 const PAD = { top: 22, right: 12, bottom: 28, left: 44 };
+/** Room on the right for the labels of the limit lines, when there are any. */
+const PAD_RIGHT_LABELS = 40;
 const HEIGHT = 220;
 /** Rounded data end, as in libadwaita's level bars and the chart guidelines. */
 const RADIUS = 4;
@@ -50,6 +52,7 @@ export class SlotBars extends LitElement {
     yMax: { type: Number },
     band: { attribute: false },
     refLines: { attribute: false },
+    ticks: { attribute: false },
     tone: {},
     summary: {},
     tableLabel: {},
@@ -64,6 +67,8 @@ export class SlotBars extends LitElement {
   declare yMax: number;
   declare band: { from: number; to: number } | null;
   declare refLines: { value: number; label: string }[];
+  /** The value axis: gridlines and labels from zero up; the last one is the top (yMax). */
+  declare ticks: { value: number; label: string }[];
   /** Bar color: the accent, or the low range color. */
   declare tone: 'accent' | 'low';
   declare summary: string;
@@ -109,6 +114,15 @@ export class SlotBars extends LitElement {
       .grid {
         stroke: var(--border-color);
         stroke-width: 1;
+      }
+      .axis-line {
+        stroke: var(--border-color);
+        stroke-width: 1;
+      }
+      .value-grid {
+        stroke: var(--border-color);
+        stroke-width: 1;
+        opacity: 0.5;
       }
       .baseline {
         stroke: var(--border-color);
@@ -213,6 +227,7 @@ export class SlotBars extends LitElement {
     this.yMax = 1;
     this.band = null;
     this.refLines = [];
+    this.ticks = [];
     this.tone = 'accent';
     this.summary = '';
     this.tableLabel = '';
@@ -238,8 +253,13 @@ export class SlotBars extends LitElement {
     if (changed.has('tone')) this.setAttribute('tone', this.tone);
   }
 
+  /** Right padding: wider when the limit lines are labelled there. */
+  private get padRight(): number {
+    return this.refLines.length ? PAD_RIGHT_LABELS : PAD.right;
+  }
+
   private geometry() {
-    const innerW = Math.max(10, this.width - PAD.left - PAD.right);
+    const innerW = Math.max(10, this.width - PAD.left - this.padRight);
     const innerH = HEIGHT - PAD.top - PAD.bottom;
     const slotW = innerW / SLOT_COUNT;
     const barW = Math.max(4, Math.min(MAX_BAR_PX, slotW * 0.62));
@@ -321,6 +341,12 @@ export class SlotBars extends LitElement {
           }
           ${sel !== null ? svg`<rect class="hover" x=${x(sel)} y=${PAD.top} width=${slotW} height=${base - PAD.top} rx="6"></rect>` : nothing}
           <g class="axis">
+            ${this.ticks.map(
+              (tk) =>
+                svg`${tk.value > 0 ? svg`<line class="value-grid" x1=${PAD.left} x2=${this.width - this.padRight} y1=${y(tk.value)} y2=${y(tk.value)}></line>` : nothing}
+                <text x=${PAD.left - 6} y=${y(tk.value) + 4} text-anchor="end">${tk.label}</text>`,
+            )}
+            <line class="axis-line" x1=${PAD.left} x2=${PAD.left} y1=${PAD.top} y2=${base}></line>
             ${ticks.map(
               (m) =>
                 svg`<line class="grid" x1=${tickX(m)} x2=${tickX(m)} y1=${base} y2=${base + 4}></line>
@@ -328,14 +354,14 @@ export class SlotBars extends LitElement {
             )}
             ${lines.map(
               (l) =>
-                svg`<line class="threshold" x1=${PAD.left} x2=${this.width - PAD.right} y1=${y(l.value)} y2=${y(l.value)}></line>
-                <text x=${PAD.left - 6} y=${y(l.value) + 4} text-anchor="end">${l.label}</text>`,
+                svg`<line class="threshold" x1=${PAD.left} x2=${this.width - this.padRight} y1=${y(l.value)} y2=${y(l.value)}></line>
+                <text x=${this.width - this.padRight + 4} y=${y(l.value) + 4} text-anchor="start">${l.label}</text>`,
             )}
           </g>
           <line
             class="baseline"
             x1=${PAD.left}
-            x2=${this.width - PAD.right}
+            x2=${this.width - this.padRight}
             y1=${base}
             y2=${base}
           ></line>
