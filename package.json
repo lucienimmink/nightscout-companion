@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter @nsc/web test:e2e",
+    "screenshots": "pnpm build && pnpm --filter @nsc/web exec playwright install chromium && pnpm --filter @nsc/web screenshots",
     "docker:build": "node scripts/docker.mjs build",
     "docker:push": "node scripts/docker.mjs push",
     "docker:up": "node scripts/docker.mjs up",

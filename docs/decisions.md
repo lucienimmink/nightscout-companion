@@ -143,6 +143,10 @@ statistics charts are needed in a later phase.
   back button for every chart. The switcher is an ARIA tab list (arrow keys, Home, End); only the
   chosen view is rendered. Time in range and the statistics share a view. The choice is kept for
   the session; when a period has no chart of every reading, Readings falls back to Pattern.
+  On the same screens the day and the period are one toolbar instead of a boxed list of two
+  rows: the date switcher and the period as a native `<select>` (instead of six linked buttons
+  in two rows), without visible titles (they are the accessible names), and the dates the
+  period covers as a caption below; on request, so a chart fits below the controls.
 - Only periods of 1 and 3 days are charted reading by reading. From 7 days on (on request) the
   page shows the daily pattern and the statistics instead; a chart of every reading gets too
   dense to read (2,000 dots a week, 26,000 for 90 days, five times that with 1-minute sensors).

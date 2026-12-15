@@ -3,7 +3,7 @@ import base from './playwright.config.ts';
 
 /**
  * Regenerates the README screenshots in docs/screenshots from synthetic demo data:
- * `pnpm build && pnpm --filter @nsc/web screenshots`.
+ * `pnpm screenshots` in the repository root (builds first).
  */
 export default defineConfig({
   ...base,

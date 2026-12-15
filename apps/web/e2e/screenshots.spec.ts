@@ -1,6 +1,6 @@
 /**
  * README screenshots from synthetic demo data (MOCK_SCENARIO=demo). Not part of the test
- * suite; run with `pnpm --filter @nsc/web screenshots` after `pnpm build`.
+ * suite; run `pnpm screenshots` in the repository root (builds first).
  */
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -65,6 +65,20 @@ test.describe.serial('screenshots', () => {
     // The page reloads itself until the background import has stored the whole period.
     await expect(page.getByText(/Readings are stored from/)).toHaveCount(0, { timeout: 110_000 });
     await page.screenshot({ path: `${OUT}/insights.png` });
+  });
+
+  test('history on a phone: one chart at a time', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await page.getByRole('link', { name: 'History' }).first().click();
+    await page.getByRole('combobox', { name: 'Period' }).selectOption({ label: '30 days' });
+    // Long periods have no tab for the chart of every reading: wait until it has gone.
+    await expect(page.getByRole('tab')).toHaveCount(4, { timeout: 60_000 });
+    await page.getByRole('tab', { name: 'Average' }).click();
+    await expect(page.getByRole('heading', { name: /^Average by time of day · / })).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.screenshot({ path: `${OUT}/mobile-history.png` });
   });
 
   test('mobile', async ({ page }) => {

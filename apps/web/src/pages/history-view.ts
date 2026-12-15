@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { formatGlucose } from '@nsc/contracts/client';
 import type {
   GlucoseReading,
@@ -200,41 +201,41 @@ export class HistoryView extends LitElement {
           0 1px 3px var(--card-shade-color),
           0 0 0 1px var(--card-shade-color);
       }
+      /* Narrow screens: one toolbar for the day and the period, and a caption. */
+      .compact-controls {
+        display: grid;
+        gap: 4px;
+      }
+      .compact-controls .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .compact-controls .linked > input {
+        width: auto;
+        height: 36px;
+        min-height: 0;
+        padding: 0 8px;
+        border-radius: 0;
+        margin: 0 1px;
+        font-variant-numeric: tabular-nums;
+      }
+      .compact-controls select {
+        width: auto;
+        min-height: 0;
+        height: 36px;
+        padding: 0 8px;
+        margin-inline-start: auto;
+        font-weight: 700;
+      }
+      .compact-controls .caption {
+        margin: 0;
+      }
       .icon-button {
         min-width: 36px;
         padding: 7px 10px;
         font-size: 1.1rem;
-      }
-      @media (max-width: 560px) {
-        .controls > li {
-          flex-wrap: wrap;
-        }
-        .controls .row-title {
-          flex-basis: 100%;
-        }
-        /* Six periods do not fit in one row on a phone: two rows of three. */
-        .controls .linked.spans {
-          flex: 1 1 100%;
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 1px;
-        }
-        .linked.spans > button {
-          margin: 0;
-          border-radius: 0;
-        }
-        .linked.spans > button:nth-child(1) {
-          border-top-left-radius: var(--radius-button);
-        }
-        .linked.spans > button:nth-child(3) {
-          border-top-right-radius: var(--radius-button);
-        }
-        .linked.spans > button:nth-child(4) {
-          border-bottom-left-radius: var(--radius-button);
-        }
-        .linked.spans > button:nth-child(6) {
-          border-bottom-right-radius: var(--radius-button);
-        }
       }
     `,
   ];
@@ -316,6 +317,11 @@ export class HistoryView extends LitElement {
         }
       }
     }
+  }
+
+  private setSpan(span: Span) {
+    this.span = span;
+    void this.load();
   }
 
   private shift(days: number) {
@@ -550,7 +556,9 @@ export class HistoryView extends LitElement {
         : cards[view]();
     return html`
       <div class="view-switcher" role="tablist" aria-label=${t('history.views')}>
-        ${views.map(
+        ${repeat(
+          views,
+          (v) => v.id,
           (v, i) =>
             html`<button
               id="tab-${v.id}"
@@ -589,71 +597,113 @@ export class HistoryView extends LitElement {
     });
   }
 
-  override render() {
+  /**
+   * Previous period, the last day, next period: linked, like GNOME Calendar's date switcher.
+   * Labelled by the visible "Day" title on wide screens, by an accessible name on narrow ones.
+   */
+  private dateSwitcher(today: string) {
+    const label = this.narrow ? { name: t('history.day') } : { by: 'day-l' };
+    return html`<div
+      class="linked"
+      role="group"
+      aria-label=${label.name ?? nothing}
+      aria-labelledby=${label.by ?? nothing}
+    >
+      <button
+        class="icon-button"
+        @click=${() => this.shift(-this.span)}
+        aria-label=${t('history.earlier')}
+        title=${t('history.earlier')}
+      >
+        <span class="flip-rtl" aria-hidden="true">‹</span>
+      </button>
+      <input
+        id="day"
+        type="date"
+        aria-label=${label.name ?? nothing}
+        aria-labelledby=${label.by ?? nothing}
+        max=${today}
+        .value=${this.day}
+        @change=${(e: Event) => {
+          const v = (e.target as HTMLInputElement).value;
+          if (v) {
+            this.day = v;
+            void this.load();
+          }
+        }}
+      />
+      <button
+        class="icon-button"
+        @click=${() => this.shift(this.span)}
+        ?disabled=${this.day >= today}
+        aria-label=${t('history.later')}
+        title=${t('history.later')}
+      >
+        <span class="flip-rtl" aria-hidden="true">›</span>
+      </button>
+    </div>`;
+  }
+
+  private spinner() {
+    return this.loading
+      ? html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>`
+      : nothing;
+  }
+
+  /**
+   * Wide screens: a boxed list with a row for the day and one for the period (six linked
+   * buttons). Narrow screens: one toolbar, the date switcher and the period as a drop-down, with
+   * the period it covers as a caption below, so the charts start right under it.
+   */
+  private renderControls() {
     const { from, to } = this.range();
     const today = toDateInput(new Date());
-
-    return html`
-      <h1 class="title-2">${t('history.title')}</h1>
-      <ul class="boxed-list controls" aria-label=${t('history.selection')}>
-        <li>
-          <span class="row-title">
-            <span id="day-l">${t('history.day')}</span>
-            <span class="subtitle">${formatRange(from, to)}</span>
-          </span>
-          ${this.loading ? html`<span class="spinner" role="status" aria-label=${t('common.loading')}></span>` : nothing}
-          <div class="linked" role="group" aria-labelledby="day-l">
-            <button
-              class="icon-button"
-              @click=${() => this.shift(-this.span)}
-              aria-label=${t('history.earlier')}
-              title=${t('history.earlier')}
-            >
-              <span class="flip-rtl" aria-hidden="true">‹</span>
-            </button>
-            <input
-              id="day"
-              type="date"
-              aria-labelledby="day-l"
-              max=${today}
-              .value=${this.day}
-              @change=${(e: Event) => {
-                const v = (e.target as HTMLInputElement).value;
-                if (v) {
-                  this.day = v;
-                  void this.load();
-                }
-              }}
-            />
-            <button
-              class="icon-button"
-              @click=${() => this.shift(this.span)}
-              ?disabled=${this.day >= today}
-              aria-label=${t('history.later')}
-              title=${t('history.later')}
-            >
-              <span class="flip-rtl" aria-hidden="true">›</span>
-            </button>
-          </div>
-        </li>
-        <li>
-          <span class="row-title" id="span-l">${t('history.period')}</span>
-          <div class="linked spans" role="group" aria-labelledby="span-l">
+    if (this.narrow) {
+      return html`<div class="compact-controls" role="group" aria-label=${t('history.selection')}>
+        <div class="bar">
+          ${this.dateSwitcher(today)} ${this.spinner()}
+          <select
+            aria-label=${t('history.period')}
+            @change=${(e: Event) =>
+              this.setSpan(Number((e.target as HTMLSelectElement).value) as Span)}
+          >
             ${SPANS.map(
               (s) =>
-                html`<button
-                  aria-pressed=${s === this.span}
-                  @click=${() => {
-                    this.span = s;
-                    void this.load();
-                  }}
-                >
+                html`<option value=${s} ?selected=${s === this.span}>
                   ${t('history.days', { count: s })}
-                </button>`,
+                </option>`,
             )}
-          </div>
-        </li>
-      </ul>
+          </select>
+        </div>
+        <p class="caption dim">${formatRange(from, to)}</p>
+      </div>`;
+    }
+    return html`<ul class="boxed-list controls" aria-label=${t('history.selection')}>
+      <li>
+        <span class="row-title">
+          <span id="day-l">${t('history.day')}</span>
+          <span class="subtitle">${formatRange(from, to)}</span>
+        </span>
+        ${this.spinner()} ${this.dateSwitcher(today)}
+      </li>
+      <li>
+        <span class="row-title" id="span-l">${t('history.period')}</span>
+        <div class="linked spans" role="group" aria-labelledby="span-l">
+          ${SPANS.map(
+            (s) =>
+              html`<button aria-pressed=${s === this.span} @click=${() => this.setSpan(s)}>
+                ${t('history.days', { count: s })}
+              </button>`,
+          )}
+        </div>
+      </li>
+    </ul>`;
+  }
+
+  override render() {
+    return html`
+      <h1 class="title-2">${t('history.title')}</h1>
+      ${this.renderControls()}
       ${
         this.error
           ? html`<div class="banner error" role="alert">

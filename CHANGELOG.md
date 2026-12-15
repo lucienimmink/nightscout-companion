@@ -7,6 +7,22 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ## [Unreleased]
 
+### Added
+
+- `pnpm screenshots` builds the app and regenerates the README screenshots in one go,
+  including a new one of the history on a phone.
+
+### Changed
+
+- **History on phones:** the day and the period share one compact toolbar: the date switcher,
+  and the period as a drop-down instead of six buttons in two rows, with the dates it covers as
+  a caption below. A chart now fits on the screen below it.
+
+### Fixed
+
+- **History on phones:** a chart tab tapped while a new period was loading could open another
+  chart than the one tapped.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

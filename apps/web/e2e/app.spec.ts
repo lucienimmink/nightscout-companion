@@ -777,8 +777,18 @@ test.describe.serial('Nightscout Companion', () => {
     await page.getByRole('tab', { name: 'Statistics' }).click();
     await expect(page.getByRole('heading', { name: 'Time in range', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Statistics' })).toBeVisible();
+    // On a phone the day and the period share one toolbar: the period is a drop-down next to
+    // the date, and the dates it covers are a caption below.
+    const period = page.getByRole('combobox', { name: 'Period' });
+    await expect(period).toHaveValue('1');
+    const select = (await period.boundingBox())!;
+    const date = (await page.getByRole('textbox', { name: 'Day' }).boundingBox())!;
+    expect(Math.abs(select.y + select.height / 2 - (date.y + date.height / 2))).toBeLessThan(4);
+    await expect(page.getByRole('group', { name: 'Period selection' })).toContainText(
+      /\d{1,2}:\d{2}/,
+    );
     // A long period has no chart of every reading, so no tab for it; the view stays.
-    await page.getByRole('button', { name: '7 days' }).click();
+    await period.selectOption({ label: '7 days' });
     await expect(tabs.getByRole('tab')).toHaveCount(4);
     await expect(page.getByRole('tab', { name: 'Statistics' })).toHaveAttribute(
       'aria-selected',
@@ -820,6 +830,8 @@ test.describe.serial('Nightscout Companion', () => {
 
     // The header stays visible during the slide too, also when the page is scrolled so that its
     // content runs behind the header: the header looks the same halfway through the transition.
+    // The statistics are the longest view of the history page.
+    await page.getByRole('tab', { name: 'Statistics' }).click();
     await page.evaluate(() => window.scrollTo(0, 400));
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     const box = (await page.locator('app-shell header').boundingBox())!;

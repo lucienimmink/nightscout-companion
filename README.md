@@ -36,9 +36,10 @@ site. You don't need to change Nightscout.
 
 ![History of one day with time in range and statistics](docs/screenshots/history.png)
 
-![30 days of history: the daily pattern, time in range, statistics and GMI](docs/screenshots/insights.png)
+![30 days of history: the daily pattern, low events and average by time of day, time in range, statistics and GMI](docs/screenshots/insights.png)
 
 <img src="docs/screenshots/mobile.png" alt="Dashboard on a phone, with the view switcher at the bottom" width="390" />
+<img src="docs/screenshots/mobile-history.png" alt="History on a phone: one chart at a time, here the average by time of day, chosen with the switcher under the period" width="390" />
 
 </details>
 
@@ -453,17 +454,17 @@ cp .env.example .env    # set NSC_ENCRYPTION_KEY, and for a local Nightscout:
 pnpm dev                # API on :8080 (Node runs the TypeScript directly), Vite on :5173
 ```
 
-| Command                                          | What it does                                                                                                 |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `pnpm lint`                                      | ESLint and a Prettier check                                                                                  |
-| `pnpm typecheck`                                 | TypeScript strict, all packages                                                                              |
-| `pnpm test`                                      | Vitest: unit and integration tests (Fastify, SQLite, mock Nightscout, SSE)                                   |
-| `pnpm build`                                     | Builds contracts, server and web                                                                             |
-| `pnpm test:e2e`                                  | Playwright against the production build (run `pnpm build` first)                                             |
-| `pnpm docker:up` / `docker:down` / `docker:logs` | `docker compose up -d --build` / `down` / `logs -f`                                                          |
-| `pnpm docker:build`                              | Build the image locally, tagged `nightscout-companion:latest` plus the Docker Hub `:latest` and `:<version>` |
-| `pnpm --filter @nsc/web screenshots`             | Regenerate the README screenshots in `docs/screenshots` from synthetic demo data (run `pnpm build` first)    |
-| `pnpm docker:push`                               | Build for `linux/amd64` and `linux/arm64` and push `:<version>` and `:latest` to Docker Hub                  |
+| Command                                          | What it does                                                                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`                                      | ESLint and a Prettier check                                                                                    |
+| `pnpm typecheck`                                 | TypeScript strict, all packages                                                                                |
+| `pnpm test`                                      | Vitest: unit and integration tests (Fastify, SQLite, mock Nightscout, SSE)                                     |
+| `pnpm build`                                     | Builds contracts, server and web                                                                               |
+| `pnpm test:e2e`                                  | Playwright against the production build (run `pnpm build` first)                                               |
+| `pnpm docker:up` / `docker:down` / `docker:logs` | `docker compose up -d --build` / `down` / `logs -f`                                                            |
+| `pnpm docker:build`                              | Build the image locally, tagged `nightscout-companion:latest` plus the Docker Hub `:latest` and `:<version>`   |
+| `pnpm screenshots`                               | Builds, then regenerates the README screenshots in `docs/screenshots` from synthetic demo data (a few minutes) |
+| `pnpm docker:push`                               | Build for `linux/amd64` and `linux/arm64` and push `:<version>` and `:latest` to Docker Hub                    |
 
 ### Publishing the image
 
