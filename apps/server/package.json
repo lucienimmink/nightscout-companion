@@ -18,7 +18,7 @@
     "@fastify/rate-limit": "11.3.0",
     "@fastify/static": "11.0.0",
     "@nsc/contracts": "workspace:*",
-    "@simplewebauthn/server": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "fastify": "5.12.9",
     "zod": "4.6.7"
   },
