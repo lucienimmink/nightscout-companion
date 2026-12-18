@@ -7,6 +7,8 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+
 ### Added
 
 - `pnpm screenshots` builds the app and regenerates the README screenshots in one go,
@@ -192,7 +194,8 @@ The first tagged release.
 - One Docker image for the API and the web app.
 - Light animations in the charts, README screenshots, and no indexing by search engines.
 
-[Unreleased]: https://github.com/lucienimmink/nightscout-companion/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/lucienimmink/nightscout-companion/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/lucienimmink/nightscout-companion/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/lucienimmink/nightscout-companion/compare/v0.1.2...v0.1.3
