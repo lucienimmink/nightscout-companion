@@ -157,8 +157,8 @@
     "lastHours": "最近 {hours} 小时",
     "period": "时间段",
     "chartLabel": "血糖，最近 {hours} 小时",
-    "prediction": "**预测**未来 {window}：仅根据最近两次读数估算。它不考虑饮食、胰岛素或运动。**请勿用于治疗决策。**",
-    "noPrediction": "无预测：需要两次间隔约 5 分钟的最新读数。",
+    "prediction": "**预测**未来 {window}：仅根据最近 20 分钟的读数估算。它不考虑饮食、胰岛素或运动。**请勿用于治疗决策。**",
+    "noPrediction": "无预测：需要最近 20 分钟内至少三次读数，且分布在约 10 分钟内。",
     "timeInRange": "目标范围内时间"
   },
   "sync": {
@@ -376,7 +376,7 @@
     "keepOfflineHint": "无法连接服务器时，仍可查看最新数据，并清楚标明其时间。退出登录时删除。",
     "prediction": "预测",
     "showPrediction": "显示预测",
-    "showPredictionHint": "根据最近两次读数，在仪表板图表上估算接下来的血糖值。它不考虑饮食、胰岛素或运动。请勿用于治疗决策。",
+    "showPredictionHint": "根据最近 20 分钟的读数，在仪表板图表上估算接下来的血糖值。它不考虑饮食、胰岛素或运动。请勿用于治疗决策。",
     "predictionWindow": "预测时长",
     "predictionWindowHint": "最多预测 2 小时。",
     "minutesShort": "{minutes} 分钟",

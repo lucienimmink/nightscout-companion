@@ -3,8 +3,10 @@ import type { GlucoseReading } from '@nsc/contracts/client';
 /**
  * A short-term glucose estimate with the AR2 model that Nightscout uses for its forecast
  * (cgm-remote-monitor, lib/plugins/ar2.js): a second-order autoregression on ln(BG / 140)
- * in 5-minute steps. It only extrapolates the last two readings: it knows nothing about food,
- * insulin or activity, so it is never for treatment decisions.
+ * in 5-minute steps. Nightscout starts it from the last two readings; here it starts from a
+ * weighted straight-line fit through the readings of the last 20 minutes, so one noisy reading
+ * does not swing the whole forecast. It knows nothing about food, insulin or activity, so it is
+ * never for treatment decisions.
  */
 const BG_REF = 140;
 const AR = [-0.723, 1.716] as const;
@@ -12,9 +14,13 @@ const STEP_MS = 5 * 60_000;
 /** Values are kept in the range a CGM reports. */
 const MIN_MGDL = 39;
 const MAX_MGDL = 400;
-/** The reading before the latest must be about one step earlier. */
-const PREVIOUS_MIN_MS = 4 * 60_000;
-const PREVIOUS_MAX_MS = 6 * 60_000;
+/** Readings up to this long before the latest are fitted (5 at a 5-minute interval). */
+const FIT_WINDOW_MS = 20 * 60_000;
+/** A fit needs at least this many readings, the oldest at least FIT_MIN_SPAN_MS before the latest. */
+const FIT_MIN_READINGS = 3;
+const FIT_MIN_SPAN_MS = 9 * 60_000;
+/** In the fit, a reading's weight halves for every this much it is older than the latest. */
+const FIT_HALF_LIFE_MS = 10 * 60_000;
 /** Longest prediction offered (see PREDICTION_MINUTES). */
 export const MAX_PREDICTION_MINUTES = 120;
 
@@ -39,9 +45,48 @@ export function coneWidth(step: number): number {
 const clamp = (v: number) => Math.min(MAX_MGDL, Math.max(MIN_MGDL, v));
 
 /**
+ * Weighted least-squares line through ln(BG / 140) of the readings in the fit window, as its
+ * level at the latest reading and at one step before it. Null without enough readings.
+ */
+function fitStart(readings: GlucoseReading[], latestMs: number): [number, number] | null {
+  let sw = 0;
+  let sx = 0;
+  let sy = 0;
+  let sxx = 0;
+  let sxy = 0;
+  let count = 0;
+  let span = 0;
+  for (let i = readings.length - 1; i >= 0; i--) {
+    const r = readings[i]!;
+    const age = latestMs - Date.parse(r.timestamp);
+    if (age > FIT_WINDOW_MS) break;
+    if (age < 0 || !(r.valueMgDl > 0)) continue;
+    // x in steps before the latest (0 at the latest, positive going back).
+    const x = age / STEP_MS;
+    const y = Math.log(r.valueMgDl / BG_REF);
+    const w = 0.5 ** (age / FIT_HALF_LIFE_MS);
+    sw += w;
+    sx += w * x;
+    sy += w * y;
+    sxx += w * x * x;
+    sxy += w * x * y;
+    count++;
+    span = Math.max(span, age);
+  }
+  if (count < FIT_MIN_READINGS || span < FIT_MIN_SPAN_MS) return null;
+  const mx = sx / sw;
+  const my = sy / sw;
+  const varX = sxx / sw - mx * mx;
+  // Change in ln per step back in time: the opposite of the trend.
+  const back = (sxy / sw - mx * my) / varX;
+  const curr = my - back * mx;
+  return [curr + back, curr];
+}
+
+/**
  * Predicted values every 5 minutes after the latest reading, for `minutes` (at most 120).
- * Null when there is no basis for one: the latest reading is older than `maxAgeMs`, or there
- * is no reading 4–6 minutes before it.
+ * Null when there is no basis for one: the latest reading is older than `maxAgeMs`, or the
+ * last 20 minutes hold fewer than 3 readings spanning at least 9 minutes.
  */
 export function predict(
   readings: GlucoseReading[],
@@ -53,20 +98,11 @@ export function predict(
   if (!latest) return null;
   const latestMs = Date.parse(latest.timestamp);
   if (now - latestMs > maxAgeMs) return null;
-  let previous: GlucoseReading | undefined;
-  for (let i = readings.length - 2; i >= 0; i--) {
-    const gap = latestMs - Date.parse(readings[i]!.timestamp);
-    if (gap > PREVIOUS_MAX_MS) break;
-    if (gap >= PREVIOUS_MIN_MS) {
-      previous = readings[i];
-      break;
-    }
-  }
-  if (!previous) return null;
+  const start = fitStart(readings, latestMs);
+  if (!start) return null;
 
   const steps = Math.round(Math.min(minutes, MAX_PREDICTION_MINUTES) / 5);
-  let prev = Math.log(previous.valueMgDl / BG_REF);
-  let curr = Math.log(latest.valueMgDl / BG_REF);
+  let [prev, curr] = start;
   const points: PredictionPoint[] = [];
   for (let step = 1; step <= steps; step++) {
     [prev, curr] = [curr, AR[0] * prev + AR[1] * curr];

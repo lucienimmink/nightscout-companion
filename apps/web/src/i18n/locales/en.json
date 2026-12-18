@@ -160,8 +160,8 @@
     "lastHours": "Last {hours} hours",
     "period": "Period",
     "chartLabel": "Glucose, last {hours} hours",
-    "prediction": "**Prediction** for the next {window}: an estimate from the last two readings only. It knows nothing about food, insulin or exercise. **Do not use it for treatment decisions.**",
-    "noPrediction": "No prediction: it needs two recent readings about 5 minutes apart.",
+    "prediction": "**Prediction** for the next {window}: an estimate from the readings of the last 20 minutes only. It knows nothing about food, insulin or exercise. **Do not use it for treatment decisions.**",
+    "noPrediction": "No prediction: it needs at least three readings from the last 20 minutes, spread over about 10 minutes.",
     "timeInRange": "Time in range"
   },
   "sync": {
@@ -384,7 +384,7 @@
     "keepOfflineHint": "Lets you view the most recent data, clearly marked with its age, when the server cannot be reached. Removed when you sign out.",
     "prediction": "Prediction",
     "showPrediction": "Show prediction",
-    "showPredictionHint": "An estimate of the coming glucose values on the dashboard chart, from the last two readings. It knows nothing about food, insulin or exercise. Do not use it for treatment decisions.",
+    "showPredictionHint": "An estimate of the coming glucose values on the dashboard chart, from the readings of the last 20 minutes. It knows nothing about food, insulin or exercise. Do not use it for treatment decisions.",
     "predictionWindow": "Prediction window",
     "predictionWindowHint": "At most 2 hours ahead.",
     "minutesShort": "{minutes} min",

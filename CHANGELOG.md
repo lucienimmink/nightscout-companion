@@ -14,6 +14,9 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ### Changed
 
+- **Prediction:** based on all readings of the last 20 minutes instead of only the last two,
+  with recent readings counting most, so one noisy reading no longer swings the forecast. It
+  needs at least three readings spread over about 10 minutes.
 - **History on phones:** the day and the period share one compact toolbar: the date switcher,
   and the period as a drop-down instead of six buttons in two rows, with the dates it covers as
   a caption below. A chart now fits on the screen below it.

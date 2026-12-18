@@ -160,8 +160,8 @@
     "lastHours": "Últimas {hours} horas",
     "period": "Periodo",
     "chartLabel": "Glucosa, últimas {hours} horas",
-    "prediction": "**Predicción** para los próximos {window}: una estimación basada solo en las dos últimas lecturas. No tiene en cuenta comida, insulina ni ejercicio. **No la uses para decidir tratamientos.**",
-    "noPrediction": "Sin predicción: necesita dos lecturas recientes con unos 5 minutos de diferencia.",
+    "prediction": "**Predicción** para los próximos {window}: una estimación basada solo en las lecturas de los últimos 20 minutos. No tiene en cuenta comida, insulina ni ejercicio. **No la uses para decidir tratamientos.**",
+    "noPrediction": "Sin predicción: necesita al menos tres lecturas de los últimos 20 minutos, repartidas en unos 10 minutos.",
     "timeInRange": "Tiempo en rango"
   },
   "sync": {
@@ -384,7 +384,7 @@
     "keepOfflineHint": "Permite ver los datos más recientes, claramente marcados con su antigüedad, cuando no se puede contactar con el servidor. Se borran al cerrar sesión.",
     "prediction": "Predicción",
     "showPrediction": "Mostrar predicción",
-    "showPredictionHint": "Una estimación de los próximos valores de glucosa en el gráfico del panel, basada en las dos últimas lecturas. No tiene en cuenta comida, insulina ni ejercicio. No la uses para decidir tratamientos.",
+    "showPredictionHint": "Una estimación de los próximos valores de glucosa en el gráfico del panel, basada en las lecturas de los últimos 20 minutos. No tiene en cuenta comida, insulina ni ejercicio. No la uses para decidir tratamientos.",
     "predictionWindow": "Horizonte de predicción",
     "predictionWindowHint": "Como máximo 2 horas.",
     "minutesShort": "{minutes} min",

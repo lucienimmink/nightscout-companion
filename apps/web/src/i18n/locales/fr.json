@@ -160,8 +160,8 @@
     "lastHours": "Dernières {hours} heures",
     "period": "Période",
     "chartLabel": "Glycémie, dernières {hours} heures",
-    "prediction": "**Prévision** pour les {window} à venir : une estimation fondée uniquement sur les deux dernières mesures. Elle ne tient compte ni des repas, ni de l'insuline, ni de l'activité physique. **Ne l'utilisez pas pour des décisions de traitement.**",
-    "noPrediction": "Pas de prévision : il faut deux mesures récentes espacées d'environ 5 minutes.",
+    "prediction": "**Prévision** pour les {window} à venir : une estimation fondée uniquement sur les mesures des 20 dernières minutes. Elle ne tient compte ni des repas, ni de l'insuline, ni de l'activité physique. **Ne l'utilisez pas pour des décisions de traitement.**",
+    "noPrediction": "Pas de prévision : il faut au moins trois mesures des 20 dernières minutes, réparties sur environ 10 minutes.",
     "timeInRange": "Temps dans la cible"
   },
   "sync": {
@@ -384,7 +384,7 @@
     "keepOfflineHint": "Permet de voir les données les plus récentes, clairement datées, quand le serveur est injoignable. Supprimées à la déconnexion.",
     "prediction": "Prévision",
     "showPrediction": "Afficher la prévision",
-    "showPredictionHint": "Une estimation des prochaines glycémies sur la courbe du tableau de bord, à partir des deux dernières mesures. Elle ne tient compte ni des repas, ni de l'insuline, ni de l'activité physique. Ne l'utilisez pas pour des décisions de traitement.",
+    "showPredictionHint": "Une estimation des prochaines glycémies sur la courbe du tableau de bord, à partir des mesures des 20 dernières minutes. Elle ne tient compte ni des repas, ni de l'insuline, ni de l'activité physique. Ne l'utilisez pas pour des décisions de traitement.",
     "predictionWindow": "Horizon de prévision",
     "predictionWindowHint": "2 heures au maximum.",
     "minutesShort": "{minutes} min",

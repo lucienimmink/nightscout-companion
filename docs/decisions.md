@@ -312,12 +312,20 @@ statistics charts are needed in a later phase.
 
 - Optional (off by default, per account), on the dashboard chart only, for 30 minutes up to
   2 hours ahead. Never from an offline copy, and only when the latest reading is not stale and
-  there is a reading 4–6 minutes before it; otherwise the chart says there is no prediction.
+  the last 20 minutes hold at least 3 readings spanning at least 9 minutes; otherwise the chart
+  says there is no prediction.
 - The AR2 model of Nightscout's forecast (`lib/plugins/ar2.js` in cgm-remote-monitor): a
   second-order autoregression on ln(BG / 140) in 5-minute steps with coefficients −0.723 and
   1.716 (`apps/web/src/lib/prediction.ts`). Chosen because Nightscout users know it, it is
   published and simple, and it needs only the glucose readings. It knows nothing about food,
   insulin or activity, and it drifts back towards 140 mg/dL over time.
+- Nightscout starts AR2 from the last two readings, so one noisy reading swings the whole
+  forecast. Here it starts from a weighted least-squares line through ln(BG / 140) of the
+  readings in the last 20 minutes (5 at a 5-minute interval, 21 at a 1-minute one), a
+  reading's weight halving every 10 minutes it is older than the latest: the line's level at the
+  latest reading and 5 minutes before it are AR2's two inputs. On a steady trend this is the
+  same as Nightscout; noise counts for less, and a change of trend still shows within a few
+  readings.
 - The band is ±w in ln space around the line. Nightscout's cone covers 13 steps (0.020 to 0.201);
   w(n) = 0.0205·n ÷ (1 + 0.02507·n) follows it at both ends and keeps widening, more and more
   slowly, up to 24 steps (0.31). Values are kept within 39–400 mg/dL.

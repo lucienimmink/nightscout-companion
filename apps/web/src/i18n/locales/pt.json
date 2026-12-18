@@ -160,8 +160,8 @@
     "lastHours": "Últimas {hours} horas",
     "period": "Período",
     "chartLabel": "Glicose, últimas {hours} horas",
-    "prediction": "**Previsão** para os próximos {window}: uma estimativa feita apenas com as duas últimas leituras. Ela não sabe nada sobre comida, insulina ou exercício. **Não use para decisões de tratamento.**",
-    "noPrediction": "Sem previsão: são necessárias duas leituras recentes com cerca de 5 minutos de intervalo.",
+    "prediction": "**Previsão** para os próximos {window}: uma estimativa feita apenas com as leituras dos últimos 20 minutos. Ela não sabe nada sobre comida, insulina ou exercício. **Não use para decisões de tratamento.**",
+    "noPrediction": "Sem previsão: são necessárias pelo menos três leituras dos últimos 20 minutos, distribuídas por cerca de 10 minutos.",
     "timeInRange": "Tempo no alvo"
   },
   "sync": {
@@ -384,7 +384,7 @@
     "keepOfflineHint": "Permite ver os dados mais recentes, claramente marcados com sua idade, quando o servidor não pode ser acessado. Apagados ao sair.",
     "prediction": "Previsão",
     "showPrediction": "Mostrar previsão",
-    "showPredictionHint": "Uma estimativa dos próximos valores de glicose no gráfico do painel, feita com as duas últimas leituras. Ela não sabe nada sobre comida, insulina ou exercício. Não use para decisões de tratamento.",
+    "showPredictionHint": "Uma estimativa dos próximos valores de glicose no gráfico do painel, feita com as leituras dos últimos 20 minutos. Ela não sabe nada sobre comida, insulina ou exercício. Não use para decisões de tratamento.",
     "predictionWindow": "Janela de previsão",
     "predictionWindowHint": "No máximo 2 horas à frente.",
     "minutesShort": "{minutes} min",

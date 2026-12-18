@@ -160,8 +160,8 @@
     "lastHours": "Laatste {hours} uur",
     "period": "Periode",
     "chartLabel": "Glucose, laatste {hours} uur",
-    "prediction": "**Voorspelling** voor de komende {window}: een schatting op basis van alleen de laatste twee metingen. Er wordt geen rekening gehouden met eten, insuline of beweging. **Niet gebruiken voor behandelbeslissingen.**",
-    "noPrediction": "Geen voorspelling: daarvoor zijn twee recente metingen met ongeveer 5 minuten ertussen nodig.",
+    "prediction": "**Voorspelling** voor de komende {window}: een schatting op basis van alleen de metingen van de laatste 20 minuten. Er wordt geen rekening gehouden met eten, insuline of beweging. **Niet gebruiken voor behandelbeslissingen.**",
+    "noPrediction": "Geen voorspelling: daarvoor zijn minstens drie metingen uit de laatste 20 minuten nodig, verspreid over ongeveer 10 minuten.",
     "timeInRange": "Tijd binnen bereik"
   },
   "sync": {
@@ -384,7 +384,7 @@
     "keepOfflineHint": "Hiermee zie je de meest recente gegevens, duidelijk gemarkeerd met hun leeftijd, als de server niet bereikbaar is. Wordt verwijderd als je uitlogt.",
     "prediction": "Voorspelling",
     "showPrediction": "Voorspelling tonen",
-    "showPredictionHint": "Een schatting van de komende glucosewaarden in de dashboardgrafiek, op basis van de laatste twee metingen. Er wordt geen rekening gehouden met eten, insuline of beweging. Niet gebruiken voor behandelbeslissingen.",
+    "showPredictionHint": "Een schatting van de komende glucosewaarden in de dashboardgrafiek, op basis van de metingen van de laatste 20 minuten. Er wordt geen rekening gehouden met eten, insuline of beweging. Niet gebruiken voor behandelbeslissingen.",
     "predictionWindow": "Voorspellingsvenster",
     "predictionWindowHint": "Maximaal 2 uur vooruit.",
     "minutesShort": "{minutes} min",
