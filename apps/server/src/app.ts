@@ -114,7 +114,14 @@ export async function buildApp(
     referrerPolicy: { policy: 'no-referrer' },
   });
   await app.register(cookie);
-  await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' });
+  // Only the API counts: the web app's static files are cheap to serve, and one load of the app
+  // (with its service worker) fetches dozens of them, which would use up the API's budget.
+  await app.register(rateLimit, {
+    global: true,
+    max: 600,
+    timeWindow: '1 minute',
+    allowList: (req) => !/^\/api(?:[/?]|$)/.test(req.url),
+  });
 
   // Resolve the session (if any) for every API request.
   app.decorateRequest('session', undefined);

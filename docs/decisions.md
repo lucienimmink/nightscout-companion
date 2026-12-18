@@ -258,6 +258,9 @@ statistics charts are needed in a later phase.
   those tokens keep working until revoked.
 - Stream opens are rate limited per session instead of per IP address: the people in one
   household usually share an address.
+- The general rate limit (600 requests a minute per IP address) counts only `/api/`. The web
+  app's static files are cheap to serve, and one load of the app with its service worker fetches
+  dozens of them: counted, a few reloads or tabs would use up the API's budget.
 
 ## Password reset
 

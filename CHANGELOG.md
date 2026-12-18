@@ -28,6 +28,9 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 - **History on phones:** a chart tab tapped while a new period was loading could open another
   chart than the one tapped.
+- The web app's own files no longer count towards the server's rate limit of 600 requests a
+  minute. Each load of the app fetches dozens of them, so a few reloads or open tabs could
+  block the app with "Too many requests".
 
 ## [0.3.0] - 2026-12-15
 
