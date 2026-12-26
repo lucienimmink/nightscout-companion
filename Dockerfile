@@ -4,7 +4,7 @@
 # renovate: datasource=node-version depName=node
 ARG NODE_VERSION=26.15.1
 # renovate: datasource=npm depName=pnpm
-ARG PNPM_VERSION=12.30.1
+ARG PNPM_VERSION=12.31.0
 
 # --- build ------------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS build
