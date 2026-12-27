@@ -3,7 +3,7 @@ import { MAX_FUTURE_SKEW_MS } from './normalize.ts';
 
 /**
  * Device status older than this is no longer shown at all. Two days, because tconnectsync
- * reports the battery of a Tandem pump once a day, and hours late.
+ * reports the battery of a Tandem pump hours late.
  */
 export const PUMP_MAX_AGE_MS = 48 * 3600_000;
 

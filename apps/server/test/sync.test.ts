@@ -251,7 +251,7 @@ describe('SyncService', () => {
     expect(emitted).toHaveLength(1);
   });
 
-  it('t:slim via tconnectsync: finds its daily status between phone uploads', async () => {
+  it('t:slim via tconnectsync: finds its status between phone uploads', async () => {
     const at = (min: number) => new Date(clock - min * 60_000).toISOString();
     const by = 'Pump (tconnectsync)';
     mock.entries = syntheticEntries(5, clock - 60_000);

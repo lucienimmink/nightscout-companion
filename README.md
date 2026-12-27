@@ -17,7 +17,7 @@ site. You don't need to change Nightscout.
 - **Pump and sensor card:** insulin and carbs on board, reservoir, pump battery, time of
   the latest pump data, and the age of the infusion set, reservoir and sensor, when they are
   uploaded. For a Tandem pump through tconnectsync, enable its optional `DEVICE_STATUS` feature
-  to get the pump battery (once a day); it does not upload the reservoir level.
+  to get the pump battery (as of its last upload, often hours old); it does not upload the reservoir level.
 - **Insights over 1 to 90 days:** a daily pattern (median and percentile bands by time of
   day), low events and average glucose per 3 hours of the day, and GMI, the estimated HbA1c.
   The server keeps its own encrypted copy of the readings, so long periods don't depend on

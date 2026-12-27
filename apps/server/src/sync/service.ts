@@ -568,7 +568,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
 
   /**
    * The newest documents. A phone that uploads its own battery every few minutes crowds out the
-   * one a day that tconnectsync sends, so that is asked for separately.
+   * ones tconnectsync sends (hours late), so the newest of those is asked for separately.
    */
   private async fetchDeviceStatus(
     client: NightscoutClient,

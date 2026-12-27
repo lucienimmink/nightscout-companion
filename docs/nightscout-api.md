@@ -97,8 +97,8 @@ days, unless a `Sensor Stop` followed), looked up every 5 minutes. Older ones ar
 newer changes were then probably not registered. Sensors worn for longer (Eversense) therefore
 show no age.
 
-tconnectsync (Tandem pumps) sends treatments and, with its `DEVICE_STATUS` feature, one status a
-day with the battery. That status and the newest treatment are requested by their `device` and
+tconnectsync (Tandem pumps) sends treatments and, with its `DEVICE_STATUS` feature, the newest
+battery status at each sync that has new pump data. That status and the newest treatment are requested by their `device` and
 `enteredBy`, `Pump (tconnectsync)`.
 
 The field names follow the known uploader formats and are tested against
