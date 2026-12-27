@@ -16,6 +16,7 @@ import type { ConnectionRepository } from '../connections/repository.ts';
 import type { ReadingStore } from '../history/store.ts';
 import { NightscoutClient, type ClientOptions } from '../nightscout/client.ts';
 import { withDeltas } from '../nightscout/normalize.ts';
+import { BatteryHistory } from '../nightscout/battery.ts';
 import {
   latestEvent,
   NO_DEVICE_STATUS,
@@ -131,6 +132,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
   private treatmentsError: { code: string; message: string } | null = null;
   private treatmentsKey = '';
   private deviceStatus: DeviceStatus = NO_DEVICE_STATUS;
+  private battery = new BatteryHistory();
   private changes: PumpChanges = NO_CHANGES;
   private pumpFetchedAt: number | null = null;
   private changesFetchedAt: number | null = null;
@@ -177,6 +179,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.treatmentsError = null;
     this.treatmentsKey = '';
     this.deviceStatus = NO_DEVICE_STATUS;
+    this.battery = new BatteryHistory();
     this.changes = NO_CHANGES;
     this.pumpFetchedAt = null;
     this.changesFetchedAt = null;
@@ -545,6 +548,9 @@ export class SyncService extends EventEmitter<SyncEvents> {
     if (status.status === 'fulfilled') {
       this.deviceStatus = parseDeviceStatus(status.value, this.deviceStatus, now);
       this.pumpError = null;
+      this.battery.add(status.value, now);
+      await this.batteryStep(client, now, signal);
+      if (gen !== this.generation) return;
     } else {
       const e = status.reason instanceof UpstreamError ? status.reason : undefined;
       const denied = e?.kind === 'http_status' && (e.status === 401 || e.status === 403);
@@ -586,6 +592,22 @@ export class SyncService extends EventEmitter<SyncEvents> {
     return [...recent, ...tandem];
   }
 
+  /** Looks up earlier battery values, a day per refresh. A failed step is tried again later. */
+  private async batteryStep(client: NightscoutClient, now: number, signal: AbortSignal) {
+    const battery = this.battery;
+    const slots = battery.missingSlots();
+    if (slots.length === 0) return;
+    try {
+      const found = await Promise.all(
+        slots.map((slot) => client.fetchDeviceStatus({ count: 1, ...slot }, signal)),
+      );
+      battery.add(found.flat(), now);
+      battery.slotsDone();
+    } catch (err) {
+      this.opts.logger.debug({ err }, 'nightscout battery history failed');
+    }
+  }
+
   private async fetchChanges(client: NightscoutClient, now: number, signal: AbortSignal) {
     const latest = async (
       query: { eventType: string } | { enteredBy: string },
@@ -617,7 +639,11 @@ export class SyncService extends EventEmitter<SyncEvents> {
 
   /** The pump status, or null when Nightscout has nothing about a pump or sensor change. */
   private getPump(): PumpStatus | null {
-    const pump = { ...withoutExpired(this.deviceStatus, this.now()), ...this.changes };
+    const status = withoutExpired(this.deviceStatus, this.now());
+    const batteryEmptyAt =
+      status.pump?.batteryPercent === undefined ? null : this.battery.emptyAt();
+    if (status.pump && batteryEmptyAt) status.pump = { ...status.pump, batteryEmptyAt };
+    const pump = { ...status, ...this.changes };
     return Object.values(pump).some((v) => v !== null) ? pump : null;
   }
 

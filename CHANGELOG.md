@@ -9,6 +9,9 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ### Added
 
+- **Pump battery time left** on the pump and sensor card: an estimate from how fast the battery
+  percentage went down in the past 7 days, leaving out charging. Not shown for pumps that only
+  report a voltage, or while there is less than about half a day of use to go by.
 - **Settings → About → Update and restart** gets the newest version of the app and restarts it
   right away. Before, a new version was only used once every window of the app was closed.
 - **Pump and sensor card** on the dashboard: insulin and carbs on board, reservoir, pump

@@ -159,7 +159,7 @@ export class NightscoutClient {
    * what pumps and loop apps report, raw, newest first; parsed by nightscout/pump.ts.
    */
   async fetchDeviceStatus(
-    query: { count: number; fromMs: number; device?: string },
+    query: { count: number; fromMs: number; toMs?: number; device?: string },
     signal?: AbortSignal,
   ): Promise<unknown[]> {
     const body = await this.get(
@@ -167,6 +167,9 @@ export class NightscoutClient {
       {
         count: String(query.count),
         'find[created_at][$gte]': new Date(query.fromMs).toISOString(),
+        ...(query.toMs !== undefined
+          ? { 'find[created_at][$lte]': new Date(query.toMs).toISOString() }
+          : {}),
         ...(query.device ? { 'find[device]': query.device } : {}),
       },
       signal,

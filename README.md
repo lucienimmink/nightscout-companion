@@ -14,7 +14,7 @@ site. You don't need to change Nightscout.
 - **Read-only treatments** (carbs and insulin) as markers in the charts, and **Time in Range**
   statistics with the formulas spelled out, including carbs, bolus, basal and total insulin per
   day (basal worked out from the Nightscout profile and temp basals, like Nightscout does).
-- **Pump and sensor card:** insulin and carbs on board, reservoir, pump battery, time of
+- **Pump and sensor card:** insulin and carbs on board, reservoir, pump battery with an estimate of the time left, time of
   the latest pump data, and the age of the infusion set, reservoir and sensor, when they are
   uploaded. For a Tandem pump through tconnectsync, enable its optional `DEVICE_STATUS` feature
   to get the pump battery (as of its last upload, often hours old); it does not upload the reservoir level.

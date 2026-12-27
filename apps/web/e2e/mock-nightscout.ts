@@ -132,8 +132,12 @@ const changes = [
 }));
 
 /** What a loop app reports every few minutes (the shape AAPS and Trio use). */
-function deviceStatus() {
-  const at = new Date(Date.now() - 2 * 60_000).toISOString();
+function deviceStatus(beforeMs: number) {
+  const ms = Math.min(beforeMs, Date.now()) - 2 * 60_000;
+  const at = new Date(ms).toISOString();
+  // 1% less per hour, and charged from 10% to 100% a day ago.
+  const hoursAgo = Math.round((Date.now() - ms) / 3600_000);
+  const percent = hoursAgo <= 24 ? 76 + hoursAgo : Math.min(100, hoursAgo - 15);
   return [
     {
       _id: 'e2e-ds',
@@ -143,7 +147,7 @@ function deviceStatus() {
       pump: {
         clock: at,
         reservoir: 142.5,
-        battery: { percent: 76 },
+        battery: { percent },
         status: { status: 'normal', suspended: false, timestamp: at },
       },
     },
@@ -243,7 +247,10 @@ http
       const count = Number(url.searchParams.get('count') ?? 10);
       return json(200, entries.filter((e) => e.date >= gte && e.date <= lte).slice(0, count));
     }
-    if (url.pathname === '/api/v1/devicestatus.json') return json(200, deviceStatus());
+    if (url.pathname === '/api/v1/devicestatus.json') {
+      const before = Date.parse(url.searchParams.get('find[created_at][$lte]') ?? '');
+      return json(200, deviceStatus(before || Infinity));
+    }
     if (url.pathname === '/api/v1/profile.json') return json(200, profiles);
     if (url.pathname === '/api/v1/treatments.json') {
       const q = (k: string) => Date.parse(url.searchParams.get(`find[created_at][${k}]`) ?? '');

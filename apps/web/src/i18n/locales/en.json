@@ -172,6 +172,7 @@
     "cob": "Carbs on board",
     "reservoir": "Reservoir",
     "battery": "Pump battery",
+    "batteryLeft": "Battery left (estimate)",
     "latestData": "Latest pump data",
     "reservoirFilled": "Reservoir changed",
     "site": "Infusion set",

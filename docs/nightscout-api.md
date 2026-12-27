@@ -101,6 +101,13 @@ tconnectsync (Tandem pumps) sends treatments and, with its `DEVICE_STATUS` featu
 battery status at each sync that has new pump data. That status and the newest treatment are requested by their `device` and
 `enteredBy`, `Pump (tconnectsync)`.
 
+The time left on the battery is an estimate (`apps/server/src/nightscout/battery.ts`): the newest
+percentage divided by the average use per hour in the last 7 days. Rises of more than 2 points
+(charging, a new battery) and gaps of more than 12 hours are left out, and at least 12 hours and
+5 points of use are needed. The percentages are kept in memory; after a start, the last document
+of every 6 hours (`count=1`, same `device`) is looked up, 4 requests a minute, 28 in total. Pumps
+that only report a voltage get no estimate.
+
 The field names follow the known uploader formats and are tested against
 synthetic documents only, not against a live pump.
 

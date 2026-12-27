@@ -172,6 +172,7 @@
     "cob": "Glucides actifs",
     "reservoir": "Réservoir",
     "battery": "Batterie de la pompe",
+    "batteryLeft": "Autonomie restante (estimation)",
     "latestData": "Dernières données de la pompe",
     "reservoirFilled": "Changement du réservoir",
     "site": "Cathéter",

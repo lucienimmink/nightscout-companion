@@ -172,6 +172,7 @@
     "cob": "Carboidratos ativos",
     "reservoir": "Reservatório",
     "battery": "Bateria da bomba",
+    "batteryLeft": "Bateria restante (estimativa)",
     "latestData": "Últimos dados da bomba",
     "reservoirFilled": "Troca do reservatório",
     "site": "Conjunto de infusão",

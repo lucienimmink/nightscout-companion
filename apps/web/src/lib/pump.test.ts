@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { PumpStatus } from '@nsc/contracts/client';
-import { currentPump, daysAndHours, hasPumpInfo, isAging, latestPumpData } from './pump.ts';
+import {
+  batteryLeft,
+  currentPump,
+  daysAndHours,
+  hasPumpInfo,
+  isAging,
+  latestPumpData,
+} from './pump.ts';
 
 const NOW = Date.parse('2026-06-01T12:00:00.000Z');
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
@@ -38,6 +45,15 @@ it('latestPumpData is the newer of the status and an uploaded event', () => {
   expect(latestPumpData({ ...status(600), pumpDataAt: ago(300) })).toBe(ago(300));
   expect(latestPumpData({ ...status(20), pump: null, pumpDataAt: ago(300) })).toBe(ago(300));
   expect(latestPumpData({ ...status(20), pump: null })).toBeNull();
+});
+
+it('batteryLeft counts down to the estimate, and is null once it has passed', () => {
+  const left = (min: number) =>
+    batteryLeft({ ...status(1), pump: { ...status(1).pump!, batteryEmptyAt: ago(-min) } }, NOW);
+  expect(left(53 * 60 + 5)).toEqual({ days: 2, hours: 5 });
+  expect(left(59)).toBeNull();
+  expect(left(-300)).toBeNull();
+  expect(batteryLeft(status(1), NOW)).toBeNull();
 });
 
 it('ages', () => {

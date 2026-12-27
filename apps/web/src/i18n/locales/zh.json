@@ -169,6 +169,7 @@
     "cob": "活性碳水化合物",
     "reservoir": "储药器",
     "battery": "泵电池",
+    "batteryLeft": "电池剩余时间（估计）",
     "latestData": "最新泵数据",
     "reservoirFilled": "储药器更换",
     "site": "输注管路",

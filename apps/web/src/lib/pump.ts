@@ -36,6 +36,16 @@ export function hasPumpInfo(status: PumpStatus | null, now: number): boolean {
   return status !== null && Object.values(currentPump(status, now)).some((v) => v != null);
 }
 
+/** Estimated time until the pump battery is empty, or null when unknown or already past. */
+export function batteryLeft(
+  { pump }: PumpStatus,
+  now: number,
+): { days: number; hours: number } | null {
+  if (!pump?.batteryEmptyAt) return null;
+  const hours = Math.floor(-age(pump.batteryEmptyAt, now) / 3600_000);
+  return hours >= 1 ? { days: Math.floor(hours / 24), hours: hours % 24 } : null;
+}
+
 /** Whole days and hours since a change (of the infusion set or sensor). */
 export function daysAndHours(at: string, now: number): { days: number; hours: number } {
   const total = Math.max(0, Math.floor(age(at, now) / 3600_000));

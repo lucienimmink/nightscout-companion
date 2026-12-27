@@ -313,6 +313,7 @@ test.describe.serial('Nightscout Companion', () => {
       ['Reservoir', '143 U'],
       ['Reservoir changed', '1 d 6 h'],
       ['Pump battery', '76%'],
+      ['Battery left (estimate)', '≈ 3 d '],
       ['Infusion set', '1 d 6 h'],
       ['Sensor', '4 d 4 h'],
     ] as const) {

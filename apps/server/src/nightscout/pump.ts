@@ -13,7 +13,7 @@ export const NO_DEVICE_STATUS: DeviceStatus = { pump: null, iob: null, cob: null
 
 type Obj = Record<string, unknown>;
 
-function obj(v: unknown): Obj | undefined {
+export function obj(v: unknown): Obj | undefined {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : undefined;
 }
 
@@ -38,12 +38,12 @@ function reportedAt(docMs: number, ...candidates: unknown[]): string {
   return new Date(docMs).toISOString();
 }
 
-function docTime(d: Obj): number {
+export function docTime(d: Obj): number {
   if (typeof d.created_at === 'string') return Date.parse(d.created_at);
   return typeof d.mills === 'number' ? d.mills : NaN;
 }
 
-function parsePump(p: Obj, docMs: number): PumpStatus['pump'] {
+export function parsePump(p: Obj, docMs: number): PumpStatus['pump'] {
   const status = obj(p.status);
   // Omnipods only say "50+" until less is left; the plain number, if any, is a placeholder.
   const atLeast =

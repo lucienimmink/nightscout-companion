@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import type { PumpStatus } from '@nsc/contracts/client';
 import { formatAge, formatDateTime } from '../lib/glucose.ts';
 import { numberFormat } from '../lib/locale.ts';
-import { currentPump, daysAndHours, isAging, latestPumpData } from '../lib/pump.ts';
+import { batteryLeft, currentPump, daysAndHours, isAging, latestPumpData } from '../lib/pump.ts';
 import { shared } from '../styles/shared.ts';
 import { t } from '../i18n/index.ts';
 
@@ -81,9 +81,12 @@ export class PumpStatusView extends LitElement {
     </div>`;
   }
 
+  private duration({ days, hours }: { days: number; hours: number }) {
+    return days > 0 ? t('pump.daysHours', { days, hours }) : t('pump.hours', { hours });
+  }
+
   private changed(label: string, at: string) {
-    const { days, hours } = daysAndHours(at, this.now);
-    const text = days > 0 ? t('pump.daysHours', { days, hours }) : t('pump.hours', { hours });
+    const text = this.duration(daysAndHours(at, this.now));
     return html`<div data-testid="pump-item">
       <dt>${label}</dt>
       <dd><time datetime=${at} title=${formatDateTime(at)}>${text}</time></dd>
@@ -108,6 +111,7 @@ export class PumpStatusView extends LitElement {
     const { pump, iob, cob, siteChangedAt, insulinChangedAt, sensorChangedAt } = status;
     const dataAt = latestPumpData(status);
     const reservoir = pump?.reservoirUnits;
+    const left = batteryLeft(status, this.now);
     return html`<section class="card" aria-labelledby="pump-h">
       <div class="head">
         <h2 id="pump-h" class="heading">${t('pump.title')}</h2>
@@ -140,6 +144,11 @@ export class PumpStatusView extends LitElement {
             : nothing
         }
         ${pump ? this.battery(pump) : nothing}
+        ${
+          pump && left
+            ? this.item(t('pump.batteryLeft'), `≈ ${this.duration(left)}`, pump.at)
+            : nothing
+        }
         ${
           dataAt
             ? html`<div data-testid="pump-item">

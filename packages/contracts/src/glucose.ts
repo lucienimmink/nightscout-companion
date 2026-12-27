@@ -87,6 +87,8 @@ export const PumpStatusSchema = z.object({
       reservoirAtLeast: z.boolean().optional(),
       batteryPercent: z.number().min(0).max(100).optional(),
       batteryVolts: z.number().positive().optional(),
+      /** Estimate, from how fast the battery percentage went down in the past days. */
+      batteryEmptyAt: z.iso.datetime().optional(),
     })
     .nullable(),
   /** Insulin on board; negative while less basal than scheduled has been given. */

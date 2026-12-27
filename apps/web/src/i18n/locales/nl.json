@@ -172,6 +172,7 @@
     "cob": "Actieve koolhydraten",
     "reservoir": "Reservoir",
     "battery": "Pompbatterij",
+    "batteryLeft": "Batterij resterend (schatting)",
     "latestData": "Laatste pompgegevens",
     "reservoirFilled": "Reservoir gewisseld",
     "site": "Infuusset",

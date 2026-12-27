@@ -90,10 +90,11 @@ export async function startMockNightscout(): Promise<MockNightscout> {
       if (mock.deviceStatusMode === 'denied') return send(403, { status: 403 });
       if (mock.deviceStatusMode === '500') return send(500, { status: 500 });
       const gte = url.searchParams.get('find[created_at][$gte]') ?? '';
+      const lte = url.searchParams.get('find[created_at][$lte]') ?? '9999';
       const device = url.searchParams.get('find[device]');
       const count = Number(url.searchParams.get('count') ?? 10);
       const result = mock.deviceStatus
-        .filter((d) => (d.created_at as string) >= gte)
+        .filter((d) => (d.created_at as string) >= gte && (d.created_at as string) <= lte)
         .filter((d) => (device === null ? true : d.device === device))
         .sort((a, b) => ((a.created_at as string) < (b.created_at as string) ? 1 : -1))
         .slice(0, count);

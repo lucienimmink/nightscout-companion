@@ -275,6 +275,38 @@ describe('SyncService', () => {
     });
   });
 
+  it('estimates when the battery is empty from earlier values, and retries a failed lookup', async () => {
+    const at = (min: number) => new Date(clock - min * 60_000).toISOString();
+    const by = 'Pump (tconnectsync)';
+    mock.entries = syntheticEntries(5, clock - 60_000);
+    // 1% per hour, a value every 30 minutes for 3 days, between those of a phone.
+    mock.deviceStatus = Array.from({ length: 144 }, (_, i) => [
+      { created_at: at(i * 30), uploaderBattery: 50 },
+      { device: by, created_at: at(i * 30 + 1), pump: { battery: { percent: 20 + i / 2 } } },
+    ]).flat();
+    const start = clock;
+    setup();
+    sync.reload();
+    await sync.pollNow();
+    const hoursLeft = () => {
+      const empty = sync.getDashboard().pump?.pump?.batteryEmptyAt;
+      return empty === undefined ? null : (Date.parse(empty) - start) / 3600_000;
+    };
+    expect(hoursLeft()).toBeCloseTo(20, 0);
+    const lookups = () =>
+      mock.requests.filter(
+        (r) => r.path.endsWith('devicestatus.json') && r.query.has('find[created_at][$lte]'),
+      ).length;
+    expect(lookups()).toBe(4);
+    for (let i = 0; i < 9; i++) {
+      clock += 61_000;
+      mock.deviceStatusMode = i === 0 ? '500' : 'ok';
+      await sync.pollNow();
+    }
+    expect(lookups()).toBe(28); // a week, once
+    expect(hoursLeft()).toBeCloseTo(20, 0);
+  });
+
   it('shows no sensor age when the last start is too old or the sensor was stopped', async () => {
     const at = (days: number) => new Date(clock - days * 86_400_000).toISOString();
     for (const treatments of [
