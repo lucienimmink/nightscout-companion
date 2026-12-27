@@ -99,6 +99,7 @@
     "treatmentsDenied": "Sem permissão para ler os tratamentos.",
     "treatmentsFailed": "Não foi possível carregar os tratamentos.",
     "treatmentsTooMany": "Há tratamentos demais neste período para mostrar todos.",
+    "pumpDenied": "Sem permissão para ler o estado da bomba.",
     "basalDenied": "Sem permissão para ler os dados de basal.",
     "basalTooMany": "Há basais temporárias demais neste período para somá-las.",
     "basalFailed": "Não foi possível calcular a basal.",
@@ -163,6 +164,23 @@
     "prediction": "**Previsão** para os próximos {window}: uma estimativa feita apenas com as leituras dos últimos 20 minutos. Ela não sabe nada sobre comida, insulina ou exercício. **Não use para decisões de tratamento.**",
     "noPrediction": "Sem previsão: são necessárias pelo menos três leituras dos últimos 20 minutos, distribuídas por cerca de 10 minutos.",
     "timeInRange": "Tempo no alvo"
+  },
+  "pump": {
+    "title": "Bomba e sensor",
+    "suspended": "Suspensa",
+    "iob": "Insulina ativa",
+    "cob": "Carboidratos ativos",
+    "reservoir": "Reservatório",
+    "battery": "Bateria da bomba",
+    "latestData": "Últimos dados da bomba",
+    "reservoirFilled": "Troca do reservatório",
+    "site": "Conjunto de infusão",
+    "sensor": "Sensor",
+    "units": "{amount} U",
+    "grams": "{amount} g",
+    "daysHours": "{days} d {hours} h",
+    "hours": "{hours} h",
+    "hidden": "O estado da bomba não é mostrado: {reason}. Os dados de glicose não são afetados."
   },
   "sync": {
     "connected": "Conectado",
@@ -407,6 +425,14 @@
     "passwordChanged": "Senha alterada. As outras sessões foram encerradas.",
     "aboutText": "O Nightscout Companion é uma visualização somente leitura dos seus dados do Nightscout. Ele não dá aconselhamento médico, não substitui seu app de CGM, sua bomba nem os alarmes do Nightscout e não deve ser usado para decisões de tratamento.",
     "translate": "As traduções são feitas por voluntários e podem conter erros. Você pode melhorá-las ou adicionar um idioma: veja TRANSLATING.md no projeto."
+  },
+  "update": {
+    "title": "Atualizar o aplicativo",
+    "hint": "Obtém a versão mais recente do servidor e reinicia o aplicativo imediatamente.",
+    "button": "Atualizar e reiniciar",
+    "busy": "Procurando uma nova versão…",
+    "current": "Você já tem a versão mais recente.",
+    "failed": "Não foi possível atualizar. Verifique a conexão e tente novamente."
   },
   "accent": {
     "blue": "Azul",

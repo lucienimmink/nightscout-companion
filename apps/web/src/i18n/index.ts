@@ -186,6 +186,7 @@ const SERVER_TEXTS: Record<string, MessageKey> = {
   'No permission to read treatments.': 'server.treatmentsDenied',
   'Treatments could not be loaded.': 'server.treatmentsFailed',
   'There are too many treatments in this period to show them all.': 'server.treatmentsTooMany',
+  'No permission to read the pump status.': 'server.pumpDenied',
   'No permission to read the basal data.': 'server.basalDenied',
   'There are too many temp basals in this period to add them up.': 'server.basalTooMany',
   'The basal could not be worked out.': 'server.basalFailed',

@@ -31,6 +31,9 @@ export interface MockNightscout {
   treatments: Record<string, unknown>[];
   /** Documents served by /api/v1/profile.json (newest first, like Nightscout). */
   profiles: Record<string, unknown>[];
+  /** Documents served by /api/v1/devicestatus.json. */
+  deviceStatus: Record<string, unknown>[];
+  deviceStatusMode: 'ok' | 'denied' | '500';
   /** 'denied' answers treatments with 403, like a token without api:treatments:read. */
   treatmentsMode: 'ok' | 'denied';
   mode: MockMode;
@@ -47,6 +50,8 @@ export async function startMockNightscout(): Promise<MockNightscout> {
     entries: [],
     treatments: [],
     profiles: [],
+    deviceStatus: [],
+    deviceStatusMode: 'ok',
     treatmentsMode: 'ok',
     mode: 'ok',
     requiredApiSecretHeader: undefined,
@@ -81,6 +86,19 @@ export async function startMockNightscout(): Promise<MockNightscout> {
       if (mock.treatmentsMode === 'denied') return send(403, { status: 403 });
       return send(200, mock.profiles);
     }
+    if (url.pathname === '/api/v1/devicestatus.json') {
+      if (mock.deviceStatusMode === 'denied') return send(403, { status: 403 });
+      if (mock.deviceStatusMode === '500') return send(500, { status: 500 });
+      const gte = url.searchParams.get('find[created_at][$gte]') ?? '';
+      const device = url.searchParams.get('find[device]');
+      const count = Number(url.searchParams.get('count') ?? 10);
+      const result = mock.deviceStatus
+        .filter((d) => (d.created_at as string) >= gte)
+        .filter((d) => (device === null ? true : d.device === device))
+        .sort((a, b) => ((a.created_at as string) < (b.created_at as string) ? 1 : -1))
+        .slice(0, count);
+      return send(200, result);
+    }
     if (url.pathname === '/api/v1/treatments.json') {
       if (mock.treatmentsMode === 'denied') return send(403, { status: 403 });
       // created_at is a UTC ISO string in Nightscout; bounds compare as strings.
@@ -88,10 +106,12 @@ export async function startMockNightscout(): Promise<MockNightscout> {
       const lte = url.searchParams.get('find[created_at][$lte]') ?? '9999';
       const lt = url.searchParams.get('find[created_at][$lt]') ?? '9999';
       const type = url.searchParams.get('find[eventType]');
+      const by = url.searchParams.get('find[enteredBy]');
       const count = Number(url.searchParams.get('count') ?? 100);
       const result = mock.treatments
         .filter((t) => (t.created_at as string) >= gte && (t.created_at as string) <= lte)
         .filter((t) => (t.created_at as string) < lt && (type === null || t.eventType === type))
+        .filter((t) => by === null || t.enteredBy === by)
         .sort((a, b) => ((a.created_at as string) < (b.created_at as string) ? 1 : -1))
         .slice(0, count);
       return send(200, result);

@@ -202,6 +202,11 @@ class Store {
       if (d) this.setDashboard(d.dashboard);
       this.kickWatchdog();
     });
+    source.addEventListener(SSE_EVENTS.pumpUpdated, (e) => {
+      const d = parse<{ dashboard: DashboardResponse }>(e);
+      if (d) this.setDashboard(d.dashboard);
+      this.kickWatchdog();
+    });
     source.addEventListener(SSE_EVENTS.connectionStatus, (e) => {
       const sync = parse<SyncStatus>(e);
       const dashboard = this.state.dashboard;

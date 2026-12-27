@@ -86,6 +86,9 @@ export function createServices(config: AppConfig, logger: FastifyBaseLogger): Se
   sync.on('treatments', () =>
     broadcaster.broadcast(SSE_EVENTS.treatmentsUpdated, { dashboard: sync.getDashboard() }),
   );
+  sync.on('pump', () =>
+    broadcaster.broadcast(SSE_EVENTS.pumpUpdated, { dashboard: sync.getDashboard() }),
+  );
   sync.on('status', (status) => broadcaster.broadcast(SSE_EVENTS.connectionStatus, status));
   sync.on('resync', (reason) => broadcaster.broadcast(SSE_EVENTS.resyncRequired, { reason }));
 

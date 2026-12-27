@@ -206,7 +206,7 @@ export function buildOpenApi() {
       '/api/v1/events': {
         get: {
           summary:
-            'Server-Sent Events: snapshot, glucose.updated, treatments.updated, preferences.updated, connection.status, heartbeat, resync.required',
+            'Server-Sent Events: snapshot, glucose.updated, treatments.updated, pump.updated, preferences.updated, connection.status, heartbeat, resync.required',
           responses: { '200': { description: 'text/event-stream' }, default: err },
         },
       },

@@ -9,6 +9,7 @@ export const SSE_EVENTS = {
   heartbeat: 'heartbeat',
   resyncRequired: 'resync.required',
   treatmentsUpdated: 'treatments.updated',
+  pumpUpdated: 'pump.updated',
   preferencesUpdated: 'preferences.updated',
 } as const;
 

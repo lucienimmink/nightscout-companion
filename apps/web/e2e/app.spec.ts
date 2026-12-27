@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const MOCK = 'http://127.0.0.1:18337';
@@ -300,6 +301,28 @@ test.describe.serial('Nightscout Companion', () => {
     );
     await page.getByRole('switch', { name: 'Show treatments' }).click();
     await saved;
+  });
+
+  test('the pump card shows what the loop app reported', async ({ page }) => {
+    await login(page);
+    const card = page.getByRole('region', { name: 'Pump and sensor' });
+    await expect(card).toBeVisible();
+    for (const [label, value] of [
+      ['Insulin on board', '1.85 U'],
+      ['Carbs on board', '24 g'],
+      ['Reservoir', '143 U'],
+      ['Reservoir changed', '1 d 6 h'],
+      ['Pump battery', '76%'],
+      ['Infusion set', '1 d 6 h'],
+      ['Sensor', '4 d 4 h'],
+    ] as const) {
+      await expect(
+        card.getByTestId('pump-item').filter({ has: page.getByText(label, { exact: true }) }),
+      ).toContainText(value);
+    }
+    await expect(
+      card.getByTestId('pump-item').filter({ hasText: 'Latest pump data' }),
+    ).toContainText('min ago');
   });
 
   test('history page loads a chosen period', async ({ page }) => {
@@ -739,6 +762,38 @@ test.describe.serial('Nightscout Companion', () => {
     await page.goto('/settings#apps');
     await expect(page.getByRole('heading', { name: 'Connected apps', level: 1 })).toBeVisible();
     await ctx.close();
+  });
+
+  test('the app updates and restarts from settings, in every open window', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.goto('/settings#about');
+    const button = page.getByRole('button', { name: 'Update and restart' });
+    await button.click();
+    await expect(page.getByText('You already have the newest version.')).toBeVisible();
+
+    const other = await context.newPage();
+    await other.goto('/');
+    await expect(other.getByTestId('current-value')).toBeVisible();
+    // A changed service worker is what a new version looks like to the browser.
+    const file = 'dist/sw.js';
+    const original = readFileSync(file, 'utf8');
+    try {
+      writeFileSync(file, `${original}\n// new version`);
+      const restarted = [page, other].map((p) => p.waitForEvent('load'));
+      await button.click();
+      await Promise.all(restarted);
+      await expect(button).toBeVisible();
+      await expect(other.getByTestId('current-value')).toBeVisible();
+      expect(
+        await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting),
+      ).toBeNull();
+    } finally {
+      writeFileSync(file, original);
+    }
   });
 
   test('history on a phone shows one chart at a time, chosen with a view switcher', async ({

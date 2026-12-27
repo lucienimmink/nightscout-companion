@@ -98,6 +98,7 @@
     "treatmentsDenied": "没有读取治疗记录的权限。",
     "treatmentsFailed": "无法加载治疗记录。",
     "treatmentsTooMany": "此时间段内的治疗记录太多，无法全部显示。",
+    "pumpDenied": "没有读取胰岛素泵状态的权限。",
     "basalDenied": "没有读取基础率数据的权限。",
     "basalTooMany": "此时间段内的临时基础率太多，无法相加。",
     "basalFailed": "无法计算基础率。",
@@ -160,6 +161,23 @@
     "prediction": "**预测**未来 {window}：仅根据最近 20 分钟的读数估算。它不考虑饮食、胰岛素或运动。**请勿用于治疗决策。**",
     "noPrediction": "无预测：需要最近 20 分钟内至少三次读数，且分布在约 10 分钟内。",
     "timeInRange": "目标范围内时间"
+  },
+  "pump": {
+    "title": "胰岛素泵和传感器",
+    "suspended": "已暂停",
+    "iob": "活性胰岛素",
+    "cob": "活性碳水化合物",
+    "reservoir": "储药器",
+    "battery": "泵电池",
+    "latestData": "最新泵数据",
+    "reservoirFilled": "储药器更换",
+    "site": "输注管路",
+    "sensor": "传感器",
+    "units": "{amount} 单位",
+    "grams": "{amount} 克",
+    "daysHours": "{days} 天 {hours} 小时",
+    "hours": "{hours} 小时",
+    "hidden": "未显示胰岛素泵状态：{reason}。血糖数据不受影响。"
   },
   "sync": {
     "connected": "已连接",
@@ -399,6 +417,14 @@
     "passwordChanged": "密码已修改。其他会话已退出登录。",
     "aboutText": "Nightscout Companion 是你的 Nightscout 数据的只读视图。它不提供医疗建议，不能替代你的 CGM 应用、胰岛素泵或 Nightscout 警报，也不得用于治疗决策。",
     "translate": "翻译由志愿者完成，可能有错误。你可以改进翻译或添加语言：请参阅项目中的 TRANSLATING.md。"
+  },
+  "update": {
+    "title": "更新应用",
+    "hint": "从服务器获取最新版本并立即重启应用。",
+    "button": "更新并重启",
+    "busy": "正在查找新版本…",
+    "current": "已是最新版本。",
+    "failed": "无法更新。请检查网络连接后重试。"
   },
   "accent": {
     "blue": "蓝色",

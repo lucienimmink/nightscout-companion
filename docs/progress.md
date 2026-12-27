@@ -364,12 +364,11 @@ Grouped by theme, with a rough size (S, M, L). Nothing here is planned yet.
 
 ### Data and sync
 
-| Option                                                                                       | Size | Why                                              |
-| -------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------ |
-| Push source: Nightscout socket.io, or v3 `lastModified` polling                              | L    | Fewer requests, faster updates (risk 7)          |
-| Read-only `devicestatus`: IOB, COB, pump and loop status                                     | M    | Context next to the glucose value for loop users |
-| More treatment types (temp basals, notes, site and sensor changes) as optional chart markers | M    | Completes the picture on the history page        |
-| Watch several connections at once (e.g. a caregiver following two people)                    | L    | Today only one connection is active              |
+| Option                                                                                       | Size | Why                                       |
+| -------------------------------------------------------------------------------------------- | ---- | ----------------------------------------- |
+| Push source: Nightscout socket.io, or v3 `lastModified` polling                              | L    | Fewer requests, faster updates (risk 7)   |
+| More treatment types (temp basals, notes, site and sensor changes) as optional chart markers | M    | Completes the picture on the history page |
+| Watch several connections at once (e.g. a caregiver following two people)                    | L    | Today only one connection is active       |
 
 ### Insights and reports
 

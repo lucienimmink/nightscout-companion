@@ -7,6 +7,16 @@ changes that need attention when updating; they are listed under **Upgrade notes
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → About → Update and restart** gets the newest version of the app and restarts it
+  right away. Before, a new version was only used once every window of the app was closed.
+- **Pump and sensor card** on the dashboard: insulin and carbs on board, reservoir, pump
+  battery, time of the latest pump data, and the age of the infusion set, reservoir and
+  sensor, as uploaded to Nightscout by AAPS, Loop, Trio, tconnectsync or another uploader. Only what is reported is shown, old values are
+  labelled with their age, and without pump data there is no card. Needs
+  `api:devicestatus:read`, which is part of the `readable` role.
+
 ## [0.3.1] - 2026-12-18
 
 ### Added

@@ -99,6 +99,7 @@
     "treatmentsDenied": "No permission to read treatments.",
     "treatmentsFailed": "Treatments could not be loaded.",
     "treatmentsTooMany": "There are too many treatments in this period to show them all.",
+    "pumpDenied": "No permission to read the pump status.",
     "basalDenied": "No permission to read the basal data.",
     "basalTooMany": "There are too many temp basals in this period to add them up.",
     "basalFailed": "The basal could not be worked out.",
@@ -163,6 +164,23 @@
     "prediction": "**Prediction** for the next {window}: an estimate from the readings of the last 20 minutes only. It knows nothing about food, insulin or exercise. **Do not use it for treatment decisions.**",
     "noPrediction": "No prediction: it needs at least three readings from the last 20 minutes, spread over about 10 minutes.",
     "timeInRange": "Time in range"
+  },
+  "pump": {
+    "title": "Pump and sensor",
+    "suspended": "Suspended",
+    "iob": "Insulin on board",
+    "cob": "Carbs on board",
+    "reservoir": "Reservoir",
+    "battery": "Pump battery",
+    "latestData": "Latest pump data",
+    "reservoirFilled": "Reservoir changed",
+    "site": "Infusion set",
+    "sensor": "Sensor",
+    "units": "{amount} U",
+    "grams": "{amount} g",
+    "daysHours": "{days} d {hours} h",
+    "hours": "{hours} h",
+    "hidden": "Pump status is not shown: {reason}. Glucose data is not affected."
   },
   "sync": {
     "connected": "Connected",
@@ -407,6 +425,14 @@
     "passwordChanged": "Password changed. Other sessions were signed out.",
     "aboutText": "Nightscout Companion is a read-only view on your Nightscout data. It does not give medical advice, does not replace your CGM app, pump or Nightscout alarms, and must not be used for treatment decisions.",
     "translate": "Translations are made by volunteers and may contain mistakes. You can improve them or add a language: see TRANSLATING.md in the project."
+  },
+  "update": {
+    "title": "App update",
+    "hint": "Gets the newest version from the server and restarts the app right away.",
+    "button": "Update and restart",
+    "busy": "Looking for a new version…",
+    "current": "You already have the newest version.",
+    "failed": "Could not update. Check your connection and try again."
   },
   "accent": {
     "blue": "Blue",

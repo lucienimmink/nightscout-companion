@@ -5,6 +5,8 @@ import { store } from '../state/store.ts';
 import { shared } from '../styles/shared.ts';
 import '../components/glucose-chart.ts';
 import '../components/glucose-reading.ts';
+import '../components/pump-status.ts';
+import { hasPumpInfo } from '../lib/pump.ts';
 import '../components/sync-status.ts';
 import '../components/tir-donut.ts';
 import '../components/connection-form.ts';
@@ -42,6 +44,12 @@ export class GlucoseDashboard extends LitElement {
       .a-reading {
         grid-area: reading;
       }
+      .grid.has-pump {
+        grid-template-areas: 'reading' 'chart' 'pump' 'tir';
+      }
+      .a-pump {
+        grid-area: pump;
+      }
       .a-chart {
         grid-area: chart;
       }
@@ -56,6 +64,13 @@ export class GlucoseDashboard extends LitElement {
             'reading chart'
             'tir chart';
           align-items: start;
+        }
+        .grid.has-pump {
+          grid-template-rows: auto auto 1fr;
+          grid-template-areas:
+            'reading chart'
+            'pump chart'
+            'tir chart';
         }
       }
       .setup {
@@ -161,6 +176,10 @@ export class GlucoseDashboard extends LitElement {
     // Offline copy: the shell shows its age; live sync details would only be misleading.
     const offline = !!s.offlineCopy;
     const treatmentsErr = d.sync.treatmentsError;
+    // Absent in an offline copy saved by an older version.
+    const pump = d.pump ?? null;
+    const showPump = hasPumpInfo(pump, now);
+    const pumpErr = d.sync.pumpError ?? null;
     // Never from an offline copy: that data is old by definition.
     const showPrediction = p.showPrediction && !offline;
     const prediction = showPrediction
@@ -194,6 +213,18 @@ export class GlucoseDashboard extends LitElement {
           : nothing
       }
       ${
+        !offline && pumpErr?.code === 'unauthorized' && !err
+          ? html`<div class="banner" role="status">
+              <span class="icon" aria-hidden="true">i</span>
+              <span
+                >${t('pump.hidden', {
+                  reason: reason(upstreamMessage(pumpErr.code, serverText(pumpErr.message))),
+                })}</span
+              >
+            </div>`
+          : nothing
+      }
+      ${
         !offline && err && d.sync.state !== 'connected'
           ? html`<div
               class="banner ${d.sync.state === 'disconnected' ? 'error' : 'warning'}"
@@ -208,7 +239,7 @@ export class GlucoseDashboard extends LitElement {
             </div>`
           : nothing
       }
-      <div class="grid">
+      <div class="grid ${showPump ? 'has-pump' : ''}">
         <glucose-reading
           class="a-reading"
           .snapshot=${d.snapshot}
@@ -256,6 +287,11 @@ export class GlucoseDashboard extends LitElement {
               : nothing
           }
         </section>
+        ${
+          showPump
+            ? html`<pump-status class="a-pump" .status=${pump} .now=${now}></pump-status>`
+            : nothing
+        }
         <section class="card a-tir" part="dashboard-tir" aria-label=${t('dashboard.timeInRange')}>
           <tir-donut
             .readings=${d.snapshot.history}

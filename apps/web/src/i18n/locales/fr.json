@@ -99,6 +99,7 @@
     "treatmentsDenied": "Pas d'autorisation pour lire les traitements.",
     "treatmentsFailed": "Les traitements n'ont pas pu être chargés.",
     "treatmentsTooMany": "Il y a trop de traitements sur cette période pour tous les afficher.",
+    "pumpDenied": "Pas d'autorisation pour lire l'état de la pompe.",
     "basalDenied": "Pas d'autorisation pour lire les données de basale.",
     "basalTooMany": "Il y a trop de basales temporaires sur cette période pour les additionner.",
     "basalFailed": "La basale n'a pas pu être calculée.",
@@ -163,6 +164,23 @@
     "prediction": "**Prévision** pour les {window} à venir : une estimation fondée uniquement sur les mesures des 20 dernières minutes. Elle ne tient compte ni des repas, ni de l'insuline, ni de l'activité physique. **Ne l'utilisez pas pour des décisions de traitement.**",
     "noPrediction": "Pas de prévision : il faut au moins trois mesures des 20 dernières minutes, réparties sur environ 10 minutes.",
     "timeInRange": "Temps dans la cible"
+  },
+  "pump": {
+    "title": "Pompe et capteur",
+    "suspended": "Suspendue",
+    "iob": "Insuline active",
+    "cob": "Glucides actifs",
+    "reservoir": "Réservoir",
+    "battery": "Batterie de la pompe",
+    "latestData": "Dernières données de la pompe",
+    "reservoirFilled": "Changement du réservoir",
+    "site": "Cathéter",
+    "sensor": "Capteur",
+    "units": "{amount} U",
+    "grams": "{amount} g",
+    "daysHours": "{days} j {hours} h",
+    "hours": "{hours} h",
+    "hidden": "L'état de la pompe n'est pas affiché : {reason}. Les données de glycémie ne sont pas concernées."
   },
   "sync": {
     "connected": "Connecté",
@@ -407,6 +425,14 @@
     "passwordChanged": "Mot de passe changé. Les autres sessions ont été déconnectées.",
     "aboutText": "Nightscout Companion affiche vos données Nightscout en lecture seule. Il ne donne pas de conseils médicaux, ne remplace ni votre application de MCG, ni votre pompe, ni les alarmes Nightscout, et ne doit pas être utilisé pour des décisions de traitement.",
     "translate": "Les traductions sont faites par des bénévoles et peuvent contenir des erreurs. Vous pouvez les améliorer ou ajouter une langue : voir TRANSLATING.md dans le projet."
+  },
+  "update": {
+    "title": "Mise à jour de l'application",
+    "hint": "Récupère la dernière version sur le serveur et redémarre l'application aussitôt.",
+    "button": "Mettre à jour et redémarrer",
+    "busy": "Recherche d'une nouvelle version…",
+    "current": "Vous avez déjà la dernière version.",
+    "failed": "La mise à jour a échoué. Vérifiez votre connexion et réessayez."
   },
   "accent": {
     "blue": "Bleu",

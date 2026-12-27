@@ -99,6 +99,7 @@
     "treatmentsDenied": "Geen toestemming om behandelingen te lezen.",
     "treatmentsFailed": "Behandelingen konden niet worden geladen.",
     "treatmentsTooMany": "Er zijn te veel behandelingen in deze periode om ze allemaal te tonen.",
+    "pumpDenied": "Geen toestemming om de pompstatus te lezen.",
     "basalDenied": "Geen toestemming om de basaalgegevens te lezen.",
     "basalTooMany": "Er zijn te veel tijdelijke basaalstanden in deze periode om ze op te tellen.",
     "basalFailed": "De basaal kon niet worden berekend.",
@@ -163,6 +164,23 @@
     "prediction": "**Voorspelling** voor de komende {window}: een schatting op basis van alleen de metingen van de laatste 20 minuten. Er wordt geen rekening gehouden met eten, insuline of beweging. **Niet gebruiken voor behandelbeslissingen.**",
     "noPrediction": "Geen voorspelling: daarvoor zijn minstens drie metingen uit de laatste 20 minuten nodig, verspreid over ongeveer 10 minuten.",
     "timeInRange": "Tijd binnen bereik"
+  },
+  "pump": {
+    "title": "Pomp en sensor",
+    "suspended": "Onderbroken",
+    "iob": "Actieve insuline",
+    "cob": "Actieve koolhydraten",
+    "reservoir": "Reservoir",
+    "battery": "Pompbatterij",
+    "latestData": "Laatste pompgegevens",
+    "reservoirFilled": "Reservoir gewisseld",
+    "site": "Infuusset",
+    "sensor": "Sensor",
+    "units": "{amount} E",
+    "grams": "{amount} g",
+    "daysHours": "{days} d {hours} u",
+    "hours": "{hours} u",
+    "hidden": "De pompstatus wordt niet getoond: {reason}. De glucosegegevens zijn niet getroffen."
   },
   "sync": {
     "connected": "Verbonden",
@@ -407,6 +425,14 @@
     "passwordChanged": "Wachtwoord gewijzigd. Andere sessies zijn uitgelogd.",
     "aboutText": "Nightscout Companion is een alleen-lezen weergave van je Nightscout-gegevens. Het geeft geen medisch advies, vervangt je CGM-app, pomp of Nightscout-alarmen niet en mag niet worden gebruikt voor behandelbeslissingen.",
     "translate": "Vertalingen worden door vrijwilligers gemaakt en kunnen fouten bevatten. Je kunt ze verbeteren of een taal toevoegen: zie TRANSLATING.md in het project."
+  },
+  "update": {
+    "title": "App bijwerken",
+    "hint": "Haalt de nieuwste versie van de server en herstart de app meteen.",
+    "button": "Bijwerken en herstarten",
+    "busy": "Zoeken naar een nieuwe versie…",
+    "current": "Je hebt al de nieuwste versie.",
+    "failed": "Bijwerken is niet gelukt. Controleer je verbinding en probeer het opnieuw."
   },
   "accent": {
     "blue": "Blauw",

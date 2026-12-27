@@ -121,6 +121,35 @@ function seedTempBasals(endMs: number, days: number) {
   }
 }
 
+/** When the fake pump was last changed; fixed offsets, so ages are predictable. */
+const changes = [
+  { _id: 'e2e-site', eventType: 'Site Change', ageHours: 30 },
+  { _id: 'e2e-insulin', eventType: 'Insulin Change', ageHours: 30 },
+  { _id: 'e2e-sensor', eventType: 'Sensor Start', ageHours: 100 },
+].map(({ ageHours, ...c }) => ({
+  ...c,
+  created_at: new Date(started - ageHours * 3600_000 - 60_000).toISOString(),
+}));
+
+/** What a loop app reports every few minutes (the shape AAPS and Trio use). */
+function deviceStatus() {
+  const at = new Date(Date.now() - 2 * 60_000).toISOString();
+  return [
+    {
+      _id: 'e2e-ds',
+      device: 'openaps://e2e-fixture',
+      created_at: at,
+      openaps: { iob: { iob: 1.85, time: at }, suggested: { COB: 24, timestamp: at } },
+      pump: {
+        clock: at,
+        reservoir: 142.5,
+        battery: { percent: 76 },
+        status: { status: 'normal', suspended: false, timestamp: at },
+      },
+    },
+  ];
+}
+
 /** Days of demo data: enough for the daily pattern and GMI over 30 days. */
 const DEMO_DAYS = 30;
 
@@ -214,6 +243,7 @@ http
       const count = Number(url.searchParams.get('count') ?? 10);
       return json(200, entries.filter((e) => e.date >= gte && e.date <= lte).slice(0, count));
     }
+    if (url.pathname === '/api/v1/devicestatus.json') return json(200, deviceStatus());
     if (url.pathname === '/api/v1/profile.json') return json(200, profiles);
     if (url.pathname === '/api/v1/treatments.json') {
       const q = (k: string) => Date.parse(url.searchParams.get(`find[created_at][${k}]`) ?? '');
@@ -225,10 +255,16 @@ http
       // Like Nightscout: newest first, at most `count`.
       return json(
         200,
-        [...treatments, ...tempBasals]
+        [...treatments, ...tempBasals, ...changes]
           .filter((t) => {
             const ms = Date.parse(String(t.created_at));
-            return ms >= gte && ms <= lte && ms < lt && (type === null || t.eventType === type);
+            return (
+              ms >= gte &&
+              ms <= lte &&
+              ms < lt &&
+              (type === null || t.eventType === type) &&
+              !url.searchParams.has('find[enteredBy]')
+            );
           })
           .sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at)))
           .slice(0, count),

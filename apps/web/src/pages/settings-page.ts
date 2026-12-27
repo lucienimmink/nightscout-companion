@@ -12,6 +12,7 @@ import {
   type Thresholds,
 } from '../state/preferences.ts';
 import { shared } from '../styles/shared.ts';
+import '../components/app-update.ts';
 import '../components/connection-settings.ts';
 import '../components/device-token-settings.ts';
 import '../components/passkey-settings.ts';
@@ -661,6 +662,7 @@ export class SettingsPage extends LitElement {
           <section class="stack" aria-labelledby="about-h">
             <h2 id="about-h" class="title-4">${t('settings.about')}</h2>
             <p class="dim">${t('settings.aboutText')}</p>
+            <app-update></app-update>
           </section>
         `;
     }

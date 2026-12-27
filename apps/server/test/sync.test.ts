@@ -212,6 +212,103 @@ describe('SyncService', () => {
     expect(sync.getSnapshot().treatments).toEqual([]);
   });
 
+  it('loads the pump status, emits changes, and keeps it through a failure', async () => {
+    const at = (min: number) => new Date(clock - min * 60_000).toISOString();
+    mock.entries = syntheticEntries(5, clock - 60_000);
+    mock.deviceStatus = [{ created_at: at(1), pump: { reservoir: 90 } }];
+    mock.treatments = [
+      { _id: 's1', eventType: 'Site Change', created_at: at(3000) },
+      { _id: 's2', eventType: 'Sensor Start', created_at: at(9000) },
+      { _id: 's3', eventType: 'Sensor Change', created_at: at(8000) },
+    ];
+    const [site, sensor] = [at(3000), at(8000)];
+    setup();
+    sync.reload();
+    const emitted: unknown[] = [];
+    sync.on('pump', (p) => emitted.push(p));
+    await sync.pollNow();
+    expect(sync.getDashboard().pump).toMatchObject({
+      pump: { reservoirUnits: 90 },
+      iob: null,
+      siteChangedAt: site,
+      sensorChangedAt: sensor,
+    });
+    expect(emitted).toHaveLength(1);
+
+    clock += 61_000;
+    mock.deviceStatusMode = '500';
+    await sync.pollNow();
+    expect(sync.getSyncStatus()).toMatchObject({
+      state: 'connected',
+      pumpError: { code: 'http_status' },
+    });
+    expect(sync.getDashboard().pump?.pump?.reservoirUnits).toBe(90);
+
+    clock += 61_000;
+    mock.deviceStatusMode = 'ok';
+    await sync.pollNow();
+    expect(sync.getSyncStatus().pumpError).toBeNull();
+    expect(emitted).toHaveLength(1);
+  });
+
+  it('t:slim via tconnectsync: finds its daily status between phone uploads', async () => {
+    const at = (min: number) => new Date(clock - min * 60_000).toISOString();
+    const by = 'Pump (tconnectsync)';
+    mock.entries = syntheticEntries(5, clock - 60_000);
+    mock.deviceStatus = [
+      ...Array.from({ length: 200 }, (_, i) => ({ created_at: at(i * 5), uploaderBattery: 50 })),
+      { device: by, created_at: at(1100), pump: { battery: { percent: 65, voltage: 3.9 } } },
+    ];
+    mock.treatments = [
+      { eventType: 'Temp Basal', enteredBy: by, created_at: at(330) },
+      { eventType: 'Insulin Change', enteredBy: by, created_at: at(3500) },
+      { eventType: 'Bolus', enteredBy: 'someone else', created_at: at(5), insulin: 1 },
+    ];
+    const [battery, data, insulin] = [at(1100), at(330), at(3500)];
+    setup();
+    sync.reload();
+    await sync.pollNow();
+    expect(sync.getDashboard().pump).toMatchObject({
+      pump: { batteryPercent: 65, at: battery },
+      pumpDataAt: data,
+      insulinChangedAt: insulin,
+    });
+  });
+
+  it('shows no sensor age when the last start is too old or the sensor was stopped', async () => {
+    const at = (days: number) => new Date(clock - days * 86_400_000).toISOString();
+    for (const treatments of [
+      [{ eventType: 'Sensor Start', created_at: at(38) }],
+      [
+        { eventType: 'Sensor Start', created_at: at(5) },
+        { eventType: 'Sensor Stop', created_at: at(1) },
+      ],
+    ]) {
+      mock.entries = syntheticEntries(5, clock - 60_000);
+      mock.treatments = treatments;
+      setup();
+      sync.reload();
+      await sync.pollNow();
+      expect(sync.getDashboard().pump).toBeNull();
+      await sync.stop();
+    }
+  });
+
+  it('keeps glucose connected when the pump status is not permitted, and has none for CGM only', async () => {
+    mock.entries = syntheticEntries(5, clock - 60_000);
+    mock.deviceStatusMode = 'denied';
+    setup();
+    sync.reload();
+    await sync.pollNow();
+    expect(sync.getSyncStatus()).toMatchObject({
+      state: 'connected',
+      lastError: null,
+      treatmentsError: null,
+      pumpError: { code: 'unauthorized' },
+    });
+    expect(sync.getDashboard().pump).toBeNull();
+  });
+
   it('clears the cache and emits resync when the connection changes', async () => {
     mock.entries = syntheticEntries(5, clock - 60_000);
     const { repo } = setup();

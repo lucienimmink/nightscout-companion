@@ -5,6 +5,7 @@ import type {
   GlucoseReading,
   GlucoseSnapshot,
   HistoryResponse,
+  PumpStatus,
   SeriesResponse,
   StorageStatsResponse,
   SyncStatus,
@@ -15,11 +16,26 @@ import type { ConnectionRepository } from '../connections/repository.ts';
 import type { ReadingStore } from '../history/store.ts';
 import { NightscoutClient, type ClientOptions } from '../nightscout/client.ts';
 import { withDeltas } from '../nightscout/normalize.ts';
+import {
+  latestEvent,
+  NO_DEVICE_STATUS,
+  parseDeviceStatus,
+  PUMP_MAX_AGE_MS,
+  withoutExpired,
+  type DeviceStatus,
+} from '../nightscout/pump.ts';
 import { UpstreamError } from '../nightscout/http.ts';
 import { ReadingCache } from './cache.ts';
 import { BasalLoader, type BasalSummary } from '../history/basal-loader.ts';
 
 const DAY_MS = 24 * 3600_000;
+type PumpChanges = Omit<PumpStatus, keyof DeviceStatus>;
+const NO_CHANGES: PumpChanges = {
+  siteChangedAt: null,
+  insulinChangedAt: null,
+  sensorChangedAt: null,
+  pumpDataAt: null,
+};
 const NO_BASAL: BasalSummary = { basalUnits: null, basalError: null };
 const OVERLAP_MS = 15 * 60_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
@@ -39,6 +55,19 @@ const HISTORY_CACHE_SIZE = 20;
 /** Treatments can be edited or deleted upstream, so the 24 h window is re-read, not appended. */
 const TREATMENTS_REFRESH_MS = 60_000;
 const TREATMENTS_MAX_COUNT = 1000;
+const PUMP_REFRESH_MS = 60_000;
+/** Loop documents are large (they contain predictions); a few cover several uploaders. */
+const DEVICE_STATUS_COUNT = 10;
+/** Changes of the set, reservoir and sensor: rare, so looked up less often. */
+const CHANGES_REFRESH_MS = 5 * 60_000;
+/**
+ * How long a set, reservoir or sensor can plausibly be in use. When the last registered change
+ * is older, newer ones were not registered, and its age would be wrong: it is left out.
+ */
+const SITE_MAX_MS = 14 * DAY_MS;
+const SENSOR_MAX_MS = 16 * DAY_MS;
+/** `enteredBy` and `device` of tconnectsync, which uploads Tandem pumps. */
+const TCONNECTSYNC = 'Pump (tconnectsync)';
 /** Treatments for long periods (series): enough for 90 days of frequent logging. */
 const SERIES_TREATMENTS_MAX_COUNT = 20_000;
 
@@ -58,6 +87,7 @@ export interface SyncServiceOptions {
 export interface SyncEvents {
   glucose: [readings: GlucoseReading[]];
   treatments: [treatments: Treatment[]];
+  pump: [pump: PumpStatus | null];
   status: [status: SyncStatus];
   resync: [reason: 'connection_changed' | 'cache_reset'];
 }
@@ -100,6 +130,11 @@ export class SyncService extends EventEmitter<SyncEvents> {
   private treatmentsFetchedAt: number | null = null;
   private treatmentsError: { code: string; message: string } | null = null;
   private treatmentsKey = '';
+  private deviceStatus: DeviceStatus = NO_DEVICE_STATUS;
+  private changes: PumpChanges = NO_CHANGES;
+  private pumpFetchedAt: number | null = null;
+  private changesFetchedAt: number | null = null;
+  private pumpError: { code: string; message: string } | null = null;
   private lastLiveAt: number | null = null;
   private forceLive = false;
   private importRetryAt = 0;
@@ -141,6 +176,11 @@ export class SyncService extends EventEmitter<SyncEvents> {
     this.treatmentsFetchedAt = null;
     this.treatmentsError = null;
     this.treatmentsKey = '';
+    this.deviceStatus = NO_DEVICE_STATUS;
+    this.changes = NO_CHANGES;
+    this.pumpFetchedAt = null;
+    this.changesFetchedAt = null;
+    this.pumpError = null;
     this.connection = null;
     this.client = null;
     this.basal = null;
@@ -269,6 +309,8 @@ export class SyncService extends EventEmitter<SyncEvents> {
         }
         if (gen !== this.generation) return;
         await this.refreshTreatments(client, gen, controller.signal);
+        if (gen !== this.generation) return;
+        await this.refreshPump(client, gen, controller.signal);
       } else {
         await this.importStep(client, conn.id, gen, controller.signal);
       }
@@ -474,6 +516,111 @@ export class SyncService extends EventEmitter<SyncEvents> {
     }
   }
 
+  /**
+   * Pump, loop and site/sensor changes. Best effort, like treatments: a failure keeps what is
+   * known (every part is shown with its age) and never affects glucose data.
+   */
+  private async refreshPump(client: NightscoutClient, gen: number, signal: AbortSignal) {
+    const now = this.now();
+    if (this.pumpFetchedAt !== null && now - this.pumpFetchedAt < PUMP_REFRESH_MS) return;
+    this.pumpFetchedAt = now;
+    const before = JSON.stringify(this.getPump());
+    const changesDue =
+      this.changesFetchedAt === null || now - this.changesFetchedAt >= CHANGES_REFRESH_MS;
+    if (changesDue) this.changesFetchedAt = now;
+    const [status, changes] = await Promise.allSettled([
+      this.fetchDeviceStatus(client, now, changesDue, signal),
+      changesDue ? this.fetchChanges(client, now, signal) : this.changes,
+    ]);
+    if (gen !== this.generation) return;
+
+    if (changes.status === 'fulfilled') this.changes = changes.value;
+    else {
+      // Usually the same cause as a treatments failure, which is reported already.
+      this.changesFetchedAt = null;
+      this.opts.logger.debug({ err: changes.reason }, 'nightscout site and sensor changes failed');
+    }
+
+    const errorBefore = this.pumpError?.code;
+    if (status.status === 'fulfilled') {
+      this.deviceStatus = parseDeviceStatus(status.value, this.deviceStatus, now);
+      this.pumpError = null;
+    } else {
+      const e = status.reason instanceof UpstreamError ? status.reason : undefined;
+      const denied = e?.kind === 'http_status' && (e.status === 401 || e.status === 403);
+      this.pumpError = {
+        code: denied ? 'unauthorized' : (e?.kind ?? 'internal'),
+        message: denied
+          ? 'No permission to read the pump status.'
+          : (e?.message ?? 'Could not load the pump status'),
+      };
+      if (this.pumpError.code !== errorBefore) {
+        this.opts.logger.warn(
+          { kind: e?.kind, status: e?.status, ...(e ? {} : { err: status.reason }) },
+          'nightscout device status failed',
+        );
+      }
+    }
+    const pump = this.getPump();
+    if (JSON.stringify(pump) !== before) this.emit('pump', pump);
+    if (this.pumpError?.code !== errorBefore) this.emitStatus(true);
+  }
+
+  /**
+   * The newest documents. A phone that uploads its own battery every few minutes crowds out the
+   * one a day that tconnectsync sends, so that is asked for separately.
+   */
+  private async fetchDeviceStatus(
+    client: NightscoutClient,
+    now: number,
+    withTandem: boolean,
+    signal: AbortSignal,
+  ) {
+    const fromMs = now - PUMP_MAX_AGE_MS;
+    const [recent, tandem] = await Promise.all([
+      client.fetchDeviceStatus({ count: DEVICE_STATUS_COUNT, fromMs }, signal),
+      withTandem
+        ? client.fetchDeviceStatus({ count: 1, fromMs, device: TCONNECTSYNC }, signal)
+        : [],
+    ]);
+    return [...recent, ...tandem];
+  }
+
+  private async fetchChanges(client: NightscoutClient, now: number, signal: AbortSignal) {
+    const latest = async (
+      query: { eventType: string } | { enteredBy: string },
+      maxAgeMs: number,
+    ) => {
+      const { items } = await client.fetchTreatmentsOfType(
+        { ...query, count: 1, fromMs: now - maxAgeMs, toMs: now },
+        signal,
+      );
+      return latestEvent(items, now);
+    };
+    const [siteChangedAt, insulinChangedAt, change, start, stop, pumpDataAt] = await Promise.all([
+      latest({ eventType: 'Site Change' }, SITE_MAX_MS),
+      latest({ eventType: 'Insulin Change' }, SITE_MAX_MS),
+      latest({ eventType: 'Sensor Change' }, SENSOR_MAX_MS),
+      latest({ eventType: 'Sensor Start' }, SENSOR_MAX_MS),
+      latest({ eventType: 'Sensor Stop' }, SENSOR_MAX_MS),
+      latest({ enteredBy: TCONNECTSYNC }, PUMP_MAX_AGE_MS),
+    ]);
+    // UTC ISO strings sort by time.
+    const started =
+      [change, start]
+        .filter((v) => v !== null)
+        .sort()
+        .at(-1) ?? null;
+    const sensorChangedAt = started && stop && stop > started ? null : started;
+    return { siteChangedAt, insulinChangedAt, sensorChangedAt, pumpDataAt };
+  }
+
+  /** The pump status, or null when Nightscout has nothing about a pump or sensor change. */
+  private getPump(): PumpStatus | null {
+    const pump = { ...withoutExpired(this.deviceStatus, this.now()), ...this.changes };
+    return Object.values(pump).some((v) => v !== null) ? pump : null;
+  }
+
   private handleFailure(err: unknown): void {
     const failures = this.status.consecutiveFailures + 1;
     const e = err instanceof UpstreamError ? err : undefined;
@@ -532,6 +679,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
       lastError: this.status.lastError,
       pollIntervalSeconds: Math.round(this.opts.pollIntervalMs / 1000),
       treatmentsError: this.treatmentsError,
+      pumpError: this.pumpError,
     };
   }
 
@@ -560,6 +708,7 @@ export class SyncService extends EventEmitter<SyncEvents> {
       connection: this.connection,
       snapshot: this.getSnapshot(),
       sync: this.getSyncStatus(),
+      pump: this.getPump(),
     };
   }
 

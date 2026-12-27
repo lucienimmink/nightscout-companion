@@ -155,17 +155,51 @@ export class NightscoutClient {
   }
 
   /**
-   * Treatments of one event type (temp basals, profile switches), raw, newest first (the
+   * GET /api/v1/devicestatus.json (needs api:devicestatus:read, part of the "readable" role):
+   * what pumps and loop apps report, raw, newest first; parsed by nightscout/pump.ts.
+   */
+  async fetchDeviceStatus(
+    query: { count: number; fromMs: number; device?: string },
+    signal?: AbortSignal,
+  ): Promise<unknown[]> {
+    const body = await this.get(
+      'api/v1/devicestatus.json',
+      {
+        count: String(query.count),
+        'find[created_at][$gte]': new Date(query.fromMs).toISOString(),
+        ...(query.device ? { 'find[device]': query.device } : {}),
+      },
+      signal,
+    );
+    if (!Array.isArray(body)) {
+      throw new UpstreamError(
+        'invalid_response',
+        'Nightscout returned an unexpected device status format',
+      );
+    }
+    return body;
+  }
+
+  /**
+   * Treatments of one event type (temp basals, profile switches) or uploader, raw, newest first (the
    * Nightscout default order). `beforeMs` asks for the ones before a time instead of a range.
    */
   async fetchTreatmentsOfType(
-    query: { eventType: string; count: number; fromMs?: number; toMs?: number; beforeMs?: number },
+    query: {
+      eventType?: string;
+      enteredBy?: string;
+      count: number;
+      fromMs?: number;
+      toMs?: number;
+      beforeMs?: number;
+    },
     signal?: AbortSignal,
   ): Promise<{ items: unknown[]; truncated: boolean }> {
     const params: Record<string, string> = {
       count: String(query.count),
-      'find[eventType]': query.eventType,
     };
+    if (query.eventType !== undefined) params['find[eventType]'] = query.eventType;
+    if (query.enteredBy !== undefined) params['find[enteredBy]'] = query.enteredBy;
     if (query.fromMs !== undefined)
       params['find[created_at][$gte]'] = new Date(query.fromMs).toISOString();
     if (query.toMs !== undefined)

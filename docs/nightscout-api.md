@@ -14,6 +14,7 @@ used by the integration tests (`apps/server/test/helpers.ts`).
 | `GET /api/v1/verifyauth`                                                                        | Connection test: are the credentials good enough to read? |
 | `GET /api/v1/entries/sgv.json?count=N&find[date][$gte]=<ms>&find[date][$lte]=<ms>`              | Glucose readings (newest first)                           |
 | `GET /api/v1/treatments.json?count=N&find[created_at][$gte]=<iso>&find[created_at][$lte]=<iso>` | Read-only treatments overlay                              |
+| `GET /api/v1/devicestatus.json?count=N&find[created_at][$gte]=<iso>`                            | Pump and loop status                                      |
 
 Nothing is ever written to Nightscout.
 
@@ -44,7 +45,7 @@ Fields used:
 | `device`                                 | Shown as the source (may be obscured by Nightscout)                                        |
 
 Ignored: `delta` (we compute our own, only over a 4–6 minute gap), `noise`, `filtered`,
-`unfiltered`, `rssi`, `utcOffset`, `sysTime`. Profiles and device status are not used.
+`unfiltered`, `rssi`, `utcOffset`, `sysTime`.
 
 ### `treatments.json`
 
@@ -70,6 +71,38 @@ Fields used:
 Only entries with a plausible carbs or insulin amount are kept; temp basals, notes-only
 entries, site changes and other events are dropped. `eventType` and `notes` of kept entries
 are shown in the tooltip and table. Other fields (profiles, `enteredBy`, …) are ignored.
+
+### `devicestatus.json`
+
+- Requires `api:devicestatus:read` (included in the `readable` role). Without it the companion
+  says that the pump status is not shown, and keeps syncing glucose normally.
+- The newest 10 documents of the last 48 hours, at most once a minute after a glucose poll.
+  Not stored. The parsing is in `apps/server/src/nightscout/pump.ts`.
+- Uploaders use different shapes, and several may write to one site. Each part (pump, IOB, COB)
+  comes from the newest document that has it, and keeps its own time.
+
+| Part        | Fields                                                                                  |
+| ----------- | --------------------------------------------------------------------------------------- |
+| IOB         | `loop.iob.iob`, `openaps.iob.iob`; without a loop `pump.iob.iob` or `pump.iob.bolusiob` |
+| COB         | `loop.cob.cob`, `openaps.suggested.COB`, `openaps.enacted.COB`                          |
+| Reservoir   | `pump.reservoir`; `pump.reservoir_display_override` such as `50+U` is shown as "50+"    |
+| Battery     | `pump.battery.percent`, else `pump.battery.voltage`                                     |
+| Suspended   | `pump.suspended`, `pump.status.suspended`, `pump.status.status`                         |
+| Latest data | `pump.clock` or `pump.status.timestamp` when they have a UTC offset, else `created_at`  |
+
+IOB, COB and "suspended" are hidden after 30 minutes; other values show their age after 15
+minutes and disappear after 48 hours. The ages come from the newest
+`Site Change` and `Insulin Change` (last 14 days) and `Sensor Change` or `Sensor Start` (last 16
+days, unless a `Sensor Stop` followed), looked up every 5 minutes. Older ones are left out:
+newer changes were then probably not registered. Sensors worn for longer (Eversense) therefore
+show no age.
+
+tconnectsync (Tandem pumps) sends treatments and, with its `DEVICE_STATUS` feature, one status a
+day with the battery. That status and the newest treatment are requested by their `device` and
+`enteredBy`, `Pump (tconnectsync)`.
+
+The field names follow the known uploader formats and are tested against
+synthetic documents only, not against a live pump.
 
 ## Authentication
 

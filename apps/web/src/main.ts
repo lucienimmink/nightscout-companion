@@ -1,6 +1,7 @@
 import './styles/tokens.css';
 import './styles/view-transitions.css';
 import { preferences } from './state/preferences.ts';
+import { reloadOnNewVersion } from './lib/app-update.ts';
 import { onLanguageChange, setLanguage } from './i18n/index.ts';
 
 /** Re-renders every Lit element, also inside shadow roots: after a language change. */
@@ -11,6 +12,8 @@ function refreshAll(root: Document | ShadowRoot): void {
   }
 }
 onLanguageChange(() => refreshAll(document));
+
+reloadOnNewVersion();
 
 let chosen = preferences.get().language;
 preferences.subscribe((p) => {

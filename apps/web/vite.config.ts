@@ -8,7 +8,8 @@ const contracts = (file: string) =>
 export default defineConfig({
   plugins: [
     VitePWA({
-      // Updates install silently and take over on the next navigation.
+      // Updates install silently and take over once every window of the app is closed, or at
+      // once from Settings → About (lib/app-update.ts).
       registerType: 'autoUpdate',
       // External registerSW.js instead of an inline script: the CSP forbids inline scripts.
       injectRegister: 'script-defer',

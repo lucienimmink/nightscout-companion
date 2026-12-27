@@ -67,13 +67,46 @@ export const SyncStatusSchema = z.object({
   pollIntervalSeconds: z.number().int().positive(),
   /** Treatments failing (e.g. missing permission) never affects glucose data. */
   treatmentsError: z.object({ code: z.string(), message: z.string() }).nullable(),
+  /** Same for the pump status: never affects glucose data. */
+  pumpError: z.object({ code: z.string(), message: z.string() }).nullable(),
 });
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
+
+/**
+ * What the pump, loop app and treatments last reported. Every part has its own time, because
+ * they can come from different uploads; a part nobody reported is null or absent.
+ */
+export const PumpStatusSchema = z.object({
+  pump: z
+    .object({
+      /** When the pump was last heard from. */
+      at: z.iso.datetime(),
+      suspended: z.boolean(),
+      reservoirUnits: z.number().nonnegative().optional(),
+      /** The pump only reports "at least this much" (Omnipod: 50+). */
+      reservoirAtLeast: z.boolean().optional(),
+      batteryPercent: z.number().min(0).max(100).optional(),
+      batteryVolts: z.number().positive().optional(),
+    })
+    .nullable(),
+  /** Insulin on board; negative while less basal than scheduled has been given. */
+  iob: z.object({ units: z.number(), at: z.iso.datetime() }).nullable(),
+  /** Carbs on board. */
+  cob: z.object({ grams: z.number().nonnegative(), at: z.iso.datetime() }).nullable(),
+  /** The newest event a pump uploader (tconnectsync) sent; it can lag hours behind. */
+  pumpDataAt: z.iso.datetime().nullable(),
+  insulinChangedAt: z.iso.datetime().nullable(),
+  siteChangedAt: z.iso.datetime().nullable(),
+  sensorChangedAt: z.iso.datetime().nullable(),
+});
+export type PumpStatus = z.infer<typeof PumpStatusSchema>;
 
 export const DashboardResponseSchema = z.object({
   connection: z.object({ id: z.string(), name: z.string() }).nullable(),
   snapshot: GlucoseSnapshotSchema,
   sync: SyncStatusSchema,
+  /** Null when Nightscout has no pump data (e.g. CGM only). */
+  pump: PumpStatusSchema.nullable(),
 });
 export type DashboardResponse = z.infer<typeof DashboardResponseSchema>;
 
