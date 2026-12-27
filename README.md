@@ -14,10 +14,11 @@ site. You don't need to change Nightscout.
 - **Read-only treatments** (carbs and insulin) as markers in the charts, and **Time in Range**
   statistics with the formulas spelled out, including carbs, bolus, basal and total insulin per
   day (basal worked out from the Nightscout profile and temp basals, like Nightscout does).
-- **Pump and sensor card:** insulin and carbs on board, reservoir, pump battery with an estimate of the time left, time of
-  the latest pump data, and the age of the infusion set, reservoir and sensor, when they are
-  uploaded. For a Tandem pump through tconnectsync, enable its optional `DEVICE_STATUS` feature
-  to get the pump battery (as of its last upload, often hours old); it does not upload the reservoir level.
+- **Pump and sensor card:** insulin and carbs on board, reservoir, pump battery with an estimate
+  of the time left, time of the latest pump data, and the age of the infusion set, reservoir and
+  sensor. Only what is uploaded to Nightscout is shown (by AAPS, Loop, Trio, tconnectsync or
+  another uploader). For a Tandem pump through tconnectsync, enable its optional `DEVICE_STATUS`
+  feature to get the battery, which is often hours old; it does not upload the reservoir level.
 - **Insights over 1 to 90 days:** a daily pattern (median and percentile bands by time of
   day), low events and average glucose per 3 hours of the day, and GMI, the estimated HbA1c.
   The server keeps its own encrypted copy of the readings, so long periods don't depend on
@@ -66,7 +67,9 @@ All screenshots show synthetic demo data.
 - [Installing as an app and offline use](#installing-as-an-app-and-offline-use)
 - [Widgets](#widgets)
 - [Backup, restore and updates](#backup-restore-and-updates)
+- [Stored readings](#stored-readings)
 - [Encryption key and rotation](#encryption-key-and-rotation)
+- [Logging](#logging)
 - [Troubleshooting](#troubleshooting)
 - [Security model](#security-model)
 - [Development](#development)
@@ -398,7 +401,7 @@ The key events are:
 - sign-ins (password or passkey), failed sign-ins and password changes
 - changes to users, connections, passkeys and device tokens (who did it, never secrets)
 - Nightscout becoming unreachable (once per outage, or when the cause changes) and reachable
-  again; treatments that can no longer be read
+  again; treatments or pump status that can no longer be read
 - unexpected errors
 
 To find a problem, set `NSC_LOG_LEVEL=debug`: that adds one line per request (method, path,
@@ -419,8 +422,10 @@ level, and glucose values are never logged.
 | Passkey: “could not be verified” behind a proxy                         | Set `NSC_PUBLIC_URL` to the exact address in your browser, with its port. The server log shows the address it expected (`expectedOrigin`).                     |
 | Logged out right after login on https                                   | Set `NSC_TRUST_PROXY` so the app sees https, or set `NSC_COOKIE_SECURE` explicitly.                                                                            |
 | "Too many requests"                                                     | Login is rate limited to 10 attempts per minute per IP.                                                                                                        |
-| Forgot the admin password                                               | `docker compose exec companion node server/dist/cli.js reset-password admin`; see [Accounts and password reset](#accounts-and-password-reset).                 |
+| Forgot the admin password                                               | `docker compose exec companion node server/dist/cli.js reset-password admin`; see [Accounts](#accounts-passkeys-and-password-reset).                           |
 | "Treatments are not shown: …"                                           | The Nightscout credential lacks `api:treatments:read` (or Nightscout is older). Glucose data is not affected; grant the permission or turn treatments off.     |
+| "Pump status is not shown: …"                                           | The Nightscout credential lacks `api:devicestatus:read`, which is part of the `readable` role. Glucose data is not affected.                                   |
+| No "Battery left (estimate)"                                            | It needs a battery percentage (not only a voltage), and at least 12 hours and 5 points of use in the last 7 days.                                              |
 
 `GET /api/v1/health` reports liveness only. When logged in, the dashboard shows the sync state,
 the last successful sync, and the last error.

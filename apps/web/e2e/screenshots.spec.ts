@@ -41,6 +41,11 @@ test.describe.serial('screenshots', () => {
     await expect(page.getByRole('img', { name: /treatments recorded/ })).toBeVisible();
     await page.screenshot({ path: `${OUT}/dashboard-light.png` });
     await page.emulateMedia({ colorScheme: 'dark' });
+    // The colors fade to the dark style: wait until that is done.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== 'running'),
+    );
+    await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/dashboard-dark.png` });
   });
 
