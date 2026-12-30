@@ -8,7 +8,10 @@ import { tempDataDir, testConfig } from './helpers.ts';
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  const web = tempDataDir();
+  const root = tempDataDir();
+  writeFileSync(path.join(root, 'outside.txt'), 'outside the web root');
+  const web = path.join(root, 'web');
+  mkdirSync(web);
   writeFileSync(path.join(web, 'index.html'), '<!doctype html><title>t</title>');
   writeFileSync(path.join(web, 'robots.txt'), 'User-agent: *\nAllow: /\n');
   mkdirSync(path.join(web, 'assets'));
@@ -36,6 +39,22 @@ describe('web app serving', () => {
     expect((await app.inject('/robots.txt')).statusCode).toBe(200);
     const asset = await app.inject('/assets/app-abc.js');
     expect(asset.headers['cache-control']).toContain('immutable');
+  });
+
+  it('does not reveal which files exist outside the web root', async () => {
+    const existing = await app.inject('/..%2foutside.txt');
+    const missing = await app.inject('/..%2fmissing.txt');
+    expect(existing.statusCode).toBe(404);
+    expect(existing.statusCode).toBe(missing.statusCode);
+    expect(existing.body).toBe(missing.body);
+  });
+
+  it('handles long runs of slashes in linear time', async () => {
+    // Far longer than Node's header limit allows, so a quadratic scan takes many seconds.
+    const start = performance.now();
+    const res = await app.inject(`/a${'/'.repeat(200_000)}x`);
+    expect(res.statusCode).toBe(404);
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('does not count static files towards the rate limit, only the API', async () => {

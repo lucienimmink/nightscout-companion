@@ -20,6 +20,13 @@ changes that need attention when updating; they are listed under **Upgrade notes
   labelled with their age, and without pump data there is no card. Needs
   `api:devicestatus:read`, which is part of the `readable` role.
 
+### Security
+
+- Without signing in, it was possible to find out whether certain files existed on the server
+  outside the web app's folder. Their contents could not be read.
+- Without signing in, addresses with thousands of slashes could keep the server busy and make it
+  slow for everyone.
+
 ## [0.3.1] - 2026-12-18
 
 ### Added

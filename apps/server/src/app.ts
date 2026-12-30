@@ -30,6 +30,13 @@ const redactUrl = (url: string) => url.replace(/([?&]token=)[^&#]*/gi, '$1[redac
 /** Client-side routes of the web app (see apps/web/src/app/router.ts). */
 const APP_PAGES = new Set(['', 'history', 'settings']);
 
+/** A loop, not a regex: /\/+$/ takes quadratic time on long runs of slashes. */
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}
+
 export interface BuildOptions {
   /** Pass false to silence logs (tests). */
   logger?: boolean;
@@ -185,6 +192,7 @@ export async function buildApp(
   const webDir = config.webDir;
   const hasWeb = !!webDir && existsSync(path.join(webDir, 'index.html'));
   if (hasWeb) {
+    const webRoot = path.resolve(webDir);
     await app.register(fastifyStatic, {
       root: webDir,
       wildcard: false,
@@ -199,9 +207,13 @@ export async function buildApp(
     });
     app.get('/*', async (req, res) => {
       const p = (req.params as { '*': string })['*'];
-      if (p && /\.[a-z0-9]+$/i.test(p) && existsSync(path.join(webDir, p))) return res.sendFile(p);
+      // Check that the path stays inside the web root before touching the disk: otherwise the
+      // status code would tell which files exist elsewhere on the server.
+      const file = path.resolve(webRoot, `./${p}`);
+      if (file.startsWith(webRoot + path.sep) && /\.[a-z0-9]+$/i.test(p) && existsSync(file))
+        return res.sendFile(p);
       // The app's own pages get 200; anything else is a real 404 (the app shows "not found").
-      const page = (p ?? '').replace(/\/+$/, '');
+      const page = trimTrailingSlashes(p);
       return res
         .code(APP_PAGES.has(page) ? 200 : 404)
         .header('cache-control', 'no-cache')
