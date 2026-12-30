@@ -1,5 +1,5 @@
 # Reference deployment. Nightscout does not need to be in this stack.
-# See README.md → "Installation" before the first start.
+# See docs/installation.md before the first start.
 name: nightscout-companion
 
 services:

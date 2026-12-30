@@ -164,7 +164,7 @@ changes that need attention when updating; they are listed under **Upgrade notes
 ### Upgrade notes
 
 - The database is updated automatically on the first start. Make a backup first (see
-  [Backup, restore and updates](README.md#backup-restore-and-updates)).
+  [Backup, restore and updates](docs/operations.md#backup-restore-and-updates)).
 - After updating, the server starts importing up to 90 days of readings from Nightscout. Set
   `NSC_HISTORY_DAYS` to keep fewer.
 - Existing display settings are taken over from the first browser that signs in to each
